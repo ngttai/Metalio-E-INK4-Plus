@@ -26,7 +26,7 @@
 #include "cloud_screen/push/wallpaper_cloud_library.h"
 #include "standby_screen/standby_wallpaper.h"
 
-// 去掉 stem 末尾已有的 -YYYYMMDDHHmmss 或 -YYYYMMDDHHmmss_n，便于另存为只更新时间
+// Strip an existing trailing -YYYYMMDDHHmmss or -YYYYMMDDHHmmss_n from stem so save-as only updates the timestamp
 void StripTrailingSaveAsStamp(char* stem) {
     if (stem == nullptr || stem[0] == '\0') {
         return;
@@ -62,7 +62,7 @@ void StripTrailingSaveAsStamp(char* stem) {
     }
 }
 
-// 另存为：原名后追加/更新 -年月日时分秒；已存在则再试 _n
+// Save as: append/update -YYYYMMDDHHmmss after the original name; if it exists, try _n
 bool BuildUniqueSaveAsPath(const FileEntry& src, char* out_path, size_t out_path_len,
                            char* out_name, size_t out_name_len) {
     if (out_path == nullptr || out_name == nullptr || out_path_len == 0 || out_name_len == 0) {
@@ -93,7 +93,7 @@ bool BuildUniqueSaveAsPath(const FileEntry& src, char* out_path, size_t out_path
     std::snprintf(ext,sizeof(ext),".a2l8");
     StripTrailingSaveAsStamp(stem);
 
-    // out_name: stem + '-' + stamp(14) + 可选 '_NN' + ext
+    // out_name: stem + '-' + stamp(14) + optional '_NN' + ext
     const size_t reserve = 1 + 14 + 4 + std::strlen(ext) + 1;
     if (out_name_len <= reserve) {
         return false;
@@ -107,7 +107,7 @@ bool BuildUniqueSaveAsPath(const FileEntry& src, char* out_path, size_t out_path
     time_t now = time(nullptr);
     struct tm tm_info = {};
     if (localtime_r(&now, &tm_info) != nullptr) {
-        // 夹紧字段，避免 -Wformat-truncation 对 tm 取值范围的误报
+        // Clamp fields to avoid -Wformat-truncation false positives on tm value ranges
         unsigned y = static_cast<unsigned>(tm_info.tm_year + 1900);
         unsigned mo = static_cast<unsigned>(tm_info.tm_mon + 1);
         unsigned d = static_cast<unsigned>(tm_info.tm_mday);
@@ -169,8 +169,8 @@ struct SaveWork {
     uint8_t rot_cw = 0;
     bool mirror_h = false;
     bool save_as = false;
-    int decode_w = DISPLAY_WIDTH; // 原图方向对应的屏幕宽度
-    int decode_h = DISPLAY_HEIGHT; // 原图方向对应的屏幕高度
+    int decode_w = DISPLAY_WIDTH; // Screen width for the original image orientation
+    int decode_h = DISPLAY_HEIGHT; // Screen height for the original image orientation
     char src_path[SD_FILE_PATH_CAPACITY] = {};
     char out_path[SD_FILE_PATH_CAPACITY] = {};
     char out_name[SD_FILE_NAME_CAPACITY] = {};
@@ -241,7 +241,7 @@ bool SaveTransformedWallpaper(const SaveWork& work, size_t& size_out, std::strin
         std::string image_name;
         std::string original_filename;
         reader::ReadWallpaperMeta(work.src_path, image_name, original_filename);
-        // 列表/预览标题读 meta：保留 imageName，originalFilename 跟新落盘名（含更新后的时间戳）
+        // List/preview titles read meta: keep imageName, originalFilename follows the new saved name (with updated timestamp)
         reader::WriteWallpaperMeta(work.out_path, image_name, work.out_name);
     }
     size_out = encoded.size();
@@ -325,7 +325,7 @@ void SaveTask(void* arg) {
         msg->index = work->index;
         msg->save_as = work->save_as;
         std::snprintf(msg->out_name, sizeof(msg->out_name), "%s", work->out_name);
-        // 离开页/取消会 ++epoch；写盘前再检查，避免覆盖后结果被丢弃
+        // Leaving the page/cancel does ++epoch; check again before writing to avoid discarding the result after overwrite
         if (work->epoch != Wallpaper_State().epoch) {
             std::snprintf(msg->err, sizeof(msg->err), "%s", Lang::Strings::WALLPAPER_SAVE_FAIL);
         } else {

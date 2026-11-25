@@ -20,9 +20,9 @@ bool DecodeImageFileOverlay(const char* path, int max_w, int max_h, RasterImage&
     alpha.clear();
     bool success = false;
     struct FailureCleanup {
-        RasterImage& image; // 当前调用的结果容器
-        std::vector<uint8_t>& alpha; // 当前调用的透明度
-        bool& success; // 已完成有效结果
+        RasterImage& image; // Result container of the current call
+        std::vector<uint8_t>& alpha; // Alpha of the current call
+        bool& success; // Valid result completed
         ~FailureCleanup() {
             if (!success) {
                 image.Reset();

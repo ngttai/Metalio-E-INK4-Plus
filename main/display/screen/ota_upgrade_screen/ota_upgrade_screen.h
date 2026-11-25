@@ -1,20 +1,20 @@
 #pragma once
 
-// OTA 全屏升级页：覆盖在当前页面上，显示版本信息和升级进度。
+// OTA full-screen upgrade page: overlays the current page, shows version info and upgrade progress.
 class OtaUpgradeScreen {
 public:
-    /** @brief 显示全屏升级页并等待首帧完成，超时后仍保持输入锁定。 */
+    /** @brief Show the full-screen upgrade page and wait for the first frame; input stays locked even after timeout. */
     static bool Show(const char* current_version, const char* new_version);
 
-    /** @brief 更新升级进度，线程安全且允许高频调用。 */
+    /** @brief Update upgrade progress; thread-safe and allows high-frequency calls. */
     static void SetProgress(int percent);
 
-    /** @brief 更新底部提示文案。 */
+    /** @brief Update the bottom hint text. */
     static void SetHint(const char* hint);
 
-    /** @brief 关闭升级页并解锁按键，适用于失败路径。 */
+    /** @brief Close the upgrade page and unlock keys; for the failure path. */
     static void Dismiss();
 
-    /** @brief 升级过程中是否启用输入门禁。 */
+    /** @brief Whether the input gate is enabled during the upgrade. */
     static bool IsActive();
 };

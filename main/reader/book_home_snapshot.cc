@@ -28,22 +28,22 @@ namespace book_home_snapshot {
 namespace {
 
 constexpr const char* TAG = "BookHomeSnap";
-/** 与 book_reader_prefs 同 ns，键名 ≤15 字符（ESP-IDF NVS 限制） */
+/** Same ns as book_reader_prefs; key names <= 15 chars (ESP-IDF NVS limit) */
 constexpr const char* kNvsNs = "reader";
 constexpr const char* kKeyRec[kRecentMax] = {"rec0", "rec1", "rec2", "rec3"};
 constexpr const char* kKeyHsSec = "hs_sec";
 constexpr const char* kKeyHsFin = "hs_fin";
 constexpr const char* kKeyHsOk = "hs_ok";
-/** 单条相对路径上限，避免撑爆 NVS 字符串 */
+/** Max length of a single relative path, to avoid overflowing NVS strings */
 constexpr size_t kMaxRelLen = 200;
-/** 异步落盘：必须 INTERNAL 栈，禁止 PSRAM 栈上碰 Flash；含 Settings/string 余量 */
+/** Async persist: must use INTERNAL stack, never touch Flash on a PSRAM stack; includes Settings/string headroom */
 constexpr uint32_t kPersistStack = 6 * 1024;
 
 std::mutex s_mu;
 bool s_hydrated = false;
-/** NoteOpenedBook / RemoveBook 已改内存时，Hydrate 不得用 NVS 覆盖 MRU */
+/** After NoteOpenedBook / RemoveBook changed memory, Hydrate must not overwrite the MRU with NVS */
 bool s_recent_dirty = false;
-/** 统计已增量更新时，Hydrate 不得用旧 NVS 覆盖内存摘要 */
+/** After stats were incrementally updated, Hydrate must not overwrite the in-memory summary with stale NVS */
 bool s_agg_dirty = false;
 std::string s_recent_rel[kRecentMax];
 AggregateStats s_agg;
@@ -66,7 +66,7 @@ void AddDayLocked(uint32_t date, uint32_t seconds) {
 std::atomic<bool> s_persist_recent_pending{false};
 std::atomic<bool> s_persist_agg_pending{false};
 std::atomic<bool> s_persist_task_running{false};
-/** 删书等变更代数（仅 RemoveBook 递增） */
+/** Change generation for book deletion etc. (incremented only by RemoveBook) */
 
 const char* BooksRoot() {
     return kDefaultBooksDir;
@@ -210,7 +210,7 @@ bool PersistDaysNow() {
 
 void PersistTask(void* /*arg*/) {
     HydrateFromNvs(); // merge persisted days before any pending early-boot deltas are written
-    // 单任务排空 pending：写完再看一眼，避免「退出窗口」丢尾写；禁止在持 s_mu 时开 NVS
+    // Single task drains pending: check once more after writing to avoid losing a tail write in the "exit window"; never open NVS while holding s_mu
     for (;;) {
         const bool do_recent = s_persist_recent_pending.exchange(false, std::memory_order_acq_rel);
         const bool do_days = s_persist_days_pending.exchange(false, std::memory_order_acq_rel);
@@ -232,7 +232,7 @@ void PersistTask(void* /*arg*/) {
             return;
         }
         if (!do_recent && !do_agg && !do_days) {
-            // 先清 running，再二次确认 pending（与 SchedulePersist 的 CAS 对齐）
+            // Clear running first, then re-check pending (aligned with SchedulePersist's CAS)
             s_persist_task_running.store(false, std::memory_order_release);
             if (s_persist_recent_pending.load(std::memory_order_acquire) ||
                 s_persist_agg_pending.load(std::memory_order_acquire) ||
@@ -240,7 +240,7 @@ void PersistTask(void* /*arg*/) {
                 bool expected = false;
                 if (s_persist_task_running.compare_exchange_strong(expected, true,
                                                                    std::memory_order_acq_rel)) {
-                    continue;  // 本任务续跑，不必再 create
+                    continue;  // This task continues running, no need to create again
                 }
             }
             break;
@@ -260,7 +260,7 @@ void SchedulePersist(bool recent, bool agg, bool days = false) {
     bool expected = false;
     if (!s_persist_task_running.compare_exchange_strong(expected, true,
                                                        std::memory_order_acq_rel)) {
-        return;  // 已有任务会排空 pending
+        return;  // An existing task will drain pending
     }
     const BaseType_t ok = xTaskCreatePinnedToCoreWithCaps(
         PersistTask, "book_home_nvs", kPersistStack, nullptr, 5, nullptr, 0,
@@ -344,7 +344,7 @@ void NoteOpenedBook(const char* book_abs_path) {
     bool changed = false;
     {
         std::lock_guard<std::mutex> lock(s_mu);
-        // 未 hydrate 时也允许改内存（启动竞态）；不在此读 Flash
+        // Allow memory changes even before hydrate (startup race); do not read Flash here
         if (!s_recent_rel[0].empty() && s_recent_rel[0] == rel) {
             return;
         }
@@ -379,7 +379,7 @@ void RemoveBook(const char* book_abs_path) {
         return;
     }
 
-    // 无论是否在 MRU：删书都推进代数，供 sync 检测 Peek 窗口内库变更
+    // Whether or not in MRU: deleting a book always advances the generation, so sync can detect library changes within the Peek window
 
     bool changed = false;
     {
@@ -456,7 +456,7 @@ size_t LoadRecentAbsPaths(std::vector<std::string>& out) {
 
 AggregateStats LoadAggregateStats() {
     std::lock_guard<std::mutex> lock(s_mu);
-    // UI：只返回内存，绝不打开 NVS
+    // UI: return memory only, never open NVS
     return s_agg;
 }
 

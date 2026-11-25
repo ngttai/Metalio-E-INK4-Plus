@@ -31,7 +31,7 @@ void EraseItemAt(int idx) {
     if (idx < 0 || idx >= static_cast<int>(st.data.items.size())) {
         return;
     }
-    // 释放 RasterImage 前先清掉仍挂着 dsc 的缩略图，避免刷屏 LoadProhibited
+    // Before releasing RasterImage, clear thumbnails still holding dsc, to avoid LoadProhibited on refresh
     if (lv_obj_t* row = FindListRow(idx)) {
         if (lv_obj_t* thumb_box = FindRowChildBySize(row, kThumbW, kThumbH)) {
             lv_obj_clean(thumb_box);
@@ -94,7 +94,7 @@ void AsyncDownloadDone(void* user_data) {
         return;
     }
 
-    // 取消：断当前 HTTP；用户整单取消则不再续下
+    // Cancel: drop current HTTP; if the user cancels the whole batch, don't continue
     if (done->cancelled && st.xfer.dl_cancel_pending && st.xfer.dl_cancel_key == done->key) {
         const bool user_abort = st.xfer.dl_user_abort;
         const bool batch = st.data.batch_busy && !user_abort;

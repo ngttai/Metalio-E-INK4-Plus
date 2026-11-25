@@ -5,23 +5,23 @@
 
 namespace reader {
 
-/** @brief 解析 JSON 无符号 64 位字段 */
+/** @brief Parse JSON unsigned 64-bit field */
 bool ParseUint64Field(const cJSON* node, uint64_t* out);
-/** @brief 解析推送资源类型 */
+/** @brief Parse push resource type */
 PushResourceType ParseResourceType(const char* s);
-/** @brief 清洗文件基名 */
+/** @brief Sanitize file base name */
 std::string SanitizeBasename(const std::string& raw);
-/** @brief .ttf/.otf → fonts_ttf（供阅读设置「导入 TTF」）；.ef 等 → fonts */
+/** @brief .ttf/.otf -> fonts_ttf (for reading settings "Import TTF"); .ef etc. -> fonts */
 bool IsTtfOrOtfBasename(const std::string& file);
-/** @brief 字体本地路径是否允许 */
+/** @brief Whether the local font path is allowed */
 bool IsAllowedFontLocalPath(const std::string& path);
-/** @brief 解析单条推送资源 JSON */
+/** @brief Parse a single push resource JSON */
 bool ParsePushResourceObject(const cJSON* obj, CloudPushResource& out);
-/** @brief 转为云书籍任务 */
+/** @brief Convert to cloud book task */
 CloudBookTask ToBookTask(const CloudPushResource& item);
-/** @brief 转为云壁纸任务 */
+/** @brief Convert to cloud wallpaper task */
 CloudWallpaperTask ToWallpaperTask(const CloudPushResource& item);
-/** @brief 下载推送字体到本地 */
+/** @brief Download pushed font to local storage */
 bool DownloadFont(const CloudPushResource& item, std::string& err_out,
                   CloudDownloadProgressFn on_progress, void* progress_user, DownloadGate* gate);
 

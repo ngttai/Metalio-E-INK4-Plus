@@ -2,9 +2,9 @@
 
 #include "lvgl.h"
 
-/** @brief 构建设置→对话页（TTS 开关） */
+/** @brief Build Settings -> Conversation page (TTS switch) */
 void SettingsConversationTab_Build(lv_obj_t* page);
-/** @brief 重置对话页 UI（不强制清 busy，避免离 Tab 重入） */
+/** @brief Reset the Conversation page UI (does not force-clear busy, to avoid reentry on tab leave) */
 void SettingsConversationTab_Reset();
-/** @brief 进入对话 Tab 时拉取服务端 TTS 状态 */
+/** @brief Fetch the server TTS state when entering the Conversation tab */
 void SettingsConversationTab_OnActivated();

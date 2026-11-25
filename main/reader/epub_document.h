@@ -12,24 +12,24 @@
 namespace reader {
 
 struct EpubSpineItem {
-    std::string href;       // 相对 EPUB 根
+    std::string href;       // Relative to EPUB root
     std::string media_type;
     std::string id;
 };
 
 struct EpubTocEntry {
-    std::string title; // 原生目录标题
-    std::string fragment; // 已解码的正文锚点，不含井号
-    int spine_index = -1; // 对应阅读顺序条目
-    uint16_t depth = 0; // 原生目录层级，顶层为零
+    std::string title; // Native TOC title
+    std::string fragment; // Decoded body anchor, without the hash sign
+    int spine_index = -1; // Corresponding reading-order entry
+    uint16_t depth = 0; // Native TOC level, top level is zero
 };
 
-// EPUB 2/3 元数据 + spine + 封面/章节抽取（借鉴 CrossPoint 流程，POSIX/ZIP 实现）。
+// EPUB 2/3 metadata + spine + cover/chapter extraction (modeled on the CrossPoint flow, POSIX/ZIP implementation).
 class EpubDocument {
 public:
     EpubDocument() = default;
 
-    /** @brief 打开 EPUB；仅提取封面时可跳过章节目录解析 */
+    /** @brief Open EPUB; chapter TOC parsing can be skipped when only extracting the cover */
     bool Open(const char* path, bool load_toc = true);
     void Close();
 
@@ -40,42 +40,42 @@ public:
     const std::string& Path() const { return path_; }
     const std::string& Title() const { return title_; }
     const std::string& Author() const { return author_; }
-    /** @brief 获取 OPF 声明的书籍语言，缺失时为空 */
+    /** @brief Get the book language declared in OPF; empty if missing */
     const std::string& Language() const { return language_; }
     const std::string& CoverHref() const { return cover_href_; }
 
     int SpineCount() const { return static_cast<int>(spine_.size()); }
     const EpubSpineItem* SpineItem(int index) const;
 
-    /** @brief 获取原生章节目录，目录项与阅读顺序条目独立。 */
+    /** @brief Get the native chapter TOC; TOC entries are independent of reading-order entries. */
     const std::vector<EpubTocEntry>& Toc() const { return toc_; }
 
-    // 解压封面图到 bytes（PNG/JPEG）；小资源/调试用。大图请走 DecodeCoverImageToL8。
+    // Decompress the cover image into bytes (PNG/JPEG); for small resources/debugging. Use DecodeCoverImageToL8 for large images.
     bool LoadCoverBytes(std::vector<uint8_t>& out, size_t max_bytes = 8 * 1024 * 1024);
 
-    /** @brief 流式解压章节 HTML 并同步消费正文，不受整章内存大小限制。 */
+    /** @brief Stream-decompress chapter HTML and consume body text synchronously, not limited by whole-chapter memory size. */
     bool StreamChapterBlocks(int spine_index, const ContentBlockSink& sink,
                              const HtmlAnchorSink& anchors = {},
                              const std::atomic<bool>* cancelled = nullptr);
-    /** @brief 有界检查所有阅读顺序条目是否均为单图页面，正文文字或复杂页面返回 false */
+    /** @brief Bounded check whether all reading-order entries are single-image pages; returns false for body text or complex pages */
     bool DetectPageImages();
-    /** @brief 获取最近一次读取失败的原因。 */
+    /** @brief Get the reason for the most recent read failure. */
     BookReadError Error() const { return error_; }
 
-    // 读取 EPUB 内任意资源（HTML/CSS 等小文件）；图片请走 DecodeItemImageToL8。
+    // Read any resource in the EPUB (small files like HTML/CSS); use DecodeItemImageToL8 for images.
     bool LoadItemBytes(const char* href, std::vector<uint8_t>& out, size_t max_bytes = 8 * 1024 * 1024);
 
-    /** @brief 窥探条目解压后大小；不存在返回 false */
+    /** @brief Peek the decompressed size of an entry; returns false if it does not exist */
     bool GetItemUncompressedSize(const char* href, size_t* size);
 
     /**
-     * @brief 流式解码条目图片到 L8（JPEG/PNG；PSRAM 工作区，不整包装入）
-     * @param abort 非空且为 true 时尽快中止
+     * @brief Stream-decode an entry image to L8 (JPEG/PNG; PSRAM workspace, not loaded whole)
+     * @param abort Abort as soon as possible when non-null and true
      */
     bool DecodeItemImageToL8(const char* href, int max_w, int max_h, RasterImage& out,
                              const std::atomic<bool>* abort = nullptr);
 
-    /** @brief 流式解码封面到 L8 */
+    /** @brief Stream-decode the cover to L8 */
     bool DecodeCoverImageToL8(int max_w, int max_h, RasterImage& out,
                               const std::atomic<bool>* abort = nullptr);
 
@@ -85,16 +85,16 @@ private:
     bool ParseNavigation(const std::string& href, bool ncx);
     static std::string DirOf(const std::string& path);
 
-    BookReadError error_ = BookReadError::kInvalidData; // 最近一次章节读取错误
+    BookReadError error_ = BookReadError::kInvalidData; // Most recent chapter read error
     ZipReader zip_;
     std::string path_;
-    std::string content_base_;  // OPF 所在目录
+    std::string content_base_;  // Directory containing the OPF
     std::string title_;
     std::string author_;
-    std::string language_; // OPF dc:language 原文
+    std::string language_; // Raw OPF dc:language value
     std::string cover_href_;
     std::vector<EpubSpineItem> spine_;
-    std::vector<EpubTocEntry> toc_; // 仅保存有效的本地目录项
+    std::vector<EpubTocEntry> toc_; // Only valid local TOC entries are kept
     // id -> href
     std::unordered_map<std::string, std::string> manifest_;
     std::unordered_map<std::string, std::string> manifest_props_;  // id -> properties

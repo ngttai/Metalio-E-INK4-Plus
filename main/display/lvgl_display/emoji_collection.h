@@ -2,7 +2,7 @@
 
 #include <lvgl.h>
 
-/** @brief emoji 集合 stub（墨水屏不接彩色表情图） */
+/** @brief Emoji collection stub (e-ink does not use color emoji images) */
 class EmojiCollection {
 public:
     void AddEmoji(const char* /*name*/, const lv_image_dsc_t* /*image*/) {}

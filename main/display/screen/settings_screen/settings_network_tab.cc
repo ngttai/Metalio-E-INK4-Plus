@@ -42,11 +42,11 @@ struct NetworkUi {
     lv_obj_t* root_scr = nullptr;
     lv_obj_t* wifi_btn = nullptr;
     lv_obj_t* cell_btn = nullptr;
-    lv_obj_t* mode_lbl = nullptr; // 上网方式与当前模式
+    lv_obj_t* mode_lbl = nullptr; // Connection type and current mode
     lv_obj_t* wifi_cfg_box = nullptr;
-    lv_obj_t* wifi_power_btn = nullptr; // 与快捷面板共用的 Wi-Fi 开关
-    lv_timer_t* wifi_timer = nullptr; // 同步开关状态，离页时释放
-    int wifi_power_state = -1; // 已绘制的任务状态与开关状态组合
+    lv_obj_t* wifi_power_btn = nullptr; // Wi-Fi switch shared with the quick panel
+    lv_timer_t* wifi_timer = nullptr; // Sync switch state, released when leaving the page
+    int wifi_power_state = -1; // Drawn combination of task state and switch state
     lv_obj_t* wifi_cfg_btn = nullptr;
     lv_obj_t* sim_box = nullptr;
     lv_obj_t* sim_ext_btn = nullptr;
@@ -61,8 +61,8 @@ struct NetworkUi {
 
 NetworkUi s_ui;
 bool s_sim_switch_pending = false;
-// LVGL worker 栈在 PSRAM：UI 路径只碰 RAM 缓存；NVS 在 Schedule / FreeRTOS 任务里做。
-std::atomic<int> s_cached_sim_slot{kSimSlotExternal}; // UI、存储和 SIM 切换任务共享的槽位快照
+// The LVGL worker stack is in PSRAM: the UI path only touches the RAM cache; NVS is done in Schedule / FreeRTOS tasks.
+std::atomic<int> s_cached_sim_slot{kSimSlotExternal}; // Slot snapshot shared by UI, storage and SIM switch tasks
 bool s_tab_alive = false;
 
 DualNetworkBoard* GetDualBoard() {
@@ -296,7 +296,7 @@ void RefreshNetworkOptions() {
                       is_cell ? Lang::Strings::SETTINGS_NET_MODE_4G : Lang::Strings::SETTINGS_NET_MODE_WIFI);
         lv_label_set_text(s_ui.mode_lbl, text);
     }
-    // 仅当前为 WiFi 时展示进入配网；仅 4G 时展示内外置卡切换
+    // Show the provisioning entry only when currently on WiFi; show internal/external SIM switch only on 4G
     SetWifiConfigSectionVisible(!is_cell);
     SetSimSectionVisible(is_cell);
     if (is_cell) {
@@ -324,7 +324,7 @@ void SwitchNetworkTask(void* arg) {
 [[maybe_unused]] void OnNetworkOptionClicked(lv_event_t* e) {
     const auto target = static_cast<NetworkType>(reinterpret_cast<intptr_t>(lv_event_get_user_data(e)));
     if (CurrentNetworkType() == target) {
-        // 点已选中的 4G：确保 SIM 区可见；点已选中的 WiFi：确保配网区可见
+        // Tapping the already selected 4G: ensure the SIM section is visible; tapping the selected WiFi: ensure the provisioning section is visible
         if (target == NetworkType::CELLULAR) {
             SetSimSectionVisible(true);
             RefreshSimUi();
@@ -359,7 +359,7 @@ void SwitchNetworkTask(void* arg) {
     }
 }
 
-// ---- SIM：查询 / 切换（AT+CFUN=0 / AT+ECSIMCFG=SimSlot,X / AT+CFUN=1）----
+// ---- SIM: query / switch (AT+CFUN=0 / AT+ECSIMCFG=SimSlot,X / AT+CFUN=1) ----
 
 int ParseSimSlotFromEcsimcfg(const std::string& resp) {
     constexpr const char* kKey = "\"SimSlot\"";
@@ -544,7 +544,7 @@ void SimSwitchTask(void* arg) {
         } while (false);
         PostSimSwitchDone(result);
     }
-    // FreeRTOS 删除任务不展开 C++ 栈，先归还参数及命令字符串。
+    // FreeRTOS task deletion does not unwind the C++ stack, so return the argument and command string first.
     vTaskDelete(nullptr);
 }
 
@@ -605,7 +605,7 @@ void AsyncRefreshSimUi(void* /*user_data*/) {
         Settings settings("network", false);
         SetCachedSimSlot(settings.GetInt("sim_slot", kSimSlotExternal));
         ESP_LOGI(TAG, "sim_slot loaded from NVS: %d", GetCachedSimSlot());
-        // Application 任务非 LVGL：须 ScreenLvAsync，否则与删屏竞态会搞坏 async 链表
+        // The Application task is not LVGL: must use ScreenLvAsync, otherwise racing with screen deletion corrupts the async list
         ScreenLvAsync(AsyncRefreshSimUi);
     }, Application::TaskDomain::Storage);
 }
@@ -756,7 +756,7 @@ void SettingsNetworkTab_Build(lv_obj_t* page) {
     lv_obj_set_style_text_color(hint, lv_color_black(), 0);
     lv_obj_clear_flag(hint, LV_OBJ_FLAG_CLICKABLE);
 
-    // 4G 在前：与出厂默认一致
+    // 4G first: matches the factory default
     s_ui.cell_btn = SettingsCreateSelectableOption(page, Lang::Strings::SETTINGS_NET_MODE_4G, OnNetworkOptionClicked,
                                                    static_cast<intptr_t>(NetworkType::CELLULAR));
     s_ui.wifi_btn = SettingsCreateSelectableOption(page, Lang::Strings::SETTINGS_NET_MODE_WIFI, OnNetworkOptionClicked,

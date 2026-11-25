@@ -68,7 +68,7 @@ lv_obj_t* CreateCoverSlot(lv_obj_t* parent, const reader::BookInfo& info, lv_coo
     return host;
 }
 
-// 书架 / 最近阅读：封面 + 可选书名
+// Bookshelf / recent reads: cover + optional title
 lv_obj_t* CreateBookCoverCell(lv_obj_t* parent, const reader::BookInfo& info, int index,
                               lv_coord_t cell_w, lv_coord_t cover_h,
                               std::vector<std::unique_ptr<reader::RasterImage>>& cover_store,
@@ -109,7 +109,7 @@ lv_obj_t* CreateBookCoverCell(lv_obj_t* parent, const reader::BookInfo& info, in
     if (pct_x10 >= 0) {
         lv_obj_t* badge = Book_CreateProgressPctBadge(host, pct_x10);
         if (badge != nullptr) {
-            // 相对书脊第二条竖线内侧再留空（外框 + 书脊 inset + 线宽 + 间隙）
+            // Extra padding inside the spine's second vertical line (frame + spine inset + line width + gap)
             const lv_coord_t left =
                 kCoverSpineInset + kCoverFrameBorder + 4;
             lv_obj_align(badge, LV_ALIGN_TOP_LEFT, left, 8);

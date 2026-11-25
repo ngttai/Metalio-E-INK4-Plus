@@ -2,19 +2,19 @@
 
 #include "reader/reader.h"
 
-// 封面统一策略（快显 + 槽位尺寸正确）：
-// - 同步：读取旁路 .a2l8/旧 .a2i1 预览（够大则定稿；偏小也可先预览）
-// - 异步：旁路不够当前槽 → 权威档抽内嵌升级旁路，再缩到槽位
+// Unified cover strategy (fast display + correct slot size):
+// - Sync: read the sidecar .a2l8/legacy .a2i1 preview (finalize if large enough; preview first even if small)
+// - Async: sidecar too small for the current slot -> authoritative pass extracts the embedded cover to upgrade the sidecar, then scales to the slot
 
-/** @brief 仅旁路且尺寸足够；不打开文档 */
+/** @brief Sidecar only and large enough; does not open the document */
 bool BookCoverLoader_TryLoadBookDetailSidecar(const reader::BookInfo& info, int max_w, int max_h,
                                               reader::RasterImage& out);
 
 /**
- * @brief 有旁路即读出缩放到槽（可不盖满）；用于详情先出图再后台升级
+ * @brief If a sidecar exists, read and scale it into the slot (may not fill); used by detail to show an image first then upgrade in background
  */
 bool BookCoverLoader_TryLoadBookSidecarPreview(const reader::BookInfo& info, int max_w, int max_h,
                                                reader::RasterImage& out);
 
-/** @brief 旁路优先，失败再读文件内封面并回写旁路（可能打开 EPUB/EBOOK；须在工作任务中调用） */
+/** @brief Sidecar first; on failure read the in-file cover and write back the sidecar (may open EPUB/EBOOK; must be called on a worker task) */
 bool BookCoverLoader_LoadBookDetailCover(reader::BookInfo& info, int max_w, int max_h, reader::RasterImage& out);

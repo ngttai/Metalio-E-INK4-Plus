@@ -121,7 +121,7 @@ void HomeHero_RefreshClock(bool force) {
         if (force || std::strcmp(time_key, HomeHero_State().last_time) != 0) {
             lv_label_set_text(HomeHero_State().hour_lbl, hour);
             lv_label_set_text(HomeHero_State().minute_lbl, minute);
-            // 数字宽度改变时，分隔斜线也要按新的视觉中心重绘。
+            // When digit width changes, the separator slash must also be redrawn at the new visual center.
             if (HomeHero_State().slash_gap != nullptr) {
                 lv_obj_invalidate(HomeHero_State().slash_gap);
             }

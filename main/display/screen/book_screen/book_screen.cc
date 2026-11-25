@@ -45,8 +45,8 @@ ScreenPaintCoalesce s_reader_paint{};
 ScreenPaintCoalesce s_library_paint{};
 ScreenPaintCoalesce s_shelf_check_paint{};
 ScreenPaintCoalesce s_toc_paint{};
-ScreenPaintCoalesce s_settings_sheet_paint{}; // 设置卡：连点只记状态，抬起后一次刷控件
-// 盖板键/长按定时器只累加；真正 Next/Prev 在 LVGL 绘制里做，避免跨章重建 pages_ 时 UAF
+ScreenPaintCoalesce s_settings_sheet_paint{}; // Settings card: rapid taps only record state, widgets are refreshed once after release
+// Cover key/long-press timer only accumulates; the actual Next/Prev runs in LVGL drawing, avoiding UAF when rebuilding pages_ across chapters
 
 BookUiState& Book_State() {
     static BookUiState s;
@@ -55,9 +55,9 @@ BookUiState& Book_State() {
 
 static std::atomic<unsigned> s_recent_generation{0};
 struct RecentProgressWork {
-    unsigned generation = 0; // 阅读首页代次
-    lv_obj_t* screen = nullptr; // 仅在 UI 回调中比较，不由后台访问
-    std::vector<std::string> paths; // 最多两本可见最近阅读
+    unsigned generation = 0; // Reader home generation
+    lv_obj_t* screen = nullptr; // Compared only in UI callbacks, not accessed from the background
+    std::vector<std::string> paths; // At most two visible recently read books
 };
 
 static void LoadRecentProgress(void* arg) {
@@ -186,7 +186,7 @@ static lv_obj_t* CreateBookHome(bool continue_latest, const std::string& resume_
     }
 
     st.shelf.books.clear();
-    // 首页只恢复固定数量的最近阅读，不枚举书库。
+    // Home restores only a fixed number of recently read books, without enumerating the library.
     std::vector<std::string> recent;
     reader::book_home_snapshot::LoadRecentAbsPaths(recent);
     for (const auto& path : recent) {
@@ -212,7 +212,7 @@ static lv_obj_t* CreateBookHome(bool continue_latest, const std::string& resume_
         } else ESP_LOGE("BookHome", "recent progress allocation failed");
     }
 
-    // factory=Create：进百问后返回阅读首页
+    // factory=Create: return to the reader home after entering Baiwen
     VkKey_AttachScreen(scr, kScreenLibrary, BookAiLongPressDesc(BookScreen::Create));
     return scr;
 }
@@ -263,7 +263,7 @@ lv_obj_t* BookScreen::CreateBootResume() {
 }
 
 bool BookScreen::PreparePowerOff() {
-    static std::atomic<int> saved{0}; // 0 未投递，1 写入中，2 已完成
+    static std::atomic<int> saved{0}; // 0 not posted, 1 writing, 2 done
     auto& st = Book_State();
     if (!st.reader.powering_off) {
         st.reader.powering_off = true;
@@ -281,7 +281,7 @@ bool BookScreen::PreparePowerOff() {
             ESP_LOGE("BookBoot", "shutdown progress enqueue failed; retaining last saved position");
         path = st.reader.session->Info().path;
     }
-    // Storage 串行队列先完成此前提交的 .pos 写入，再持久化具体书籍的恢复记录。
+    // The Storage serial queue first finishes previously submitted .pos writes, then persists the book-specific restore record.
     saved.store(1, std::memory_order_release);
     if (!Application::GetInstance().Schedule([path = std::move(path)] {
         Settings settings("reader_boot", true);

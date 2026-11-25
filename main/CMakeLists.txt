@@ -363,9 +363,9 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     BOARD_NAME="${BOARD_TYPE}"
     LV_LVGL_H_INCLUDE_SIMPLE
 )
-if(CONFIG_BOARD_TYPE_METALIO_E_INK4_PLUS_GLOBAL)
-    target_compile_definitions(${COMPONENT_LIB} PRIVATE LANG_DEFAULT_CODE="en-US")
-endif()
+# Default UI language is English on every board variant; a language saved in
+# Settings (NVS "ui/language") still takes precedence.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE LANG_DEFAULT_CODE="en-US")
 
 # I1 is the default fast UI path; native L8 is used only for opted-in content.
 # Keep both blend kernels optimized, with the original binary fill/copy helpers.

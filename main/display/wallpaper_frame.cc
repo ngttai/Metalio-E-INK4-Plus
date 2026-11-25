@@ -20,7 +20,7 @@ bool WallpaperFrame_Capture() {
     s_base.reset(static_cast<uint8_t*>(heap_caps_malloc(FrameBytes(), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
     if (!s_base) return false;
     std::memcpy(s_base.get(), frame, FrameBytes());
-    // 底图保持原始帧，壁纸统一使用完整竖屏范围，不改变当前界面方向。
+    // The base image keeps the original frame; wallpapers always use the full portrait area without changing the current UI orientation.
     s_size = {epd_height(), epd_width()};
     return true;
 }

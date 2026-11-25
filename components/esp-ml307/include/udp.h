@@ -17,7 +17,7 @@ public:
     }
     bool connected() const { return connected_; }
 
-    // 获取最后一次错误码
+    // Get the last error code
     virtual int GetLastError() = 0;
 
 protected:

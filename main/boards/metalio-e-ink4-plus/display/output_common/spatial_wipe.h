@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 
-// 目标 LUT 与只读波形不重叠；各 band 依次晚一相启动，保留真实灰阶转换。
+// Target LUT does not overlap the read-only waveform; each band starts one phase later in turn, preserving real grayscale transitions.
 static inline void epd_spatial_build(uint8_t* __restrict luts,const EpdWaveformPhases* phases,int frame) {
     for(int band=0;band<10;++band) {
         uint8_t* band_lut=luts+band*256;
@@ -27,13 +27,13 @@ static inline void epd_spatial_bands(uint8_t* bands,int size,int reverse) {
     for(int i=0;i<size;++i) bands[i]=(reverse ? size-1-i : i)*10/size;
 }
 enum {
-    EPD_SPATIAL_MIXED = 0, // 保留完整的新旧灰阶单像素索引。
-    EPD_SPATIAL_OLD = 1, // 两像素索引仅取旧灰阶。
-    EPD_SPATIAL_TARGET = 2, // 两像素索引仅取目标灰阶。
-    EPD_SPATIAL_ZERO = 3, // 整个分带在当前相保持不驱动。
+    EPD_SPATIAL_MIXED = 0, // Keep the full single-pixel index of old and new gray levels.
+    EPD_SPATIAL_OLD = 1, // Two-pixel index takes only the old gray level.
+    EPD_SPATIAL_TARGET = 2, // Two-pixel index takes only the target gray level.
+    EPD_SPATIAL_ZERO = 3, // The entire band stays undriven in the current phase.
 };
 
-// 必须在原单像素表建立后、通知供数任务前执行；模式复用既有 conversion_lut。
+// Must run after the original single-pixel table is built and before notifying the feed task; the mode reuses the existing conversion_lut.
 static inline void epd_spatial_prepare_pairs(uint8_t* __restrict luts,uint8_t* __restrict modes) {
     for(int band=0;band<10;++band) {
         uint8_t* lut=luts+band*256;
@@ -72,7 +72,7 @@ static inline __attribute__((always_inline)) uint8_t epd_spatial_pair4(uint32_t 
     return (uint8_t)((lut[(in&15)|((in>>4)&240)]<<4)|
                      lut[((in>>16)&15)|((in>>20)&240)]);
 }
-// 输出行与输入、LUT 及 band 表不重叠，允许提前读取后续 PSRAM 输入。
+// Output lines do not overlap input, LUT or band tables, allowing early reads of subsequent PSRAM input.
 static inline __attribute__((always_inline)) void epd_spatial_span(const uint8_t* input,uint8_t* __restrict output,
                                                                int words,const uint8_t* lut,int mode) {
     if(mode==EPD_SPATIAL_ZERO) {

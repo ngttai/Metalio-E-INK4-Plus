@@ -49,11 +49,11 @@
 namespace {
 
 constexpr const char* TAG = "ApTransfer";
-constexpr size_t kNameCapacity = SD_FILE_NAME_CAPACITY; // UTF-8 名称含终止符，为临时文件前后缀预留 9 字节
-constexpr size_t kWebPathCapacity = 512; // 网页路径含终止符
-constexpr size_t kFsPathCapacity = kWebPathCapacity + sizeof(SD_MOUNT_POINT); // 挂载路径含终止符
-constexpr size_t kTransferPathCapacity = kFsPathCapacity + 9; // 临时文件前后缀
-constexpr size_t kEncodedPathCapacity = 3 * kWebPathCapacity; // URL 编码的最坏长度
+constexpr size_t kNameCapacity = SD_FILE_NAME_CAPACITY; // UTF-8 name including terminator; 9 bytes reserved for temp file prefix/suffix
+constexpr size_t kWebPathCapacity = 512; // Web path including terminator
+constexpr size_t kFsPathCapacity = kWebPathCapacity + sizeof(SD_MOUNT_POINT); // Mount path including terminator
+constexpr size_t kTransferPathCapacity = kFsPathCapacity + 9; // Temp file prefix/suffix
+constexpr size_t kEncodedPathCapacity = 3 * kWebPathCapacity; // Worst-case URL-encoded length
 constexpr const char* kUrl = "http://192.168.4.1/";
 constexpr int kMaxEntries = 200;
 
@@ -88,27 +88,27 @@ void UnlockRadio() {
 httpd_handle_t s_httpd = nullptr;
 esp_netif_t* s_ap_netif = nullptr;
 bool s_running = false;
-bool s_station_service = false; // STA 射频由调用方管理
+bool s_station_service = false; // STA radio is managed by the caller
 bool s_paused_sta = false;
 bool s_we_inited = false;
 bool s_net_held = false;
 std::atomic<bool> s_upload_busy{false};
-std::atomic<bool> s_storage_failed{false}; // I/O 故障持续到重启，防止继续上传到异常卡
-const char* s_upload_target = nullptr; // 受上传状态锁保护，借用活动上传会话的目标路径
-std::atomic<bool> s_standby_hold{false}; // 待机期间拒绝把热点再拉起来
+std::atomic<bool> s_storage_failed{false}; // I/O fault persists until reboot, preventing further uploads to a faulty card
+const char* s_upload_target = nullptr; // Protected by upload state lock; borrows the target path of the active upload session
+std::atomic<bool> s_standby_hold{false}; // Refuse to bring the hotspot back up during standby
 std::atomic<bool> s_standby_parked{false};
 
 enum class UploadPhase { Idle, Receiving, Saving, Done, Failed, Cancelled };
 
 struct UploadState {
-    char id[32] = {}; // 本次任务标识
-    char error[192] = {}; // 最近一次失败说明
-    uint64_t total = 0; // 文件总字节，不含 WebSocket 帧头
-    uint64_t received = 0; // 已接收文件字节
-    uint64_t written = 0; // 已写入文件字节
-    UploadPhase phase = UploadPhase::Idle; // 设备处理阶段
-    bool cancel = false; // 接收阶段的取消请求
-    int fd = -1; // 上传连接，仅在忙碌期间有效
+    char id[32] = {}; // Identifier of this task
+    char error[192] = {}; // Description of the most recent failure
+    uint64_t total = 0; // Total file bytes, excluding WebSocket frame headers
+    uint64_t received = 0; // File bytes received
+    uint64_t written = 0; // File bytes written
+    UploadPhase phase = UploadPhase::Idle; // Device processing stage
+    bool cancel = false; // Cancel request during receive stage
+    int fd = -1; // Upload connection, valid only while busy
 };
 
 UploadState s_upload;
@@ -119,7 +119,7 @@ std::atomic<bool> s_http_stopping{false};
 ApRequestWorker s_upload_worker, s_file_worker;
 StaticSemaphore_t s_file_lock_storage, s_upload_slots_storage, s_clients_lock_storage;
 SemaphoreHandle_t s_file_lock = nullptr, s_upload_slots = nullptr, s_clients_lock = nullptr;
-int s_clients[ApRequestWorker::kMaxClients]{}; // 由连接登记锁保护，退出时唤醒包括未完成报头的连接
+int s_clients[ApRequestWorker::kMaxClients]{}; // Protected by connection registry lock; on exit wakes connections including those with incomplete headers
 
 class FileOperationGuard {
 public:
@@ -131,7 +131,7 @@ public:
         if (locked_) { locked_ = false; xSemaphoreGiveRecursive(s_file_lock); }
     }
 private:
-    bool locked_ = true; // 可在发送目录快照前提前释放
+    bool locked_ = true; // Can be released early before sending the directory snapshot
 
 };
 
@@ -139,7 +139,7 @@ esp_err_t OpenClient(httpd_handle_t, int fd) {
     xSemaphoreTake(s_clients_lock, portMAX_DELAY);
     bool added = false;
     for (auto& client : s_clients) if (client < 0) { client = fd; added = true; break; }
-    // 保持 SDK 对关闭的单一所有权；退出期间新接入的连接也立即唤醒读写。
+    // Keep SDK the sole owner of close; connections accepted during exit also get their reads/writes woken immediately.
     if (!added || s_http_stopping.load()) shutdown(fd, SHUT_RDWR);
     xSemaphoreGive(s_clients_lock);
     return ESP_OK;
@@ -322,7 +322,7 @@ esp_err_t SendText(httpd_req_t* req, const char* status, const char* msg) {
     }
     httpd_resp_set_type(req, "text/plain; charset=utf-8");
     const esp_err_t err = httpd_resp_sendstr(req, msg);
-    // 错误时关闭连接，避免未消费的上传体被当作下一条请求。
+    // Close connection on error so an unconsumed upload body is not treated as the next request.
     return status != nullptr && status[0] >= '4' ? ESP_FAIL : err;
 }
 
@@ -379,7 +379,7 @@ bool RecoverUploads(const char* dir) {
         std::memcpy(original, name, len - suffix); original[len - suffix] = '\0';
         if (!SafeName(original)) { ok = false; break; }
         std::snprintf(target, sizeof(target), "%s/%s", dir, original);
-        // 跳过活动目标，其余遗留文件仍恢复，防止管理操作覆盖未恢复的原文件。
+        // Skip the active target but still restore other leftover files, so management operations don't overwrite unrestored originals.
         if (AffectsUpload(target)) continue;
         if (suffix == 4) {
             struct stat st;
@@ -585,18 +585,18 @@ constexpr uint32_t kUploadMemoryCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
 #endif
 
 struct UploadSession {
-    uint64_t wire_bytes = 0; // 已收到的二进制载荷，不含 WebSocket 帧头
-    FILE* file = nullptr; // 当前临时文件，仅由上传任务访问
-    uint8_t* buffer = nullptr; // 本连接复用的分块接收缓冲
-    uint8_t* decoded = nullptr; // 按需分配的解压输出缓冲
-    z_stream inflater = {}; // 本连接复用的 zlib 状态
-    bool zlib_stream = false; // 是否使用连续 zlib 流
-    bool stream_end = false; // 是否已通过流结束及校验和检查
-    char path[kFsPathCapacity] = {}; // 最终文件路径
-    char temp[kTransferPathCapacity] = {}; // 同目录临时文件
-    char backup[kTransferPathCapacity] = {}; // 覆盖前的备份
-    bool replace = false; // 是否明确允许覆盖
-    int fd = -1; // 本会话的 WebSocket
+    uint64_t wire_bytes = 0; // Binary payload received, excluding WebSocket frame headers
+    FILE* file = nullptr; // Current temp file, accessed only by the upload task
+    uint8_t* buffer = nullptr; // Chunked receive buffer reused by this connection
+    uint8_t* decoded = nullptr; // Decompression output buffer allocated on demand
+    z_stream inflater = {}; // zlib state reused by this connection
+    bool zlib_stream = false; // Whether a continuous zlib stream is used
+    bool stream_end = false; // Whether end-of-stream and checksum checks have passed
+    char path[kFsPathCapacity] = {}; // Final file path
+    char temp[kTransferPathCapacity] = {}; // Temp file in the same directory
+    char backup[kTransferPathCapacity] = {}; // Backup before overwrite
+    bool replace = false; // Whether overwrite is explicitly allowed
+    int fd = -1; // WebSocket of this session
 };
 
 voidpf UploadZalloc(voidpf, uInt count, uInt size) {
@@ -637,7 +637,7 @@ int InflateUploadData(UploadSession* session, uint8_t* input, size_t size) {
     }
     z.next_in = input;
     z.avail_in = size;
-    // 跨帧保留字典；高压缩率帧也只用固定输出缓冲逐批写入。
+    // Keep dictionary across frames; even high-ratio frames are written in batches using a fixed output buffer.
     do {
         z.next_out = session->decoded;
         z.avail_out = kUploadDecodeChunk;
@@ -779,7 +779,7 @@ esp_err_t StartUpload(httpd_req_t* req, UploadSession* session, cJSON* json) {
     const int rc = stat(session->path, &st);
     if (rc == 0 && (S_ISDIR(st.st_mode) || !session->replace)) return RejectUpload(req, Lang::Strings::TRANSFER_EXISTS_CHOOSE);
     if (rc != 0 && errno != ENOENT) return RejectUpload(req, Lang::Strings::TRANSFER_TARGET_CHECK_FAILED);
-    // 与退出热点串行确认归属，避免开始写入后遗漏关闭清理。
+    // Confirm ownership serially with hotspot exit, so close cleanup isn't missed after writing starts.
     xSemaphoreTake(s_upload_lock, portMAX_DELAY);
     if (s_http_stopping.load()) { xSemaphoreGive(s_upload_lock); return ESP_FAIL; }
     session->file = std::fopen(session->temp, "wb");
@@ -819,7 +819,7 @@ esp_err_t FinishUpload(httpd_req_t* req, UploadSession* session) {
     const int close_error = errno;
     session->file = nullptr;
     if (close_result != 0 && error == nullptr) UploadWriteError(close_error, error);
-    // 提交与退出请求互斥，旧文件只在同步、关闭成功后进入备份提交。
+    // Commit and exit requests are mutually exclusive; the old file enters backup commit only after sync and close succeed.
     xSemaphoreTake(s_upload_lock, portMAX_DELAY);
     if (error == nullptr && (s_upload.cancel || s_http_stopping.load())) error = Lang::Strings::TRANSFER_CANCELLED;
     if (error == nullptr) {
@@ -1110,9 +1110,9 @@ esp_err_t HandleMove(httpd_req_t* req) {
 }
 
 struct RequestRoute {
-    const char* uri; // 已注册路径，不含用户查询参数
-    httpd_method_t method; // HTTP 方法
-    esp_err_t (*handler)(httpd_req_t*); // 原业务处理器
+    const char* uri; // Registered path, excluding user query parameters
+    httpd_method_t method; // HTTP method
+    esp_err_t (*handler)(httpd_req_t*); // Original business handler
 };
 
 esp_err_t ProcessFileRequest(httpd_req_t* req) {
@@ -1183,7 +1183,7 @@ bool StartHttp() {
     upload.method = HTTP_GET;
     upload.handler = HandleUploadSocket;
     upload.is_websocket = true;
-    // SDK 同步处理 CLOSE，避免会话在异步请求完成前被回收；PONG 仍交给上传任务。
+    // SDK handles CLOSE synchronously so the session isn't reclaimed before async requests finish; PONG still goes to the upload task.
     upload.handle_ws_control_frames = false;
     if (httpd_register_uri_handler(s_httpd, &upload) != ESP_OK) {
         return false;
@@ -1357,7 +1357,7 @@ void ApTransferStop(bool resume_sta) {
         httpd_stop(s_httpd);
         s_httpd = nullptr;
     }
-    // HTTP 停止后不再产生会话回收回调，最后排空上传清理并退出任务。
+    // After HTTP stops no more session reclaim callbacks occur; finally drain upload cleanup and exit the task.
     s_upload_worker.Stop();
     s_file_worker.Stop();
     if (!s_station_service && (s_running || s_paused_sta || s_we_inited)) {
@@ -1366,7 +1366,7 @@ void ApTransferStop(bool resume_sta) {
             esp_wifi_deinit();
             s_we_inited = false;
         } else if (s_paused_sta) {
-            // 切到 U 盘只关热点，不把 STA 拉起来
+            // Switching to USB drive only turns off the hotspot, without bringing STA up
             esp_wifi_set_mode(WIFI_MODE_STA);
             if (resume_sta && WifiStation::GetInstance().IsUserEnabled()) {
                 auto& sta = WifiStation::GetInstance();

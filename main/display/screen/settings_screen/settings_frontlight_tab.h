@@ -2,9 +2,9 @@
 
 #include "lvgl.h"
 
-/** @brief 构建设置→屏幕页的刷新模式、黑色深度及前光选项 */
+/** @brief Build Settings -> Screen page refresh mode, black depth and frontlight options */
 void SettingsFrontlightTab_Build(lv_obj_t* page);
-/** @brief 重置屏幕设置页 UI 指针 */
+/** @brief Reset the screen settings page UI pointers */
 void SettingsFrontlightTab_Reset();
-/** @brief 同步屏幕刷新及前光配置控件 */
+/** @brief Sync the screen refresh and frontlight config widgets */
 void SettingsFrontlightTab_Refresh();

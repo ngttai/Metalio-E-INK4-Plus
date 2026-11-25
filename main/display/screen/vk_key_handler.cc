@@ -366,7 +366,7 @@ bool VkKey_OnLongPress(const char* key_name) {
     }
     if (OtaUpgradeScreen::IsActive() || OtaConfirmDialog::IsActive()) {
         ESP_LOGD(TAG, "%s long-press blocked (ota upgrade active)", key_name);
-        return true;  // 已消费，避免下层误处理
+        return true;  // Consumed, so lower layers do not handle it by mistake
     }
     if (StandbyScreen::IsActive()) {
         ESP_LOGD(TAG, "%s long-press blocked (standby overlay active)", key_name);
@@ -381,11 +381,11 @@ bool VkKey_OnLongPress(const char* key_name) {
             return true;
         }
     }
-    // 默认：长按 vk_home 一键回系统首页（页未消费时；OTA 已拦截）
+    // Default: long press vk_home returns to the system home in one step (when the page does not consume it; OTA already intercepts)
     if (std::strcmp(key_name, "vk_home") == 0) {
         if (std::strcmp(screen, kHomeScreen) == 0) {
             ESP_LOGD(TAG, "vk_home long-press no-op (already home)");
-            return true;  // 吞松手 Click
+            return true;  // Swallow the release Click
         }
         ESP_LOGD(TAG, "vk_home long-press -> go home");
         ScreenRequestHome();

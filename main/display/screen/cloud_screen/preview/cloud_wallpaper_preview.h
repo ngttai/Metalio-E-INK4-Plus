@@ -2,19 +2,19 @@
 
 #include <lvgl.h>
 
-/** @brief 下载按钮样式 */
+/** @brief Download button style */
 void StyleDownloadBtn(bool enabled);
-/** @brief 清除壁纸预览图 */
+/** @brief Clear wallpaper preview image */
 void ClearWallpaperPreviewImage();
-/** @brief 进入壁纸预览模式 */
+/** @brief Enter wallpaper preview mode */
 void ShowWallpaperPreviewMode(bool preview);
-/** @brief 关闭壁纸预览 */
+/** @brief Close wallpaper preview */
 void CloseWallpaperPreview();
-/** @brief 调度加载壁纸预览图 */
+/** @brief Schedule loading wallpaper preview image */
 void ScheduleLoadWallpaperPreview(int index);
-/** @brief 打开壁纸预览 */
+/** @brief Open wallpaper preview */
 void OpenWallpaperPreview(int index);
-/** @brief 开始壁纸下载 */
+/** @brief Start wallpaper download */
 void StartWallpaperDownload(int index);
-/** @brief 壁纸下载按钮点击 */
+/** @brief Wallpaper download button click */
 void OnWallpaperDownloadClicked(lv_event_t* e);

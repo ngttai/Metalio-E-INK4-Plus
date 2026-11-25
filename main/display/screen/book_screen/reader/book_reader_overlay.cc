@@ -25,7 +25,7 @@ void SetReadStatusVisible(bool visible) {
     auto& st = Book_State();
     if (st.reader.status_bar != nullptr && lv_obj_is_valid(st.reader.status_bar)) {
         if (visible) {
-            // 盖在正文上时需白底，否则字迹透出
+            // Needs a white background when over the body, otherwise text shows through
             lv_obj_set_style_bg_color(st.reader.status_bar, lv_color_white(), 0);
             lv_obj_set_style_bg_opa(st.reader.status_bar, LV_OPA_COVER, 0);
             lv_obj_clear_flag(st.reader.status_bar, LV_OBJ_FLAG_HIDDEN);
@@ -35,7 +35,7 @@ void SetReadStatusVisible(bool visible) {
         }
     }
     if (st.reader.status_overlay != nullptr && lv_obj_is_valid(st.reader.status_overlay)) {
-        // overlay 叠在图标行上，保持透明以免盖住电量/网络
+        // overlay sits on the icon row; keep it transparent so it does not cover battery/network
         if (visible) {
             lv_obj_set_style_bg_opa(st.reader.status_overlay, LV_OPA_TRANSP, 0);
             lv_obj_clear_flag(st.reader.status_overlay, LV_OBJ_FLAG_HIDDEN);
@@ -45,7 +45,7 @@ void SetReadStatusVisible(bool visible) {
     }
 }
 
-// 状态栏中央（时钟位）：有文案则显示，nullptr/空则藏起
+// Status bar center (clock position): show if text present, hide on nullptr/empty
 void SetReadStatusCenterTitle(const char* title) {
     auto& st = Book_State();
     if (st.reader.status_label == nullptr || !lv_obj_is_valid(st.reader.status_label)) {
@@ -98,29 +98,29 @@ void HideReadChrome() {
     const bool was_settings = (st.reader.read_chrome == BookUiState::ReadChrome::kSettings);
     st.reader.settings_resume_after_open = false;
     st.reader.read_chrome = BookUiState::ReadChrome::kReading;
-    // 设置卡片盖在正文上：关掉即可，不必重绘；目录整页需恢复正文
+    // Settings card over the body: just close it, no redraw needed; full-page TOC must restore the body
     SyncReaderAaForImmersion(true);
     if (was_overlay && !was_settings && st.reader.session && st.reader.session->IsOpen() &&
         st.reader.content != nullptr) {
-        CancelListCoverFill();  // 目录封面槽将随 content 重建销毁
+        CancelListCoverFill();  // TOC cover slot is destroyed when content is rebuilt
         ApplyReaderPageGeometry(ReaderGeomMode::kImmersive);
         RenderReaderPage();
     } else if (was_settings) {
-        // 仅提交尚未应用的排版；未改设置时保留当前正文。
+        // Commit only unapplied layout; keep the current body if settings did not change.
         FlushLayoutDebounce();
-        // 目录与字体列表可持有大量控件，关闭后释放卡片内容。
+        // TOC and font list may hold many widgets; free the card contents after closing.
         CancelListCoverFill();
         ClearSettingsSheetWidgetRefs();
         if (st.settings.settings_sheet && lv_obj_is_valid(st.settings.settings_sheet))
             lv_obj_clean(st.settings.settings_sheet);
         st.settings.reader_sheet_cover.Reset();
         ApplyReaderPageGeometry(ReaderGeomMode::kImmersive);
-        // 打开漫画设置时已取消图片解码，关闭后恢复当前页及预取。
+        // Image decoding was canceled when opening comic settings; restore the current page and prefetch after closing.
         if (ReaderPageImagesHint()) RenderReaderPage();
     }
 }
 
-// 设置卡控件已缓存时原地刷；不再因按下推迟整卡 clean（±/翻页不拆树）
+// Refresh in place when settings card widgets are cached; no longer defer a full card clean on press (+/- and paging do not tear down the tree)
 void ClearSettingsSheetWidgetRefs() {
     ResetReadingSheetLiveRefs();
     auto& st = Book_State();
@@ -196,7 +196,7 @@ void RefreshSettingsSheet() {
     if (Book_State().reader.read_chrome == BookUiState::ReadChrome::kSettings && !RefreshReadingSheetInPlace()) RebuildSettingsSheet();
 }
 
-// 排版后保卡可见；控件已由 coalesce/Rebuild 就绪则不再叠刷
+// Keep the card visible after layout; skip extra refresh if widgets are already ready from coalesce/Rebuild
 void EnsureSettingsSheetAfterLayout() {
     SetReadStatusVisible(true);
     SetReadSettingsSheetVisible(true);

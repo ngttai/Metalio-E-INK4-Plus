@@ -13,9 +13,9 @@
 #include <atomic>
 
 struct SettingsLogOption {
-    bool enabled; // 是否写 SD 日志
-    const char* (*title)(); // 选项标题
-    const char* (*current_text)(); // 当前选中文案
+    bool enabled; // Whether to write SD logs
+    const char* (*title)(); // Option title
+    const char* (*current_text)(); // Currently selected text
 };
 
 static const char* LogTitleOn() { return Lang::Strings::SETTINGS_LOG_ON; }
@@ -30,15 +30,15 @@ static constexpr SettingsLogOption kOptions[] = {
 static constexpr int kOptionCount = sizeof(kOptions) / sizeof(kOptions[0]);
 
 struct SettingsLogUi {
-    lv_obj_t* btns[kOptionCount] = {}; // 选项按钮
-    lv_obj_t* current_lbl = nullptr; // 当前状态文案
-    lv_obj_t* upload_btn = nullptr; // 上传按钮
+    lv_obj_t* btns[kOptionCount] = {}; // Option buttons
+    lv_obj_t* current_lbl = nullptr; // Current status text
+    lv_obj_t* upload_btn = nullptr; // Upload button
     lv_obj_t* clear_btn = nullptr;
     lv_obj_t* clear_status = nullptr;
 };
 
 static SettingsLogUi s_ui;
-static std::atomic<bool> s_clearing{false}; // UI 与后台任务共享的清理状态
+static std::atomic<bool> s_clearing{false}; // Cleanup state shared by UI and background task
 
 static const char* CurrentText(bool enabled) {
     for (int i = 0; i < kOptionCount; ++i) {

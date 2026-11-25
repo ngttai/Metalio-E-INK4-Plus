@@ -157,7 +157,7 @@ std::string BookWorkPath(const char* kind, unsigned id) {
     return std::string(SD_PATH_BOOK_WORK) + "/" + kind + "-" + std::to_string(id) + ".tmp";
 }
 
-// 用户移动或改名时同步辅助文件；替换失败时保留可恢复副本。
+// Sync auxiliary files when the user moves or renames; keep a recoverable copy if replacement fails.
 static bool Move(const std::string& source, const std::string& target) {
     if (source.empty() || target.empty() || source == target) return false;
     const auto backup = target + ".previous";
@@ -197,7 +197,7 @@ static bool Book(const std::string& path) {
 }
 
 struct Counts {
-    unsigned scanned = 0, failed = 0; // 辅助文件维护结果
+    unsigned scanned = 0, failed = 0; // Auxiliary file maintenance result
 };
 
 static bool Remove(const std::string& path, Counts& counts) {
@@ -227,7 +227,7 @@ static bool HexWorkName(const std::string& name, const char* prefix) {
     return true;
 }
 
-// 每次只持有一个目录句柄，关闭后再处理文件，避免 FAT 删除导致遍历遗漏。
+// Hold only one directory handle at a time and process files after closing it, so FAT deletion does not cause missed entries.
 template <typename Visit> static void Walk(const char* root, Visit visit, Counts& counts, bool recursive = true) {
     std::vector<std::string> pending{root};
     while (!pending.empty()) {
@@ -289,11 +289,11 @@ bool CleanWorkFiles(const char* root, const char* prefix) try {
 void Prepare() try {
     Counts counts;
     if (!SdEnsureAppLayout()) { ESP_LOGE(TAG, "storage layout unavailable"); return; }
-    // 下载和图片处理缓存由所属模块清理；这里只维护分页工作文件和原图备份。
+    // Download and image processing caches are cleaned by their owning modules; only pagination work files and original image backups are maintained here.
     Walk(SD_PATH_BOOK_WORK, [&](const std::string& path) {
         if (WorkName(path.substr(path.find_last_of('/') + 1))) Remove(path, counts);
     }, counts, false);
-    // 保留覆盖保存中断后的原图恢复，避免工作缓存清理丢失唯一原图。
+    // Keep original image recovery after an interrupted overwrite save, so work cache cleanup does not lose the only original.
     Walk(SD_PATH_WALLPAPER_TEMP "/backup", [&](const std::string& path) {
         const auto name = path.substr(path.find_last_of('/') + 1);
         if (!SdIsValidFileName(name.c_str())) return;
@@ -343,7 +343,7 @@ bool DeleteBookData(const char* book) {
             }
         }
     }
-    // 带未知会话编号的旧工作文件由所属目录删除处理，单书删除不遍历书籍目录。
+    // Old work files with unknown session numbers are removed when their owning directory is deleted; single book deletion does not walk the book directory.
     return counts.failed == 0;
 }
 

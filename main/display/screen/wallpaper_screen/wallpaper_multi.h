@@ -2,31 +2,31 @@
 
 #include <lvgl.h>
 
-/** @brief 壁纸已选数量 */
+/** @brief Number of selected wallpapers */
 int WpSelectedCount();
-/** @brief 壁纸项是否已选 */
+/** @brief Whether a wallpaper item is selected */
 bool WpItemSelected(int idx);
-/** @brief 切换壁纸项选中 */
+/** @brief Toggle wallpaper item selection */
 void ToggleWpItemSelected(int idx);
-/** @brief 刷新壁纸底栏模式 */
+/** @brief Refresh wallpaper bottom bar mode */
 void RefreshWpFooterMode();
-/** @brief 退出壁纸多选 */
+/** @brief Exit wallpaper multi-select */
 void ExitWpMultiMode(bool rebuild);
-/** @brief 进入壁纸多选 */
+/** @brief Enter wallpaper multi-select */
 void EnterWpMultiModeSelect(int idx);
-/** @brief 刷新可见勾选 */
+/** @brief Refresh visible checkmarks */
 void PatchWpVisibleCheckMarks();
-/** @brief 请求刷勾选 */
+/** @brief Request checkmark refresh */
 void RequestWpCheckMarksPaint();
-/** @brief 壁纸多选取消 */
+/** @brief Wallpaper multi-select cancel */
 void OnWpMultiCancel(lv_event_t* e);
-/** @brief 壁纸多选全选 */
+/** @brief Wallpaper multi-select select all */
 void OnWpMultiSelectAll(lv_event_t* e);
-/** @brief 壁纸多选删除 */
+/** @brief Wallpaper multi-select delete */
 void OnWpMultiRemove(lv_event_t* e);
-/** @brief 壁纸行长按 */
+/** @brief Wallpaper row long press */
 void Wallpaper_OnRowLongPressed(lv_event_t* e);
-/** @brief 壁纸行点击 */
+/** @brief Wallpaper row click */
 void Wallpaper_OnRowClicked(lv_event_t* e);
-/** @brief 构建底栏 */
+/** @brief Build bottom bar */
 void BuildFooter(lv_obj_t* scr);

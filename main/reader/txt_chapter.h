@@ -9,53 +9,53 @@
 
 namespace reader {
 
-constexpr size_t kMaxTxtChapterTitleChars = 60; // 章节标题最多字符数
-constexpr size_t kMaxTxtChapterTitleBytes = kMaxTxtChapterTitleChars * 4; // UTF-8 最坏字节数
+constexpr size_t kMaxTxtChapterTitleChars = 60; // Maximum number of characters in a chapter title
+constexpr size_t kMaxTxtChapterTitleBytes = kMaxTxtChapterTitleChars * 4; // UTF-8 worst-case byte count
 
 /**
- * @brief 判断已去首尾空白的中英文 UTF-8 单行是否为章节标题，最多 60 个字符
- * @note 支持中文序数、特殊章名、英文序数和数字开头章名；设备侧使用手写匹配。
+ * @brief Determine whether a trimmed Chinese/English UTF-8 single line is a chapter title, at most 60 characters
+ * @note Supports Chinese ordinals, special chapter names, English ordinals and number-led titles; the device uses hand-written matching.
  */
 bool IsTxtChapterTitleLine(const char* utf8, size_t len);
 
-/** @brief 判断 UTF-8 字符串是否为章节标题 */
+/** @brief Determine whether a UTF-8 string is a chapter title */
 inline bool IsTxtChapterTitleLine(const std::string& s) {
     return IsTxtChapterTitleLine(s.data(), s.size());
 }
 
 /**
- * @brief 拆分中英文章节序数与后随章节名，支持罗马数字
- * @param title 顶格章名原文
- * @param ordinal 输出序数行（如「第18章」）
- * @param name 输出章节名，可为空（空则不显示第二行）
- * @return 是否识别到序数前缀
+ * @brief Split a Chinese/English chapter ordinal from the following chapter name; Roman numerals supported
+ * @param title Original flush-left chapter title
+ * @param ordinal Output ordinal line (e.g. "Chapter 18")
+ * @param name Output chapter name, may be empty (empty means no second line is shown)
+ * @return Whether an ordinal prefix was recognized
  */
 bool SplitChapterHeading(const std::string& title, std::string& ordinal, std::string& name);
 
 /**
- * @brief 正文展示：序数单独一行，有章节名则换行紧跟；无法拆分则原样
+ * @brief Body display: ordinal on its own line, followed on the next line by the chapter name if any; unchanged if it cannot be split
  */
 std::string FormatChapterHeadingDisplay(const std::string& title);
 
 enum class TxtHeadingKind {
-    kNone, // 普通正文
-    kChapter, // 章节起始标题
-    kSubtitle, // 紧随章节起始标题的副标题
+    kNone, // Normal body text
+    kChapter, // Chapter start title
+    kSubtitle, // Subtitle directly following a chapter start title
 };
 
-/** @brief 有界识别英文缩进标题、副标题及 Contents 中声明的篇名。 */
+/** @brief Bounded recognition of English indented titles, subtitles and part names declared in Contents. */
 class TxtChapterDetector {
 public:
-    /** @brief 判断当前段首是否需要有界标题探测。 */
+    /** @brief Determine whether the current paragraph start needs bounded title detection. */
     bool MayStart(uint32_t cp) const;
-    /** @brief 消费一个完整逻辑行，超出预算的行按正文处理。 */
+    /** @brief Consume one complete logical line; lines exceeding the budget are treated as body text. */
     TxtHeadingKind Classify(const std::string& text, bool indented, uint32_t source_offset, bool complete = true);
-    /** @brief 记录空行，结束副标题关联或目录清单。 */
+    /** @brief Record a blank line, ending subtitle association or the contents list. */
     void BlankLine();
 private:
-    std::vector<std::string> contents_; // 最多 128 个由书内 Contents 提供的篇名
-    bool collecting_ = false, subtitle_pending_ = false, blank_before_ = true; // 有界跨行状态
-    unsigned blank_count_ = 0; // 目录清单后的连续空行数
+    std::vector<std::string> contents_; // Up to 128 part names provided by the book's Contents
+    bool collecting_ = false, subtitle_pending_ = false, blank_before_ = true; // Bounded cross-line state
+    unsigned blank_count_ = 0; // Number of consecutive blank lines after the contents list
 };
 
 }  // namespace reader

@@ -5,39 +5,39 @@
 
 namespace reader { struct RasterImage; }
 
-// 待机壁纸：解码 NVS「standby」指向的图片，Park 时复用关机图的可绘区帧缓冲绘制。
-// 仅由 StandbyScreen 入口在缓存判定有可用待机壁纸时调用。
+// Standby wallpaper: decode the image pointed to by NVS "standby", and draw it at Park using the power-off image's drawable-area frame buffer.
+// Called only by the StandbyScreen entry when the cache shows an available standby wallpaper.
 
-/** @brief 将 root 设为透明，加载期间保留底层页面；不创建图片控件，不读 NVS。 */
+/** @brief Make root transparent and keep the underlying page during loading; creates no image widget and does not read NVS. */
 void StandbyWallpaper_Build(lv_obj_t* root);
 
 /**
- * @brief 后台解析待机壁纸路径并解码，由 Poll 接收像素供 Park 绘制。
- * 须在 Build 之后调用；Dismiss/Teardown 后结果按 epoch 丢弃。
+ * @brief Resolve the standby wallpaper path and decode in the background; Poll receives the pixels for Park to draw.
+ * Must be called after Build; after Dismiss/Teardown results are discarded by epoch.
  */
 void StandbyWallpaper_StartLoad();
 
-/** @brief 在显示任务持有 UI 锁时接收后台结果，并重启仍有效的待机加载请求。 */
+/** @brief Receive the background result while the display task holds the UI lock, and restart a still-valid standby load request. */
 void StandbyWallpaper_Poll();
 
-/** @brief 解码完成（成功或失败）；Park 前查询，勿固定等 settle。 */
+/** @brief Decode finished (success or failure); query before Park, do not wait a fixed settle time. */
 bool StandbyWallpaper_IsContentReady();
 
-/** @brief 待机壁纸仍在解码且已耗时至少 1 秒；仅在 LVGL 任务查询。 */
+/** @brief The standby wallpaper is still decoding and has taken at least 1 second; query only on the LVGL task. */
 bool StandbyWallpaper_IsLoadingSlow();
 
-/** @brief LVGL 任务在 Park 时读取；像素由本模块持有，直到 Teardown。 */
+/** @brief Read by the LVGL task at Park; pixels are owned by this module until Teardown. */
 const reader::RasterImage* StandbyWallpaper_DecodedImage();
 
-/** @brief 当前待机壁纸是否使用进入待机前的界面作为底图。 */
+/** @brief Whether the current standby wallpaper uses the pre-standby UI as its background. */
 bool StandbyWallpaper_IsOverlay();
-/** @brief 获取待机叠图自身的透明度；无透明度时为空。 */
+/** @brief Get the alpha of the standby overlay image itself; empty when there is no alpha. */
 const std::vector<uint8_t>& StandbyWallpaper_DecodedAlpha();
-/** @brief 目标帧准备完成后释放解码像素；不改变加载完成状态。 */
+/** @brief Release decoded pixels once the target frame is prepared; does not change the load-complete state. */
 void StandbyWallpaper_ReleasePixels();
 
-/** @brief 拆掉图片引用并释放像素；可重复调用。 */
+/** @brief Drop the image reference and release pixels; may be called repeatedly. */
 void StandbyWallpaper_Teardown();
 
-/** @brief 丢弃已解码像素；下次 StartLoad 必重读文件（壁纸覆盖后调用）。 */
+/** @brief Discard decoded pixels; the next StartLoad must re-read the file (call after the wallpaper is overwritten). */
 void StandbyWallpaper_InvalidateDecoded();

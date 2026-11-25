@@ -7,36 +7,36 @@
 #include "reader/reader.h"
 #include "ui_scale.h"
 
-// 源值对齐 397 book_screen；经 UiSx/UiSy 同比例到 470
+// Source values aligned with 397 book_screen; scaled proportionally to 470 via UiSx/UiSy
 constexpr lv_coord_t kOpenBarW = UiSx(320);
 constexpr lv_coord_t kOpenBarH = UiSy(28);
 constexpr uint32_t kOpenWorkerStack = 16 * 1024;
 constexpr uint32_t kPageImageWorkerStack = 16 * 1024;
 constexpr uint32_t kListCoverWorkerStack = 16 * 1024;
-// 阅读时长周期落盘：30–60s 中取 45s，掉电最多丢约半分钟
+// Reading time periodically saved: 45s chosen from 30-60s, power loss loses at most about half a minute
 constexpr uint32_t kReadTimeCheckpointMs = 45000;
 
-/** @brief 创建正文阅读页 */
+/** @brief Create the body reading page */
 lv_obj_t* CreateReaderScreen(const reader::BookInfo& info);
-/** @brief 从目录/设置等返回已有正文屏 */
+/** @brief Return to the existing body screen from TOC/settings etc. */
 lv_obj_t* ResumeReaderScreen();
-/** @brief 渲染当前正文页 */
+/** @brief Render the current body page */
 void RenderReaderPage();
-/** @brief 清除旧正文，在阅读内容区显示加载提示，不遮挡阅读菜单 */
+/** @brief Clear the old body and show a loading hint in the reading content area without covering the reading menu */
 void ShowReaderPageLoading();
-/** @brief 上屏经 ScreenPaintCoalesce：有 pending 则等交完，连点跳到最终页再画 */
+/** @brief Screen updates go through ScreenPaintCoalesce: if pending, wait for it to finish; rapid taps jump to the final page before drawing */
 void RequestRenderReaderPage();
-/** @brief 挂上正文触控（九宫格） */
+/** @brief Attach body touch (3x3 grid) */
 void AttachReadBodyInput(lv_obj_t* obj);
-/** @brief 目录页不挂正文触摸（不退出/不翻页）；章行自带点击 */
+/** @brief TOC page does not attach body touch (no exit/no page turn); chapter rows have their own click */
 void DetachReadBodyInput(lv_obj_t* obj);
-/** @brief 正文内容区点击（九宫格） */
+/** @brief Body content area click (3x3 grid) */
 void OnReadContentClicked(lv_event_t* e);
-/** @brief 与进百问同源：open_token 失效 worker 回调；opening 时 deferred_cleanup，避免 UAF/泄漏 */
+/** @brief Same source as entering Baiwen: open_token invalidates worker callbacks; deferred_cleanup while opening, avoiding UAF/leaks */
 void ReleaseReaderSessionForLeave();
-/** @brief 完成离开正文后的延迟清理 */
+/** @brief Finish the deferred cleanup after leaving the body */
 void FinishDeferredCleanup();
-/** @brief 打开/排版/插图 worker 是否忙碌 */
+/** @brief Whether the open/layout/illustration worker is busy */
 bool ReaderWorkersBusy();
-/** @brief 阅读相关 worker 占线时打一条，便于串口对照「点了继续阅读却无 StartOpenWorker」 */
+/** @brief Log once when a reading-related worker is busy, to check on the serial console "tapped Continue Reading but no StartOpenWorker" */
 void WarnReaderWorkersBusy(const char* where);

@@ -56,9 +56,9 @@ esp_err_t jpeg_to_image(const uint8_t* src, size_t src_len, uint8_t** out, size_
                         size_t* height, size_t* stride);
 
 /**
- * @brief 解码 JPEG 到 RGB565，并在解码阶段缩放到不超过 max_w×max_h（库最多约 1/8）
- * @note  封面/正文插图用此接口，避免先解全尺寸再缩；输出缓冲优先 PSRAM。
- *        max_w/max_h ≤0 时不主动缩小。调用方须 heap_caps_free(*out)。
+ * @brief Decode JPEG to RGB565, scaling during decode to fit within max_w x max_h (library supports down to about 1/8)
+ * @note  Used for covers/inline illustrations to avoid decoding full size and then scaling; output buffer prefers PSRAM.
+ *        No downscaling when max_w/max_h <= 0. Caller must heap_caps_free(*out).
  */
 esp_err_t jpeg_to_image_fit(const uint8_t* src, size_t src_len, int max_w, int max_h, uint8_t** out, size_t* out_len,
                             size_t* width, size_t* height, size_t* stride);

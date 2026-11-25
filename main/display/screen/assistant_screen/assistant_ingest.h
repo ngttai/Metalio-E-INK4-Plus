@@ -2,7 +2,7 @@
 
 #include "assistant_screen_priv.h"
 
-/** @brief 解析 A2UI 消息为 FlowItem 列表 */
+/** @brief Parse an A2UI message into a FlowItem list */
 IngestResult Assistant_IngestA2uiMessage(cJSON* msg, FlowList& out);
-/** @brief 将一轮对话 JSON 持久化到会话存储 */
+/** @brief Persist one round of conversation JSON to session storage */
 void Assistant_PersistTurnJson(cJSON* msg);

@@ -202,7 +202,7 @@ void StandbyScreen::Show() {
     lv_obj_move_foreground(overlay);
     lv_obj_add_event_cb(overlay, OnOverlayDeleted, LV_EVENT_DELETE, nullptr);
 
-    // 前光关在 Park 上墨之后（见 ParkEpdForStandby），勿在此提前灭
+    // The frontlight turns off after Park inks (see ParkEpdForStandby); do not turn it off early here
 
     if (auto* disp = LVAdapterDisplay::Instance()) {
         disp->BeginStandbyEnterPaint();
@@ -251,7 +251,7 @@ void StandbyScreen::Dismiss() {
 
     if (overlay != nullptr) {
         lv_obj_remove_event_cb(overlay, OnOverlayDeleted);
-        // 先卸变体像素/timer，再删 overlay，避免 DELETE 回调二次 Teardown
+        // Unload variant pixels/timer first, then delete the overlay, to avoid a second Teardown in the DELETE callback
         TeardownVariant();
         lv_obj_delete(overlay);
     } else {
@@ -265,7 +265,7 @@ void StandbyScreen::Dismiss() {
     SettingsTestMarginScreen::SetStandby(false);
     PowerPolicy::GetInstance().OnStandbyOverlayDismissed();
 
-    // 清除待机前电量，待唤醒负载稳定 3s 后重新校准。
+    // Clear the pre-standby battery level; recalibrate after the wakeup load stabilizes for 3s.
     Bq27220Gauge::GetInstance().ResetFilter();
     if (auto* disp = LVAdapterDisplay::Instance()) {
         disp->UpdateStatusBar(true);
@@ -273,8 +273,8 @@ void StandbyScreen::Dismiss() {
 
     BookScreen::OnResumeFromStandby();
     SettingsScreen_OnResumeFromStandby();
-    // 勿在此 FullRefresh：会堵 LVGL 数秒，浅醒后侧键同步易把仍按下的电源当成已满长按→关机图
-    // 底层下一帧落墨后再开前光（见 RequestRestoreFrontlightAfterCommit）
+    // Do not FullRefresh here: it blocks LVGL for seconds, and after light wake the side-key sync can easily treat a still-pressed power key as a full long press -> power-off image
+    // Turn on the frontlight after the lower layer inks the next frame (see RequestRestoreFrontlightAfterCommit)
     if (auto* disp = LVAdapterDisplay::Instance()) {
         disp->RequestRestoreFrontlightAfterCommit();
         if (lv_screen_active() != nullptr) {
@@ -352,7 +352,7 @@ bool StandbyScreen::IsPaintReady() {
     if (s_variant == StandbyVariant::Wallpaper) {
         return StandbyWallpaper_IsContentReady();
     }
-    // 经典页：须等至少一帧 flush 落地，避免 standby_lp 过早 Park 在 CPU0 上再次刷屏
+    // Classic page: must wait for at least one flush to land, to avoid standby_lp Parking too early and refreshing again on CPU0
     const uint32_t tok = s_paint_token.load(std::memory_order_relaxed);
     return tok != 0 && s_paint_flushed.load(std::memory_order_relaxed) == tok;
 }
@@ -388,7 +388,7 @@ bool StandbyScreen::EnterEpdSleep()
     if (!s_host_alive) {
         return false;
     }
-    // Park 刷屏放到 lv_epdiy_tick（CPU1）执行，避免 standby_lp（CPU0）堵死 IDLE0→WDT
+    // Park refresh runs in lv_epdiy_tick (CPU1), to avoid standby_lp (CPU0) blocking IDLE0 -> WDT
     if (s_park_done == nullptr) {
         s_park_done = xSemaphoreCreateBinary();
     }
@@ -411,7 +411,7 @@ bool StandbyScreen::EnterEpdSleep()
         }
         return false;
     }
-    // 等待已排队的回调结束，避免超时后重入 Park 或与唤醒竞争。
+    // Wait for queued callbacks to finish, to avoid reentering Park after timeout or racing with wakeup.
     xSemaphoreTake(s_park_done, portMAX_DELAY);
     return s_park_ok.load();
 }
@@ -441,7 +441,7 @@ bool StandbyScreen::HandleBootLongPress() {
 }
 
 void StandbyScreen::EnsureWeatherCached() {
-    // 天气缓存与变体无关：开机仍灌，经典页可立刻用；壁纸页不读 UI。
+    // The weather cache is independent of the variant: still loaded at boot so the classic page can use it immediately; the wallpaper page does not read UI.
     StandbyClassic_EnsureWeatherCached();
 }
 

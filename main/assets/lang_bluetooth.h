@@ -1,6 +1,6 @@
 #pragma once
 
-// 蓝牙复位与音频初始化文案，独立于本地生成的 lang_config.h。
+// Bluetooth reset and audio init strings, independent of the locally generated lang_config.h.
 namespace Lang::Strings {
 extern const char* AUDIO_INIT_FAILED;
 extern const char* BT_PWR_RESETTING;

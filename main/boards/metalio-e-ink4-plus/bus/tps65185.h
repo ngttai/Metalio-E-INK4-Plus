@@ -25,11 +25,11 @@ esp_err_t tps_write_register(i2c_port_t port, int reg, uint8_t value);
 uint8_t tps_read_register(i2c_port_t i2c_num, int reg);
 
 /**
- * @brief 读 TPS 寄存器并返回 I2C 结果（失败时 *value 不保证有效）
+ * @brief Read a TPS register and return the I2C result (*value not guaranteed valid on failure)
  */
 esp_err_t tps_read_register_ex(i2c_port_t i2c_num, int reg, uint8_t* value);
 
-/** @brief 探测 TPS65185（7bit 地址 0x68）是否 ACK */
+/** @brief Probe whether TPS65185 (7-bit address 0x68) ACKs */
 esp_err_t tps_probe(i2c_port_t i2c_num);
 
 /**

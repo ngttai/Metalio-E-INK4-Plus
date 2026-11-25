@@ -251,8 +251,8 @@ bool EpubDocument::ParseOpf(const std::string& opf_path, bool load_toc) try {
     }
     content_base_ = DirOf(opf_path);
 
-    // 一次扫描：兼容 <item>/<opf:item>、<itemref>/<opf:itemref>、<meta>/<opf:meta>
-    // （so-novel / EPUB4J 等会给 OPF 元素加 opf: 前缀；旧逻辑只找字面量 <item 会得到 spine=0）
+    // Single scan: supports <item>/<opf:item>, <itemref>/<opf:itemref>, <meta>/<opf:meta>
+    // (so-novel / EPUB4J etc. add the opf: prefix to OPF elements; old logic only searched for literal <item and got spine=0)
     std::string cover_id, nav_href, ncx_href, toc_id;
     size_t pos = 0;
     while ((pos = xml.find('<', pos)) != std::string::npos) {
@@ -340,9 +340,9 @@ bool EpubDocument::ParseOpf(const std::string& opf_path, bool load_toc) try {
 
 bool EpubDocument::ParseNavigation(const std::string& href, bool ncx) try {
     struct Node {
-        std::string title; // 目录标签文本
-        std::string link; // 相对导航文档的链接
-        uint16_t depth = 0; // 原生嵌套层级
+        std::string title; // TOC label text
+        std::string link; // Link relative to the navigation document
+        uint16_t depth = 0; // Native nesting level
     };
     if (!zip_.OpenEntryStream(href.c_str())) {
         ESP_LOGW(TAG, "toc open failed format=%s error=%d", ncx ? "ncx" : "nav", static_cast<int>(zip_.Error()));
@@ -562,7 +562,7 @@ bool EpubDocument::DetectPageImages() {
     size_t markup_bytes = 0;
     for (int index = 0; index < SpineCount(); ++index) {
         size_t size = 0;
-        // 一页一图的标记文档应很小；大型或复杂文档保留普通图文排版。
+        // Markup documents for one-image-per-page should be small; large or complex documents keep normal text-and-image layout.
         if (!GetItemUncompressedSize(spine_[index].href.c_str(), &size) || size > 128 * 1024 ||
             size > 4 * 1024 * 1024 - markup_bytes) return false;
         markup_bytes += size;

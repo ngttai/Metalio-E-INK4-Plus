@@ -11,13 +11,13 @@
 #include "nt26_board.h"
 #include "ui_scale.h"
 
-// 设置 → 测试 Tab 内部共享类型与状态（仅 settings_test/ 内使用）。
+// Settings -> Test tab internal shared types and state (used only inside settings_test/).
 
 constexpr const char* kSettingsTestIconPass = "A:ic_app_test_pass.spng";
 constexpr const char* kSettingsTestIconFail = "A:ic_app_test_fail.spng";
 constexpr lv_coord_t kSettingsTestRowH = UiSy(40);
 constexpr lv_coord_t kSettingsTestIconSz = 28;
-constexpr lv_coord_t kSettingsTestTitleW = 152;  // 容纳 4G·内置等单行名称
+constexpr lv_coord_t kSettingsTestTitleW = 152;  // Fits single-line names such as 4G internal
 constexpr int kSettingsTestSimExternal = 0;
 constexpr int kSettingsTestSimInternal = 1;
 constexpr uint32_t kSettingsTestCellWaitPollMs = 500;
@@ -73,7 +73,7 @@ struct SettingsTestUi {
 
 SettingsTestUi& SettingsTest_Ui();
 
-// 页内后台任务 / lv_async_call 回写 UI 前必须检查；离页时先 BeginShutdown 再 Teardown。
+// Must be checked before in-page background tasks / lv_async_call write back to UI; on leaving the page call BeginShutdown then Teardown.
 bool SettingsTest_IsLive();
 uint32_t SettingsTest_Generation();
 void SettingsTest_BeginSession();

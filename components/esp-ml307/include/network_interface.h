@@ -12,7 +12,7 @@ class NetworkInterface {
 public:
     virtual ~NetworkInterface() = default;
 
-    // 连接创建接口（纯虚函数，由子类实现）
+    // Connection creation interface (pure virtual, implemented by subclasses)
     virtual std::unique_ptr<Http> CreateHttp(int connect_id = -1) = 0;
     virtual std::unique_ptr<Tcp> CreateTcp(int connect_id = -1) = 0;
     virtual std::unique_ptr<Tcp> CreateSsl(int connect_id = -1) = 0;

@@ -2,25 +2,25 @@
 
 #include "assistant_screen_priv.h"
 
-/** @brief 百问屏生命周期事件（加载/卸载） */
+/** @brief Baiwen screen lifecycle events (load/unload) */
 void Assistant_OnAssistantLifecycle(lv_event_t* e);
-/** @brief 取百问屏 UI 共享状态 */
+/** @brief Get the Baiwen screen shared UI state */
 AssistantUiState& Assistant_State();
-/** @brief BOOT 双击：拍照插入对话 */
+/** @brief BOOT double click: take a photo and insert it into the conversation */
 bool Assistant_OnBootDoubleClick();
-/** @brief 异步打开百问页 */
+/** @brief Open the Baiwen page asynchronously */
 void Assistant_OpenAssistantAsync(void* arg);
-/** @brief 盖板键长按连翻 */
+/** @brief Cover key long press: continuous page turn */
 bool Assistant_OnVkKeyLongPress(const char* key);
-/** @brief BOOT 抬起：结束 PTT */
+/** @brief BOOT release: end PTT */
 bool Assistant_OnBootPressUp();
-/** @brief BOOT 按下：开始 PTT */
+/** @brief BOOT press: start PTT */
 bool Assistant_OnBootPressDown();
-/** @brief BOOT 短按单击钩子 */
+/** @brief BOOT short press single-click hook */
 bool Assistant_OnBootClick();
-/** @brief 盖板键抬起：停止连翻 */
+/** @brief Cover key release: stop continuous page turn */
 bool Assistant_OnVkKeyPressUp(const char* key);
-/** @brief BOOT 长按钩子 */
+/** @brief BOOT long press hook */
 bool Assistant_OnBootLongPress();
-/** @brief 盖板键短按翻页 */
+/** @brief Cover key short press page turn */
 bool Assistant_OnVkKey(const char* key);

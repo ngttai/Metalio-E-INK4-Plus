@@ -7,21 +7,21 @@
 extern "C" {
 #endif
 
-// 阅读偏好（NVS namespace "reader"）：
-// - font：SD fonts 目录下 .ef 或 fonts_ttf 目录下 TTF/OTF 文件名
-// - font_size：直接加载 TTF/OTF 的像素字号；.ef 为 0
-// - spacing：行距档位，独立于段距
-// - para_gap：段距档位（小 32 / 标准 56 / 大 80 / 很大 104px，默认标准）
-// - margin / margin_px：旧成套边距及统一像素值，供未单独设置的边继承
-// - margin_top / margin_bottom / margin_left / margin_right：四边独立像素值
-// - foot_msk：正文底栏展示位图（0=整条隐藏；兼容旧 hide_prog）
-// - aa：阅读真 4 灰抗锯齿（L8 sidecar + 灰 LUT）
-// - underline：正文下划线 0关 / 1实线 / 2虚线
-// - shelf_view：书架封面网格 / 文件夹列表
-// - shelf_pct：书架/首页封面与列表是否显示进度角标（默认关）
-// - orient：正文方向 -1自动 / 0竖屏 / 1左横 / 2右横 / 3倒置竖屏（仅阅读页；离开后恢复竖屏）
-// - text_dir：竖排列序 0从左往右 / 1从右往左
-// 读走 RAM 缓存；首次 Ensure 须在 DRAM 栈；落盘在内部 RAM 栈任务。
+// Reading prefs (NVS namespace "reader"):
+// - font: .ef file name under SD fonts directory or TTF/OTF file name under fonts_ttf directory
+// - font_size: pixel size for directly loaded TTF/OTF; 0 for .ef
+// - spacing: line spacing level, independent of paragraph spacing
+// - para_gap: paragraph spacing level (small 32 / standard 56 / large 80 / extra large 104px, default standard)
+// - margin / margin_px: legacy margin set and unified pixel value, inherited by edges not set individually
+// - margin_top / margin_bottom / margin_left / margin_right: independent pixel values per edge
+// - foot_msk: body bottom bar display bitmap (0 = whole bar hidden; compatible with legacy hide_prog)
+// - aa: true 4-gray anti-aliasing for reading (L8 sidecar + gray LUT)
+// - underline: body underline 0 off / 1 solid / 2 dashed
+// - shelf_view: bookshelf cover grid / folder list
+// - shelf_pct: whether bookshelf/home covers and list show the progress badge (default off)
+// - orient: body orientation -1 auto / 0 portrait / 1 left landscape / 2 right landscape / 3 inverted portrait (reading page only; portrait restored after leaving)
+// - text_dir: vertical column order 0 left to right / 1 right to left
+// Reads use the RAM cache; the first Ensure must be on a DRAM stack; saving runs in an internal-RAM-stack task.
 
 enum {
     kBookReaderSpacingPresetCount = 4,
@@ -31,191 +31,191 @@ enum {
     kBookReaderUnderlineSolid = 1,
     kBookReaderUnderlineDashed = 2,
     kBookReaderUnderlineModeCount = 3,
-    kBookReaderFooterTitle = 1 << 0,     // 章节名称
-    kBookReaderFooterProgress = 1 << 1,  // 百分比 + 页码
-    kBookReaderFooterBattery = 1 << 2,   // 电量
-    kBookReaderFooterTime = 1 << 3,      // 时间
+    kBookReaderFooterTitle = 1 << 0,     // Chapter name
+    kBookReaderFooterProgress = 1 << 1,  // Percentage + page number
+    kBookReaderFooterBattery = 1 << 2,   // Battery
+    kBookReaderFooterTime = 1 << 3,      // Time
     kBookReaderFooterAll = kBookReaderFooterTitle | kBookReaderFooterProgress |
                            kBookReaderFooterBattery | kBookReaderFooterTime,
     kBookReaderFooterDefault = kBookReaderFooterTitle | kBookReaderFooterProgress,
 };
 
 enum {
-    kBookReaderShelfViewCover = 0, // 封面网格
-    kBookReaderShelfViewList = 1,  // 文件夹列表
+    kBookReaderShelfViewCover = 0, // Cover grid
+    kBookReaderShelfViewList = 1,  // Folder list
 };
 
 enum {
-    kBookReaderOrientAuto = -1, // 根据重力方向自动旋转
-    kBookReaderOrientPortrait = 0,  // 竖屏
-    kBookReaderOrientLandLeft = 1,  // 左横
-    kBookReaderOrientLandRight = 2, // 右横
-    kBookReaderOrientPortraitDown = 3, // 倒置竖屏
-    kBookReaderOrientCount = 4, // 手动方向档位数
+    kBookReaderOrientAuto = -1, // Auto-rotate by gravity direction
+    kBookReaderOrientPortrait = 0,  // Portrait
+    kBookReaderOrientLandLeft = 1,  // Landscape left
+    kBookReaderOrientLandRight = 2, // Landscape right
+    kBookReaderOrientPortraitDown = 3, // Inverted portrait
+    kBookReaderOrientCount = 4, // Number of manual orientation options
 };
 
-/** @brief 确保阅读偏好已从 NVS 加载 */
+/** @brief Ensure reading prefs are loaded from NVS */
 void BookReaderPrefsEnsureLoaded(void);
 
-/** @brief 当前字体文件名（仅 basename）；未 Ensure 时返回默认值。永不返回 NULL。 */
+/** @brief Current font file name (basename only); returns default if not Ensured. Never returns NULL. */
 const char* BookReaderPrefsFontFile(void);
-/** @brief 设置正文字体并写入 NVS；TTF/OTF 需指定 20–80px 字号，.ef 使用默认值 0。 */
+/** @brief Set the body font and write to NVS; TTF/OTF needs a 20-80px size, .ef uses default 0. */
 void BookReaderPrefsSetFontFile(const char* filename, int size_px = 0);
-/** @brief 当前 TTF/OTF 的像素字号；.ef 返回 0。 */
+/** @brief Pixel size of the current TTF/OTF; returns 0 for .ef. */
 int BookReaderPrefsFontSize(void);
-/** @brief 正文字体完整路径 */
+/** @brief Full path of the body font */
 char* BookReaderPrefsFontFullPath(char* out, size_t out_len);
 
-/** @brief 行距档位 */
+/** @brief Line spacing level */
 int BookReaderPrefsSpacingPreset(void);
-/** @brief 设置行距档位 */
+/** @brief Set line spacing level */
 void BookReaderPrefsSetSpacingPreset(int preset);
-/** @brief 行距档位文案 */
+/** @brief Line spacing level text */
 const char* BookReaderPrefsSpacingLabel(int preset);
-/** @brief 行间留白占字体行框的首选百分比，实际间距按内容区自适应。 */
+/** @brief Preferred inter-line spacing as a percentage of the font line box; actual spacing adapts to the content area. */
 int BookReaderPrefsLineSpacingPercent(void);
-/** @brief 段距档位 */
+/** @brief Paragraph spacing level */
 int BookReaderPrefsParaGapPreset(void);
-/** @brief 设置并保存段距档位 */
+/** @brief Set and save paragraph spacing level */
 void BookReaderPrefsSetParaGapPreset(int preset);
-/** @brief 普通行距之外的额外段距，单位像素，默认标准档 56。 */
+/** @brief Extra paragraph spacing beyond normal line spacing, in pixels; default standard level 56. */
 int BookReaderPrefsParaGap(void);
 
-/** @brief 页边距档位 0..N-1 */
+/** @brief Page margin level 0..N-1 */
 int BookReaderPrefsMarginPreset(void);
-/** @brief 设置边距档位 */
+/** @brief Set margin level */
 void BookReaderPrefsSetMarginPreset(int preset);
-/** @brief 边距档位文案 */
+/** @brief Margin level text */
 const char* BookReaderPrefsMarginLabel(int preset);
-/** @brief 左边距 */
+/** @brief Left margin */
 int BookReaderPrefsMarginLeft(void);
-/** @brief 右边距 */
+/** @brief Right margin */
 int BookReaderPrefsMarginRight(void);
-/** @brief 上边距 */
+/** @brief Top margin */
 int BookReaderPrefsMarginTop(void);
-/** @brief 下边距 */
+/** @brief Bottom margin */
 int BookReaderPrefsMarginBottom(void);
-/** @brief 四边边距 */
+/** @brief Margins on all four edges */
 void BookReaderPrefsMarginBox(int preset, int* left, int* right, int* top, int* bottom);
 
-/** @brief true=底栏整条隐藏（foot_msk==0） */
+/** @brief true = whole bottom bar hidden (foot_msk==0) */
 int BookReaderPrefsHideProgress(void);
 
-/** @brief 正文底栏展示位图（见 kBookReaderFooter*） */
+/** @brief Body bottom bar display bitmap (see kBookReaderFooter*) */
 int BookReaderPrefsFooterMask(void);
-/** @brief 设置底栏信息位掩码 */
+/** @brief Set bottom bar info bitmask */
 void BookReaderPrefsSetFooterMask(int mask);
-/** @brief 切换单比特；返回最新 mask */
+/** @brief Toggle a single bit; returns the latest mask */
 int BookReaderPrefsToggleFooterBit(int bit);
 
-/** @brief 阅读抗锯齿偏好（默认关闭） */
+/** @brief Reading anti-aliasing pref (off by default) */
 int BookReaderPrefsAntialias(void);
-/** @brief 设置并保存阅读抗锯齿开关 */
+/** @brief Set and save the reading anti-aliasing switch */
 void BookReaderPrefsSetAntialias(int enabled);
 /**
- * @brief 按正文是否可见及阅读偏好同步 EPD 字形 AA 波形提示
+ * @brief Sync the EPD glyph AA waveform hint per body visibility and reading prefs
  */
 void BookReaderPrefsSyncGlyphAa(int text_visible);
 
-/** @brief 正文下划线：kBookReaderUnderlineOff / Solid / Dashed */
+/** @brief Body underline: kBookReaderUnderlineOff / Solid / Dashed */
 int BookReaderPrefsUnderlineMode(void);
-/** @brief 设置下划线模式 */
+/** @brief Set underline mode */
 void BookReaderPrefsSetUnderlineMode(int mode);
 
-/** @brief 书架展示：kBookReaderShelfViewCover / List */
+/** @brief Bookshelf display: kBookReaderShelfViewCover / List */
 int BookReaderPrefsShelfView(void);
-/** @brief 设置书架视图模式 */
+/** @brief Set bookshelf view mode */
 void BookReaderPrefsSetShelfView(int view);
 
-/** @brief 正文方向模式，包含自动及手动方向 */
+/** @brief Body orientation mode, including auto and manual orientations */
 int BookReaderPrefsOrient(void);
-/** @brief 设置正文方向 */
+/** @brief Set body orientation */
 void BookReaderPrefsSetOrient(int orient);
 
-/** @brief 1=显示书架/首页进度角标；默认 0 */
+/** @brief 1 = show bookshelf/home progress badge; default 0 */
 int BookReaderPrefsShowShelfProgress(void);
-/** @brief 设置是否显示进度角标 */
+/** @brief Set whether to show the progress badge */
 void BookReaderPrefsSetShowShelfProgress(int enabled);
 
 #ifdef __cplusplus
 }
 #endif
 
-/** @brief 获取阅读背景：0 白底，1 方格，2 点阵，3 自定义壁纸。 */
+/** @brief Get reading background: 0 white, 1 grid, 2 dots, 3 custom wallpaper. */
 int BookReaderPrefsBackground();
-/** @brief 设置阅读背景模式并持久化。 */
+/** @brief Set and persist the reading background mode. */
 void BookReaderPrefsSetBackground(int mode);
 
-// 翻页方式沿用已保存的数值，默认保持原有行为。
+// Page-turn mode keeps the saved value; default preserves the original behavior.
 enum {
-    kBookReaderPageTurnSlide = 0, // 左右滑动
-    kBookReaderPageTurnRipple = 1, // 水波纹
-    kBookReaderPageTurnWipe = 2, // 按翻页方向推白
+    kBookReaderPageTurnSlide = 0, // Swipe left/right
+    kBookReaderPageTurnRipple = 1, // Ripple
+    kBookReaderPageTurnWipe = 2, // Push-white along page-turn direction
 };
 int BookReaderPrefsPageTurn();
 void BookReaderPrefsSetPageTurn(int mode);
 
 enum {
-    kBookReaderWritingHorizontal = 0, // 横排
-    kBookReaderWritingVertical = 1, // 竖排
+    kBookReaderWritingHorizontal = 0, // Horizontal text
+    kBookReaderWritingVertical = 1, // Vertical text
 };
-/** @brief 正文横排或竖排模式，与屏幕旋转方向独立 */
+/** @brief Body horizontal or vertical text mode, independent of screen rotation */
 int BookReaderPrefsWritingMode();
-/** @brief 设置并保存正文排版模式 */
+/** @brief Set and save the body layout mode */
 void BookReaderPrefsSetWritingMode(int mode);
 
 enum {
-    kBookReaderTextLeftToRight = 0, // 从左往右
-    kBookReaderTextRightToLeft = 1, // 从右往左
+    kBookReaderTextLeftToRight = 0, // Left to right
+    kBookReaderTextRightToLeft = 1, // Right to left
 };
-/** @brief 竖排文字的列方向，默认从左往右 */
+/** @brief Column direction for vertical text, default left to right */
 int BookReaderPrefsTextDirection();
-/** @brief 设置并保存竖排列方向 */
+/** @brief Set and save the vertical column direction */
 void BookReaderPrefsSetTextDirection(int direction);
 
-/** @brief 获取页内插图开关，默认开启。 */
+/** @brief Get the in-page illustration switch, on by default. */
 int BookReaderPrefsInlineImages();
 
-/** @brief 设置并保存页内插图开关。 */
+/** @brief Set and save the in-page illustration switch. */
 void BookReaderPrefsSetInlineImages(int value);
 
-/** @brief 读取晃动翻页开关，默认关闭。 */
+/** @brief Read the shake-to-turn switch, off by default. */
 int BookReaderPrefsShakeTurn();
-/** @brief 设置并保存晃动翻页开关。 */
+/** @brief Set and save the shake-to-turn switch. */
 void BookReaderPrefsSetShakeTurn(int value);
-/** @brief 读取晃动翻页灵敏度，1–5 级，默认 3，越大越灵敏。 */
+/** @brief Read shake-to-turn sensitivity, levels 1-5, default 3; higher is more sensitive. */
 int BookReaderPrefsShakeLevel();
-/** @brief 设置并保存晃动翻页灵敏度。 */
+/** @brief Set and save shake-to-turn sensitivity. */
 void BookReaderPrefsSetShakeLevel(int value);
-/** @brief 获取自动翻页间隔秒数，范围 5–45 秒；启用状态仅在当前会话生效。 */
+/** @brief Get auto page-turn interval in seconds, range 5-45 s; enabled state applies only to the current session. */
 int BookReaderPrefsAutoTurnSeconds();
-/** @brief 设置并保存自动翻页间隔秒数。 */
+/** @brief Set and save the auto page-turn interval in seconds. */
 void BookReaderPrefsSetAutoTurnSeconds(int seconds);
 
 #include "reader/reader_types.h"
 
-inline constexpr char kBookReaderDefaultFontFile[] = "misans_40_2.ef"; // 默认阅读位图字体
+inline constexpr char kBookReaderDefaultFontFile[] = "misans_40_2.ef"; // Default reading bitmap font
 
 enum class BookTextOption {
-    ParaGap, // 段距
-    LetterGap, // 字距
-    LineGap, // 行距
-    Margin, // 旧统一边距，保留配置兼容
-    Indent, // 首行缩进字数
-    UnderlineOffset, // 下划线偏移
-    AaStrength, // 抗锯齿强度
-    MarginTop, // 上边距
-    MarginBottom, // 下边距
-    MarginLeft, // 左边距
-    MarginRight, // 右边距
-    Count, // 参数数量
+    ParaGap, // Paragraph spacing
+    LetterGap, // Letter spacing
+    LineGap, // Line spacing
+    Margin, // Legacy unified margin, kept for config compatibility
+    Indent, // First-line indent in characters
+    UnderlineOffset, // Underline offset
+    AaStrength, // Anti-aliasing strength
+    MarginTop, // Top margin
+    MarginBottom, // Bottom margin
+    MarginLeft, // Left margin
+    MarginRight, // Right margin
+    Count, // Parameter count
 };
 
-/** @brief 读取连续排版参数；段距、行距和边距的负值表示沿用旧档位。 */
+/** @brief Read continuous layout params; negative paragraph spacing, line spacing and margins mean using the legacy level. */
 int BookReaderPrefsTextValue(BookTextOption option);
-/** @brief 更新连续排版参数并提交异步保存。 */
+/** @brief Update continuous layout params and submit an async save. */
 bool BookReaderPrefsSetTextValue(BookTextOption option, int value);
-/** @brief 获取供分页及绘制共享的排版参数快照。 */
+/** @brief Get a layout param snapshot shared by pagination and drawing. */
 reader::TextStyle BookReaderPrefsTextStyle();
-/** @brief 恢复阅读设置，不改变当前字体及书架偏好。 */
+/** @brief Restore reading settings without changing the current font and bookshelf prefs. */
 void BookReaderPrefsResetReading();

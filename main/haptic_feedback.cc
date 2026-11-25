@@ -16,15 +16,15 @@ constexpr const char* kNvsNs = "display";
 constexpr const char* kNvsKey = "haptic";
 constexpr const char* kNvsIntensityKey = "haptic_lvl";
 constexpr bool kDefaultEnabled = true;
-constexpr int kIntensityWeak = 0; // 弱
-constexpr int kIntensityMedium = 1; // 中
-constexpr int kIntensityStrong = 2; // 强
+constexpr int kIntensityWeak = 0; // Weak
+constexpr int kIntensityMedium = 1; // Medium
+constexpr int kIntensityStrong = 2; // Strong
 constexpr int kDefaultIntensity = kIntensityWeak;
-constexpr int kPulseMsWeak = 35; // 弱脉宽 ms
-constexpr int kPulseMsMedium = 50; // 中脉宽 ms
-constexpr int kPulseMsStrong = 70; // 强脉宽 ms
+constexpr int kPulseMsWeak = 35; // Weak pulse width ms
+constexpr int kPulseMsMedium = 50; // Medium pulse width ms
+constexpr int kPulseMsStrong = 70; // Strong pulse width ms
 
-// LVGL USER_1：标记已挂震动回调，避免重复 Attach 导致连震。
+// LVGL USER_1: marks that the vibration callback is attached, avoiding repeated Attach causing repeated vibration.
 constexpr lv_obj_flag_t kHapticBoundFlag = LV_OBJ_FLAG_USER_1;
 constexpr size_t kMaxZones = 96;
 
@@ -41,8 +41,8 @@ int s_intensity = kDefaultIntensity;
 bool s_ready = false;
 bool s_persist_busy = false;
 portMUX_TYPE s_persist_mux = portMUX_INITIALIZER_UNLOCKED;
-bool s_zone_early_pulse = true;  // 全屏遮罩时可关，避免下层热区误震
-// touch_feed 早震与 LVGL PRESSED 去重
+bool s_zone_early_pulse = true;  // Can be disabled for full-screen masks to avoid false vibration from underlying hot zones
+// Dedupe touch_feed early vibration with LVGL PRESSED
 uint32_t s_press_seq = 0;
 uint32_t s_pulsed_seq = 0;
 
@@ -199,7 +199,7 @@ void OnGeomChanged(lv_event_t* e) {
     }
     lv_area_t a{};
     lv_obj_get_coords(obj, &a);
-    // 仅坐标真变才写：布局改的是位置，SIZE_CHANGED 往往不来，靠 DRAW 补
+    // Write only when coordinates actually change: layout changes position, SIZE_CHANGED often does not fire, so rely on DRAW to fill in
     if (z->x1 == a.x1 && z->y1 == a.y1 && z->x2 == a.x2 && z->y2 == a.y2) {
         return;
     }
@@ -228,7 +228,7 @@ void OnPressFeedback(lv_event_t* e) {
     if (s_press_seq != 0 && s_pulsed_seq == s_press_seq) {
         return;
     }
-    // 占位，防止同一次按下多次 PRESSED / 抬手后晚到的 PRESSED 再震
+    // Placeholder to prevent vibrating again on multiple PRESSED in one press / a late PRESSED after release
     if (s_press_seq != 0) {
         s_pulsed_seq = s_press_seq;
     }
@@ -330,7 +330,7 @@ void HapticAttachClick(lv_obj_t* obj) {
     lv_obj_add_flag(obj, kHapticBoundFlag);
     lv_obj_add_event_cb(obj, OnPressFeedback, LV_EVENT_PRESSED, nullptr);
     lv_obj_add_event_cb(obj, OnGeomChanged, LV_EVENT_SIZE_CHANGED, nullptr);
-    // 布局常改位置不改尺寸：SIZE_CHANGED 不来，上屏绘制时刷新热区坐标
+    // Layout often changes position but not size: SIZE_CHANGED does not fire, so refresh hot zone coordinates on screen draw
     lv_obj_add_event_cb(obj, OnGeomChanged, LV_EVENT_DRAW_MAIN_BEGIN, nullptr);
     lv_obj_add_event_cb(obj, OnObjDeleted, LV_EVENT_DELETE, nullptr);
     // Register after layout, when DRAW supplies the actual visible coordinates.

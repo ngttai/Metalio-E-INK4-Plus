@@ -13,8 +13,8 @@
 
 namespace reader {
 
-// 轻量 ZIP 读取器（store / deflate），面向 EPUB。
-// 不预加载整包；按需查找 central directory 条目并 inflate / 流式读取。
+// Lightweight ZIP reader (store / deflate) for EPUB.
+// Does not preload the whole archive; looks up central directory entries on demand and inflates / streams.
 class ZipReader {
 public:
     ZipReader() = default;
@@ -24,18 +24,18 @@ public:
     ZipReader& operator=(const ZipReader&) = delete;
 
     bool Open(const char* path);
-    /** @brief 最近一次源文件或解压读取错误。 */
+    /** @brief Most recent source-file or decompression read error. */
     BookReadError Error() const { return fp_ && std::ferror(fp_) ? BookReadError::kFileIo : error_; }
     void Close();
-    /** @brief 已解析过中央目录（句柄可暂卸，见 DetachFile） */
+    /** @brief Central directory already parsed (handle may be temporarily detached, see DetachFile) */
     bool IsOpen() const { return cd_loaded_ && !path_.empty(); }
 
-    /** @brief 浅睡卸 SD 前关 FILE*，保留条目表 */
+    /** @brief Close FILE* before unmounting SD for light sleep, keeping the entry table */
     void DetachFile();
-    /** @brief SD 重挂后按 path_ 再 fopen */
+    /** @brief fopen again from path_ after SD is remounted */
     bool ReattachFile();
 
-    // 整包解压（HTML/OPF 等小文件）；图片请用 OpenEntryStream。
+    // Decompress whole entry (small files such as HTML/OPF); use OpenEntryStream for images.
     bool ReadEntry(const char* name, std::vector<uint8_t>& out, size_t max_bytes = 8 * 1024 * 1024);
 
     bool EntryExists(const char* name);
@@ -44,11 +44,11 @@ public:
     void ListEntries(std::vector<std::string>& names);
 
     /**
-     * @brief 打开条目流式读取（解压后字节流）；同时仅允许一个流。
-     * @note 工作区在 PSRAM；不把整条目装入内存。
+     * @brief Open an entry for streaming read (decompressed byte stream); only one stream at a time.
+     * @note Workspace is in PSRAM; the whole entry is not loaded into memory.
      */
     bool OpenEntryStream(const char* name);
-    /** @brief 读出解压后数据；返回实际字节数，0 表示 EOF 或错误（结合 StreamEof/StreamError） */
+    /** @brief Read decompressed data; returns bytes read, 0 means EOF or error (check StreamEof/StreamError) */
     size_t EntryStreamRead(uint8_t* dst, size_t n);
     bool EntryStreamEof() const { return stream_eof_; }
     bool EntryStreamError() const { return stream_error_; }
@@ -57,9 +57,9 @@ public:
 
 private:
     struct Entry {
-        uint16_t flags = 0; // ZIP 加密等标志
+        uint16_t flags = 0; // ZIP flags such as encryption
         uint16_t method = 0;
-        uint32_t crc = 0; // 解压数据校验值
+        uint32_t crc = 0; // Checksum of the decompressed data
         uint32_t comp_size = 0;
         uint32_t uncomp_size = 0;
         uint32_t local_header_off = 0;
@@ -72,26 +72,26 @@ private:
     void ReleaseStreamLock();
     size_t ValidateStreamChunk(const uint8_t* bytes, size_t size);
 
-    BookReadError error_ = BookReadError::kInvalidData; // 最近一次错误分类
+    BookReadError error_ = BookReadError::kInvalidData; // Category of the most recent error
     FILE* fp_ = nullptr;
     std::string path_;
     std::unordered_map<std::string, Entry> entries_;
     bool cd_loaded_ = false;
 
-    // 整包读与流式互斥（流式持锁直至 CloseEntryStream）
+    // Whole-entry read and streaming are mutually exclusive (streaming holds the lock until CloseEntryStream)
     std::mutex io_mutex_;
     bool stream_holding_mutex_ = false;
 
-    // 流式状态
+    // Streaming state
     bool stream_open_ = false;
     bool stream_eof_ = false;
     bool stream_error_ = false;
     bool stream_store_ = false;
     uint32_t stream_comp_remain_ = 0;
     uint32_t stream_uncomp_size_ = 0;
-    uint32_t stream_expected_crc_ = 0; // 条目预期校验值
-    uint32_t stream_crc_ = 0; // 已读数据校验值
-    uint64_t stream_total_ = 0; // 已读解压字节数
+    uint32_t stream_expected_crc_ = 0; // Expected checksum of the entry
+    uint32_t stream_crc_ = 0; // Checksum of data read so far
+    uint64_t stream_total_ = 0; // Decompressed bytes read so far
     z_stream stream_z_{};
     bool stream_z_init_ = false;
     uint8_t* stream_inbuf_ = nullptr;

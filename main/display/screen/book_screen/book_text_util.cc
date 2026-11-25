@@ -34,7 +34,7 @@ void FormatHomeDurationShort(char* out, size_t out_sz, uint32_t seconds) {
     std::snprintf(out, out_sz, "%.1fh", hours);
 }
 
-// 首页继续阅读卡：100% 时不带小数（避免「已阅读100.0%」）
+// Home continue-reading card: no decimal at 100% (avoid "Read 100.0%")
 void FormatBookReadPctLabel(char* out, size_t out_sz, int pct_x10) {
     if (out == nullptr || out_sz == 0) {
         return;
@@ -54,7 +54,7 @@ void FormatBookReadPctLabel(char* out, size_t out_sz, int pct_x10) {
     std::snprintf(out, out_sz, fmt, pct_x10 / 10, pct_x10 % 10);
 }
 
-// 首页统计读取已有摘要，单本进度仅使用可见项缓存。
+// Home stats read existing summaries; per-book progress uses only the visible item cache.
 HomeStats CollectHomeStats(const std::vector<reader::BookInfo>& books) {
     HomeStats out;
     const auto agg = reader::book_home_snapshot::LoadAggregateStats();
@@ -132,7 +132,7 @@ lv_coord_t Book_MeasureTextWidth(const lv_font_t* font, const char* text) {
     return static_cast<lv_coord_t>(sz.x);
 }
 
-// 单行截断：过长则末尾加「…」，按像素宽度预算。
+// Single-line truncation: append "..." when too long, budgeted by pixel width.
 std::string TruncateTextToWidth(const std::string& text, const lv_font_t* font, lv_coord_t max_w) {
     if (font == nullptr || max_w <= 0 || Book_MeasureTextWidth(font, text.c_str()) <= max_w) {
         return text;
@@ -169,7 +169,7 @@ std::string TruncateTextToWidth(const std::string& text, const lv_font_t* font, 
     return out;
 }
 
-// 文件名单行省略：保留后缀（.ext 或文件夹末尾 /），只截主体。
+// Single-line file name ellipsis: keep the suffix (.ext or trailing / for folders), truncate only the stem.
 std::string TruncateFilenameKeepExt(const std::string& name, const lv_font_t* font,
                                    lv_coord_t max_w) {
     if (font == nullptr || max_w <= 0 || Book_MeasureTextWidth(font, name.c_str()) <= max_w) {
@@ -309,7 +309,7 @@ void Book_ShowMessage(lv_obj_t* parent, const char* msg, const lv_font_t* font) 
         st.reader.open_pct_lbl = nullptr;
     }
     lv_obj_clean(parent);
-    // 提示页需屏幕居中；关掉 flex，避免 START 把文案顶到上方
+    // Hint page must be centered on screen; disable flex so START does not push the text to the top
     lv_obj_set_style_layout(parent, LV_LAYOUT_NONE, 0);
     lv_obj_t* label = lv_label_create(parent);
     lv_label_set_text(label, msg != nullptr ? msg : "");
@@ -368,7 +368,7 @@ lv_obj_t* Book_CreateProgressPctBadge(lv_obj_t* parent, int pct_x10) {
         return nullptr;
     }
 
-    // 与书架列表尾栏一致：12.3% / 100%
+    // Same as the bookshelf list tail column: 12.3% / 100%
     char txt[12];
     if (pct_x10 >= 1000) {
         std::snprintf(txt, sizeof(txt), "100%%");
@@ -401,4 +401,4 @@ lv_obj_t* Book_CreateProgressPctBadge(lv_obj_t* parent, int pct_x10) {
     return badge;
 }
 
-// 书库/详情/正文共用：仅 BOOT 长按进百问；盖板 prev/next 长按连翻（vk_home 长按不进百问）
+// Shared by library/detail/body: only BOOT long press enters Baiwen; cover prev/next long press turns pages repeatedly (vk_home long press does not enter Baiwen)

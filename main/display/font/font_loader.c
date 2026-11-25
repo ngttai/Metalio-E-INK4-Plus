@@ -1,5 +1,5 @@
 /**
- * fonts.fontpack 检索：SD 文件二分 / Flash 分区 mmap 零拷贝。
+ * fonts.fontpack lookup: SD file binary search / Flash partition mmap zero-copy.
  */
 
 #include "font_loader.h"
@@ -28,14 +28,14 @@ typedef enum {
 typedef struct {
     font_backend_t backend;
     uint32_t total_items;
-    uint32_t index_offset; /* 实际 <4GiB，存 u32 即可 */
+    uint32_t index_offset; /* Actually <4GiB, u32 is enough */
     uint32_t data_offset;
     int last_err;
 
     /* SD */
     FILE* fp;
 
-    /* Flash mmap — 映射落在 0x3C000000 等 Cache 窗口，不占 SRAM 存放字体本体 */
+    /* Flash mmap - mapping lands in a Cache window such as 0x3C000000, font data does not occupy SRAM */
     const uint8_t* mmap_ptr;
     size_t mmap_size;
     esp_partition_mmap_handle_t mmap_handle;
@@ -94,7 +94,7 @@ static bool seek_read(FILE* fp, uint32_t off, void* dst, size_t n) {
     return read_exact(fp, dst, n);
 }
 
-/* ======================== 公共 ======================== */
+/* ======================== Common ======================== */
 
 void font_loader_deinit(void) {
     if (s_ctx.fp != NULL) {
@@ -178,7 +178,7 @@ int font_loader_init_flash(const char* partition_label) {
     }
 
     fontpack_header_t hdr;
-    memcpy(&hdr, base, sizeof(hdr)); /* 避免可能的未对齐问题 */
+    memcpy(&hdr, base, sizeof(hdr)); /* Avoid possible unaligned access issues */
     if (!header_ok(&hdr, part->size)) {
         esp_partition_munmap(handle);
         s_ctx.last_err = FONT_LOADER_ERR_FORMAT;
@@ -228,12 +228,12 @@ bool get_glyph(uint32_t codepoint, uint16_t size, uint16_t bpp, GlyphInfo* out_g
     int32_t hi = (int32_t)s_ctx.total_items - 1;
     const fontpack_index_entry_t* hit = NULL;
 
-    /* 纯内存二分：索引在 Flash Cache 窗口，无 SRAM 拷贝、无 fseek */
+    /* Pure in-memory binary search: index in Flash Cache window, no SRAM copy, no fseek */
     while (lo <= hi) {
         const int32_t mid = lo + ((hi - lo) >> 1);
         const fontpack_index_entry_t* e = &index[mid];
         uint64_t key;
-        memcpy(&key, &e->key, sizeof(key)); /* 保证对齐安全 */
+        memcpy(&key, &e->key, sizeof(key)); /* Ensure alignment safety */
 
         if (key < target) {
             lo = mid + 1;
@@ -277,7 +277,7 @@ bool get_glyph(uint32_t codepoint, uint16_t size, uint16_t bpp, GlyphInfo* out_g
     out_glyph->y_offset = meta.y_offset;
     out_glyph->advance = meta.advance;
     out_glyph->bmp_len = bmp_len;
-    /* 零拷贝：直接返回 Flash mmap 内位图地址 */
+    /* Zero-copy: return the bitmap address inside Flash mmap directly */
     out_glyph->bitmap = (bmp_len > 0) ? (glyph_ptr + sizeof(fontpack_glyph_meta_t)) : NULL;
 
     s_ctx.last_err = FONT_LOADER_OK;

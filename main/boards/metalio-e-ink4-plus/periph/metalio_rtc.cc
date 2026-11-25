@@ -18,7 +18,7 @@ namespace {
 
 std::atomic<bool> s_irq_pending{false};
 bool s_p16_ok = false;
-bool s_last_event = false; // 边沿：P16 低=有 INT
+bool s_last_event = false; // Edge: P16 low = INT present
 
 power_i2c_t MakeBus() {
     power_i2c_t bus = {
@@ -30,7 +30,7 @@ power_i2c_t MakeBus() {
     return bus;
 }
 
-/** PCF8563 INT 低有效 → TCA P16；返回 true=有未清事件 */
+/** PCF8563 INT active low → TCA P16; returns true = uncleared event present */
 bool RtcIntActive(void) {
     if (!epd_board_metalio_eink4_plus_ioexp_ok()) {
         return false;
@@ -99,6 +99,6 @@ bool MetalioRtc_ConsumeIrq(void) {
 }
 
 int MetalioRtc_GpioLevel(void) {
-    // 对齐旧 GPIO4 语义：1=可能有未清 INT（P16 低）
+    // Matches old GPIO4 semantics: 1 = possibly uncleared INT (P16 low)
     return RtcIntActive() ? 1 : 0;
 }

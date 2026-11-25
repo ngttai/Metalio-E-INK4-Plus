@@ -57,7 +57,7 @@ bool BookScreen::IsReadScreenActive() {
 }
 
 bool BookScreen::IsReadingActive() {
-    // 仅正文沉浸翻页；目录/设置浮层仍走音量。编排中仍算阅读中，以便音量键走翻页提示。
+    // Only immersive body reading turns pages; TOC/settings overlays still use volume. Laying out still counts as reading, so volume keys show the page-turn hint.
     if (!IsReadScreenActive()) {
         return false;
     }
@@ -116,11 +116,11 @@ bool BookPageRepeatStep(int page_delta) {
         return page_delta < 0 ? st.reader.toc_list_page > 0 : st.reader.toc_list_page < last;
     }
     if (st.reader.read_chrome == BookUiState::ReadChrome::kSettings) {
-        // 悬浮设置卡片：长按连翻不翻页
+        // Floating settings card: long-press repeat does not turn pages
         return false;
     }
 
-    // 正文：±10 写入积压，Apply 一次吃到目标页（或边界）
+    // Body: +/-10 accumulates a backlog; Apply jumps to the target page (or boundary) in one go
     if (!QueueReaderPageTurn(page_delta)) {
         return false;
     }
@@ -162,7 +162,7 @@ static bool CancelBookBatchForKey(const char* key) {
 }
 
 bool BookScreen::OnBootClick() {
-    // 仅正文阅读屏：BOOT 短按切换悬浮排版卡片（弹出/收起）；其余页面不消费。
+    // Body reading screen only: BOOT short press toggles the floating layout card (show/hide); other pages do not consume it.
     if (std::strcmp(VkKey_ActiveScreen(), kScreenRead) != 0) {
         return false;
     }
@@ -180,7 +180,7 @@ bool BookScreen::OnVkKeyLongPress(const char* key_name) {
         return false;
     }
     if (CancelBookBatchForKey(key_name)) return true;
-    // 与 397 一致：先退出阅读并恢复竖屏，再回系统首页。
+    // Same as 397: exit reading and restore portrait first, then return to the system home.
     if (std::strcmp(key_name, "vk_home") == 0) {
         if (!ScreenLvAsyncUrgent(GoHomeFromBookAsync)) {
             RequestBackHome();
@@ -214,7 +214,7 @@ bool BookScreen::OnVkKey(const char* key_name) {
     if (std::strcmp(screen, kScreenRead) == 0) {
         if (std::strcmp(key_name, "vk_prev") == 0 || std::strcmp(key_name, "vk_next") == 0)
             ReaderAutoTurnManualInput();
-        // 正文 vk_home 短按：设置/目录浮层→收起；长按经阅读退出清理回系统首页
+        // Body vk_home short press: settings/TOC overlay -> close; long press goes through reading exit cleanup back to the system home
         if (std::strcmp(key_name, "vk_home") == 0) {
             if (st.reader.read_chrome != BookUiState::ReadChrome::kReading) {
                 if (st.settings.reader_tab == 3 && st.settings.reader_settings_page != 0 &&
@@ -227,18 +227,18 @@ bool BookScreen::OnVkKey(const char* key_name) {
             return true;
         }
         if (st.reader.opening.load()) {
-            return true;  // 解析中：翻页键无效；HOME 已在上方处理
+            return true;  // Parsing: page keys have no effect; HOME is already handled above
         }
         if (!st.reader.session || !st.reader.session->IsOpen()) {
-            // 打开失败页：上一页回详情
+            // Open failure page: previous page returns to detail
             if (std::strcmp(key_name, "vk_prev") == 0) {
                 BookLvAsync(BackToDetailAsync);
             }
             return true;
         }
         if (st.reader.read_chrome == BookUiState::ReadChrome::kSettings) {
-            // 悬浮设置：分区配置 → 字体多选 → 收起；next 忽略
-            // 分区面板有 lv_obj_clean/del：须 BookLvAsync，禁止 touch_feed 同步改树
+            // Floating settings: zone config -> font multi-select -> close; next is ignored
+            // Zone panel uses lv_obj_clean/del: must use BookLvAsync, touch_feed must not modify the tree synchronously
             if (std::strcmp(key_name, "vk_prev") == 0) {
                 if (st.ttf.ttf_mode != BookUiState::TtfMode::kNone) {
                     BookLvAsync([](void*) {
@@ -257,7 +257,7 @@ bool BookScreen::OnVkKey(const char* key_name) {
             }
             return true;
         }
-        // 目录列表：vk 翻列表页
+        // TOC list: vk turns list pages
         if (st.reader.read_chrome == BookUiState::ReadChrome::kToc) {
             const int pages =
                 std::max(1, (st.reader.session->TocCount() + st.reader.toc_page_size - 1) /
@@ -323,7 +323,7 @@ bool BookScreen::OnVkKey(const char* key_name) {
             return true;
         }
         if (std::strcmp(key_name, "vk_prev") == 0) {
-            return false; // 阅读首页：出栈回系统首页
+            return false; // Reading home: pop back to the system home
         }
         if (std::strcmp(key_name, "vk_next") == 0) {
             BookLvAsync(OpenBookshelfAsync);
@@ -343,7 +343,7 @@ bool BookScreen::OnVkKey(const char* key_name) {
                 RequestRenderBookshelfPage(true);
                 return true;
             }
-            // 列表模式：子目录先退回上层（扫盘禁止在 touch_feed 同步做）
+            // List mode: subdirectory goes back to parent first (disk scan must not be done synchronously in touch_feed)
             if (!ShelfDirIsRoot()) {
                 st.shelf.shelf_dir = ShelfParentDir(st.shelf.shelf_dir);
                 st.shelf.list_page = 0;
@@ -366,8 +366,8 @@ bool BookScreen::OnVkKey(const char* key_name) {
 }
 
 namespace {
-bool s_ttf_return_after_standby = false; // 导入页待机后返回 TTF 文件列表
-std::optional<sd_access::Transaction> s_reader_standby_hold; // 资源收尾完成前阻止 SD 卸卡
+bool s_ttf_return_after_standby = false; // Import page returns to the TTF file list after standby
+std::optional<sd_access::Transaction> s_reader_standby_hold; // Block SD unmount until resource cleanup completes
 }
 
 void BookScreen::OnEnterStandby() {
@@ -386,7 +386,7 @@ void BookScreen::OnEnterStandby() {
     st.reader.layout_token.fetch_add(1);
     st.reader.chapter_pages_token.fetch_add(1);
     CancelPageImageLoad();
-    // 打开任务独占 session，先让其完成，避免同时修改尚未建好的文档状态。
+    // The open task owns the session exclusively; let it finish first to avoid concurrently modifying document state that is not yet built.
     if (st.reader.session && !st.reader.opening.load()) st.reader.session->SetBackgroundPaused(true);
     st.reader.layout_again = st.reader.layout_again || st.reader.layout_debounce_timer != nullptr || BookFontReloadBusy();
     st.reader.layout_reload_font = st.reader.layout_reload_font || st.reader.layout_debounce_reload_font || BookFontReloadBusy();
@@ -403,7 +403,7 @@ void BookScreen::PollStandbyWork() {
     if (st.reader.powering_off || !st.reader.standby_paused || ReaderWorkersBusy() || ttf_convert::Busy()) return;
     if (st.reader.deferred_cleanup) FinishDeferredCleanup();
     if (StandbyScreen::IsActive()) {
-        // 壁纸加载提示仍需绘制底层页面；内容就绪后才允许关闭其字体资源。
+        // The wallpaper loading hint still needs the underlying page drawn; its font resources may be closed only after content is ready.
         if (!StandbyScreen::IsPaintReady()) return;
         if (!st.reader.standby_detached) {
             if (st.reader.session) st.reader.session->DetachSdHandles();

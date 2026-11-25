@@ -169,7 +169,7 @@ void ShowDlProgressPage() {
     }
     lv_obj_clear_flag(st.xfer.dl_page, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(st.xfer.dl_page);
-    // 遮罩盖住列表后下层热区仍按坐标早震；关掉热区早震，取消靠 PRESSED
+    // After the mask covers the list, lower hot zones still trigger early haptics by coordinate; disable early haptics, cancel relies on PRESSED
     HapticSetZoneEarlyPulseEnabled(false);
     RefreshDlProgressPage(0);
 }
@@ -218,8 +218,8 @@ void AsyncApplyDelete(void* p) {
         ResumeCloudSideHttpAfterDl();
         return;
     }
-    // 批量摘行前先拆掉列表行（含缩略图控件），再释放 RasterImage。
-    // 若只 Erase 后走 coalesce 延迟刷，中间 refr 会画悬空 lv_image src → LoadProhibited。
+    // Before batch-removing rows, tear down list rows (including thumbnail widgets) first, then release RasterImage.
+    // If only Erase then a coalesced deferred refresh, an intermediate refr draws a dangling lv_image src -> LoadProhibited.
     if (st.chrome.list_body != nullptr) {
         lv_obj_clean(st.chrome.list_body);
     }
@@ -241,7 +241,7 @@ void AsyncApplyDelete(void* p) {
         SetStatusTip(msg->error[0] != '\0' ? msg->error : Lang::Strings::CLOUD_DELETE_FAIL, true);
     }
     ExitMultiModeEx(false, false);
-    RenderListPage();  // 同步重建，勿 RequestCloudRender 合并延迟
+    RenderListPage();  // Rebuild synchronously; do not coalesce via RequestCloudRender
     ResumeCloudSideHttpAfterDl();
     delete msg;
 }
@@ -299,7 +299,7 @@ void ScheduleDeleteItems(std::vector<reader::CloudPushResource> items) {
     st.data.multi = false;
     RefreshFooterMode();
     SetStatusTip(Lang::Strings::CLOUD_PLEASE_WAIT, false);
-    // 与下载相同：打断封面 HTTP，避免删行时仍回写悬空缩略图
+    // Same as download: interrupt cover HTTP so dangling thumbnails aren't written back while deleting rows
     AbortCloudSideHttpForDownload();
     if (xTaskCreatePinnedToCore(CloudDeleteWorker, "cloud_res_del", kCloudDeleteStack, work,
                                 tskIDLE_PRIORITY + 2, &s_delete_task, 0) != pdPASS) {
@@ -338,7 +338,7 @@ static void ShowResourceDialog(int cloud_index, bool conflict) {
     const reader::CloudPushResource& item = st.data.items[static_cast<size_t>(cloud_index)];
     const lv_coord_t card_w = LV_HOR_RES - kDialogCardMargin;
     const lv_coord_t text_w = card_w - 2 * (kDialogCardPadSmall + kRowBorderW);
-    // 单行省略书名/文件名，避免 WRAP 顶掉底部按钮
+    // Single-line ellipsis for book/file name, so WRAP doesn't push out the bottom buttons
     const std::string short_name = EllipsizeText(item.name, Cloud_UiFont(), text_w);
     char title_buf[192];
     std::snprintf(title_buf, sizeof(title_buf), "「%s」\n%s", short_name.c_str(), item.TypeLabel());

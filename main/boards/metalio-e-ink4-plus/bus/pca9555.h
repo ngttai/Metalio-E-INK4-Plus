@@ -25,18 +25,18 @@
 #define PCA_PIN_ALL 0xFFFF
 #define PCA_PIN_NULL 0x0000
 
-/* Metalio S31：TCA9555 默认 A2A1A0=000 → 0x20；可用 pca9555_set_addr() 运行时改 */
+/* Metalio S31: TCA9555 default A2A1A0=000 -> 0x20; can be changed at runtime with pca9555_set_addr() */
 #ifndef EPDIY_PCA9555_ADDR
 #define EPDIY_PCA9555_ADDR 0x20
 #endif
 
 /**
- * @brief 设置 PCA/TCA9555 7-bit I2C 地址
+ * @brief Set the PCA/TCA9555 7-bit I2C address
  */
 void pca9555_set_addr(uint8_t addr_7bit);
 
 /**
- * @brief 当前 PCA/TCA9555 7-bit I2C 地址
+ * @brief Current PCA/TCA9555 7-bit I2C address
  */
 uint8_t pca9555_get_addr(void);
 

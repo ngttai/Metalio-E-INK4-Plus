@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <string.h>
 
-// 符号结构体
+// Symbol struct
 typedef struct {
     const char* name;
     const char* utf8_string;
@@ -42,7 +42,7 @@ typedef struct {
 #define FONT_AWESOME_WIFI "\xef\x87\xab"
 #define FONT_AWESOME_WIFI_FAIR "\xef\x9a\xab"
 #define FONT_AWESOME_WIFI_WEAK "\xef\x9a\xaa"
-#define FONT_AWESOME_PLANE "\xef\x81\xb2" // 飞行模式飞机图标
+#define FONT_AWESOME_PLANE "\xef\x81\xb2" // Airplane mode plane icon
 #define FONT_AWESOME_WIFI_SLASH "\xef\x9a\xac"
 #define FONT_AWESOME_SIGNAL "\xef\x80\x92"
 #define FONT_AWESOME_SIGNAL_STRONG "\xef\x9a\x8f"
@@ -148,11 +148,11 @@ typedef struct {
 #define FONT_AWESOME_HURRICANE "\xef\x9d\x91"
 #define FONT_AWESOME_TORNADO "\xef\x9d\xaf"
 
-// 符号数据表声明
+// Symbol data table declarations
 extern const font_awesome_symbol_t font_awesome_symbols[];
 extern const size_t font_awesome_symbol_count;
 
-// 内联函数实现
+// Inline function implementations
 static inline const char* font_awesome_get_utf8(const char* name) {
     if (!name) return NULL;
     

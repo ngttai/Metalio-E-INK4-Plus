@@ -18,7 +18,7 @@
 
 namespace reader {
 namespace {
-std::mutex s_file_mutex; // 保存、删除与保存工作文件回收共用
+std::mutex s_file_mutex; // Shared by save, delete and save-work-file reclamation
 
 const char* WallpaperName(const char* path, bool nested = false) {
     constexpr char prefix[] = SD_PATH_WALLPAPER "/";
@@ -48,8 +48,8 @@ bool RemoveIfPresent(const char* path) {
 }
 
 struct WorkFile {
-    FILE* file = nullptr; // 本次写入独占的文件
-    char path[SD_FILE_PATH_CAPACITY]{}; // 空路径表示所有权已转移
+    FILE* file = nullptr; // File exclusively owned by this write
+    char path[SD_FILE_PATH_CAPACITY]{}; // Empty path means ownership has been transferred
     ~WorkFile() {
         if (file && std::fclose(file)) ESP_LOGW("WallpaperWrite", "work close failed: %s", path);
         if (path[0] && unlink(path) && errno != ENOENT) ESP_LOGW("WallpaperWrite", "work cleanup failed: %s", path);

@@ -6,13 +6,13 @@
 #include <nvs_flash.h>
 
 namespace {
-unsigned s_nvs_depth; // Flash 门闩串行化所有任务，非零层数只可能属于当前持有任务
+unsigned s_nvs_depth; // The Flash latch serializes all tasks; a nonzero depth can only belong to the current holder task
 
 class NvsAccessGuard {
 public:
     NvsAccessGuard() {
-        // 锁序固定为 Flash → I2C → NVS，普通 I2C 持锁区不得调用 NVS。
-        // 仅最外层排空 I2C；SDK 内部 API 嵌套不能重复取得非递归总线锁。
+        // Lock order is fixed as Flash -> I2C -> NVS; normal I2C lock-held sections must not call NVS.
+        // Only the outermost level drains I2C; nested SDK internal APIs cannot re-acquire the non-recursive bus lock.
         if (s_nvs_depth++ == 0 && !metalio_i2c1_lock_for_flash(-1)) {
             std::abort();
         }
@@ -27,7 +27,7 @@ private:
 };
 }
 
-// NVS 的查找和读取也可能访问 Flash，相关 C 入口须在 SDK 取得 NVS 锁之前接纳。
+// NVS lookups and reads may also access Flash; the related C entry points must be admitted before the SDK takes the NVS lock.
 #define EPD_NVS_WRAP(result, name, params, args) \
     extern "C" result __real_##name params; \
     extern "C" result __wrap_##name params { \

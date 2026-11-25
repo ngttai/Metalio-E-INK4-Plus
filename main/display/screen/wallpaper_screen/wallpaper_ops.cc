@@ -26,8 +26,8 @@
 struct EnableWork {
     uint32_t epoch = 0;
     bool for_standby = false;
-    bool for_reading = false; // 阅读背景独立于关机和待机壁纸
-    bool overlay = false; // 当前图片叠加到原界面
+    bool for_reading = false; // Reading background is independent of power-off and standby wallpapers
+    bool overlay = false; // Overlay the current image on the original UI
     bool clear = false;
     char path[SD_FILE_PATH_CAPACITY] = {};
 };
@@ -35,7 +35,7 @@ struct EnableWork {
 struct EnableResultMsg {
     uint32_t epoch = 0;
     bool ok = false;
-    bool for_reading = false, clear = false; // UI 任务更新阅读偏好
+    bool for_reading = false, clear = false; // UI task updates reading preferences
     char err[80] = {};
 };
 

@@ -1,14 +1,14 @@
 #pragma once
 
 /**
- * fonts.fontpack 检索库
+ * fonts.fontpack lookup library
  *
- * 两种后端：
- *  1) SD / FatFS：font_loader_init() + get_glyph_from_sd()
- *     文件二分 + 单字拷贝到 GlyphData（栈 Buffer）
- *  2) Flash 分区 mmap：font_loader_init_flash() + get_glyph()
- *     将 font_data 分区映射到 CPU 虚拟地址（ESP32-S3 上多为 0x3C000000 段）
- *     索引/位图零拷贝，字形数据不占物理 SRAM
+ * Two backends:
+ *  1) SD / FatFS: font_loader_init() + get_glyph_from_sd()
+ *     file binary search + per-glyph copy into GlyphData (stack buffer)
+ *  2) Flash partition mmap: font_loader_init_flash() + get_glyph()
+ *     maps the font_data partition into CPU virtual address space (mostly the 0x3C000000 segment on ESP32-S3)
+ *     index/bitmaps zero-copy, glyph data does not occupy physical SRAM
  */
 
 #include <stdbool.h>
@@ -25,38 +25,38 @@ extern "C" {
 #define FONTPACK_MAGIC_3 'T'
 #define FONTPACK_VERSION 1
 
-/** 默认 Flash 分区 label（与分区表 Name 字段一致，如 font_data）。 */
+/** Default Flash partition label (matches the partition table Name field, e.g. font_data). */
 #ifndef FONTPACK_PARTITION_LABEL
 #define FONTPACK_PARTITION_LABEL "font_data"
 #endif
 
-/** SD 路径下单字位图最大字节数（仅 get_glyph_from_sd 使用）。 */
+/** Max bytes of a single glyph bitmap on the SD path (used only by get_glyph_from_sd). */
 #ifndef FONT_GLYPH_BMP_MAX
 #define FONT_GLYPH_BMP_MAX 1024
 #endif
 
 #pragma pack(push, 1)
 
-/** 文件头：恰好 32 字节。 */
+/** File header: exactly 32 bytes. */
 typedef struct {
     char magic[4];          /* "EFNT" */
     uint16_t version;       /* 1 */
-    uint16_t flags;         /* 保留，写 0 */
-    uint32_t total_items;   /* 索引条数 */
-    uint64_t index_offset;  /* 索引区文件偏移 */
-    uint64_t data_offset;   /* 数据区文件偏移 */
-    uint32_t reserved;      /* 填 0，凑齐 32B */
+    uint16_t flags;         /* Reserved, write 0 */
+    uint32_t total_items;   /* Number of index entries */
+    uint64_t index_offset;  /* File offset of index section */
+    uint64_t data_offset;   /* File offset of data section */
+    uint32_t reserved;      /* Fill with 0 to make 32B */
 } fontpack_header_t;
 
-/** 索引条目：恰好 16 字节。Key = (unicode<<32)|(size<<16)|bpp */
+/** Index entry: exactly 16 bytes. Key = (unicode<<32)|(size<<16)|bpp */
 typedef struct {
     uint64_t key;
-    uint32_t data_offset; /* 相对文件头的绝对偏移 */
-    uint16_t data_size;   /* 元数据 + 位图总长 */
+    uint32_t data_offset; /* Absolute offset relative to file header */
+    uint16_t data_size;   /* Total length of metadata + bitmap */
     uint16_t reserved;
 } fontpack_index_entry_t;
 
-/** 磁盘上的字形元数据：恰好 10 字节，后接 bitmap。 */
+/** On-disk glyph metadata: exactly 10 bytes, followed by bitmap. */
 typedef struct {
     uint16_t width;
     uint16_t height;
@@ -68,8 +68,8 @@ typedef struct {
 #pragma pack(pop)
 
 /**
- * Flash mmap 零拷贝输出：bitmap 指向映射区内的只读 Flash 窗口。
- * 指针在 font_loader_deinit() / 重新 init 前有效。
+ * Flash mmap zero-copy output: bitmap points into the read-only Flash window in the mapped region.
+ * Pointer valid until font_loader_deinit() / re-init.
  */
 typedef struct {
     uint16_t width;
@@ -78,11 +78,11 @@ typedef struct {
     int16_t y_offset;
     uint16_t advance;
     uint16_t bmp_len;
-    const uint8_t* bitmap; /* 零拷贝：指向 mmap 虚拟地址，勿 free */
+    const uint8_t* bitmap; /* Zero-copy: points to mmap virtual address, do not free */
 } GlyphInfo;
 
 /**
- * SD 路径拷贝输出：位图写入调用方 Buffer。
+ * SD path copy output: bitmap written into caller buffer.
  */
 typedef struct {
     uint16_t width;
@@ -96,66 +96,66 @@ typedef struct {
 
 typedef enum {
     FONT_LOADER_OK = 0,
-    FONT_LOADER_ERR_FILE = -1,      /* 打开/分区不存在 */
-    FONT_LOADER_ERR_FORMAT = -2,    /* Magic/版本/尺寸不对 */
-    FONT_LOADER_ERR_NOT_FOUND = -3, /* Key 不在索引中 */
-    FONT_LOADER_ERR_TOO_LARGE = -4, /* 单字超过 FONT_GLYPH_BMP_MAX（仅 SD） */
-    FONT_LOADER_ERR_IO = -5,        /* fseek/fread / mmap 失败 */
-    FONT_LOADER_ERR_STATE = -6,     /* 未初始化 / 重复 init */
+    FONT_LOADER_ERR_FILE = -1,      /* Open failed / partition does not exist */
+    FONT_LOADER_ERR_FORMAT = -2,    /* Wrong magic/version/size */
+    FONT_LOADER_ERR_NOT_FOUND = -3, /* Key not in index */
+    FONT_LOADER_ERR_TOO_LARGE = -4, /* Glyph exceeds FONT_GLYPH_BMP_MAX (SD only) */
+    FONT_LOADER_ERR_IO = -5,        /* fseek/fread / mmap failed */
+    FONT_LOADER_ERR_STATE = -6,     /* Not initialized / repeated init */
 } font_loader_err_t;
 
-/* ---------- 公共 ---------- */
+/* ---------- Common ---------- */
 
 void font_loader_deinit(void);
 bool font_loader_is_ready(void);
 uint32_t font_loader_item_count(void);
 int font_loader_last_error(void);
 
-/** 组装 64-bit Key（与 Python 打包一致）。 */
+/** Build the 64-bit Key (consistent with Python packer). */
 static inline uint64_t fontpack_make_key(uint32_t codepoint, uint16_t size, uint16_t bpp) {
     return ((uint64_t)codepoint << 32) | ((uint64_t)size << 16) | (uint64_t)bpp;
 }
 
-/* ---------- Flash mmap（推荐长文） ---------- */
+/* ---------- Flash mmap (recommended for long texts) ---------- */
 
 /**
- * 查找并 mmap 名为 label 的分区（默认 FONTPACK_PARTITION_LABEL="font_data"）。
- * 映射后指针落在 Flash Cache 窗口（ESP32-S3 数据段常见为 0x3Cxxxxxx）。
- * 字体本体不占用物理 SRAM；仅保留句柄与 Header 摘要。
+ * Find and mmap the partition named label (default FONTPACK_PARTITION_LABEL="font_data").
+ * After mapping, pointers land in the Flash Cache window (commonly 0x3Cxxxxxx for ESP32-S3 data segment).
+ * Font data does not occupy physical SRAM; only the handle and Header summary are kept.
  *
- * @param partition_label  NULL 则用 "font_data"
- * @return FONT_LOADER_OK 或负错误码
+ * @param partition_label  NULL uses "font_data"
+ * @return FONT_LOADER_OK or negative error code
  */
 int font_loader_init_flash(const char* partition_label);
 
 /**
- * O(log N) 内存二分（直接访问 mmap 索引）+ 零拷贝解析字形。
- * out_glyph->bitmap 指向 Flash 映射区，绘制时直接读即可。
+ * O(log N) in-memory binary search (directly over mmap index) + zero-copy glyph parsing.
+ * out_glyph->bitmap points into the Flash mapped region and can be read directly when drawing.
  */
 bool get_glyph(uint32_t codepoint, uint16_t size, uint16_t bpp, GlyphInfo* out_glyph);
 
-/** 当前 mmap 基址（未 flash-init 时为 NULL）。调试用。 */
+/** Current mmap base address (NULL if not flash-initialized). For debugging. */
 const uint8_t* font_loader_mmap_base(void);
 
-/** 映射字节数。 */
+/** Number of mapped bytes. */
 size_t font_loader_mmap_size(void);
 
 /* ---------- SD / FatFS ---------- */
 
 /**
- * 打开路径（如 /sdcard/metalio/e-ink/fonts/fonts.fontpack），读 Header，保持 FILE*。
+ * Open path (e.g. /sdcard/metalio/e-ink/fonts/fonts.fontpack), read Header, keep FILE*.
  */
 int font_loader_init(const char* path);
 
 /**
- * 文件二分查找，单字拷贝到 out_glyph->bitmap。
+ * File binary search, copy single glyph into out_glyph->bitmap.
  */
 bool get_glyph_from_sd(uint32_t codepoint, uint16_t size, uint16_t bpp, GlyphData* out_glyph);
 
 /**
- * @brief 按需打开扩展字库读取单字，返回前关闭文件，不改变全局 Flash 或 SD 后端
- * @note 调用方负责 SD 访问事务；文件不存在及缺字属于正常结果。
- * @return FONT_LOADER_OK 或对应错误码
+ * @brief Open the extension font on demand to read a single glyph, close the file before returning; does not change the global Flash or SD backend
+ * @note Caller owns the SD access transaction; missing file and missing glyph are normal results.
+ * @return FONT_LOADER_OK or corresponding error code
  */
 int font_loader_read_sd(const char* path, uint32_t codepoint, uint16_t size, uint16_t bpp,
                         GlyphData* out_glyph);

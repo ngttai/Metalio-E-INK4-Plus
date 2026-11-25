@@ -29,9 +29,9 @@ void a2ui_image_set_http_origin(const char *origin);
  * Architecture
  * ------------
  * - One surface per lv_image (owned pixel buffer + dsc); up to A2UI_IMG_MAX_SURFACES.
- * - HTTP / file://：异步读取 A2I1/A2L8/PNG/JPEG，内容亮度保留为 L8
- * - mem://：在已持的 LVGL 锁内同步上屏（A2L8 直显，或 A2I1→L8）
- * - 内容通过角色声明按需使用灰阶；普通 UI 仍为黑白
+ * - HTTP / file://: read A2I1/A2L8/PNG/JPEG asynchronously, content luminance kept as L8
+ * - mem://: shown synchronously within the already-held LVGL lock (A2L8 displayed directly, or A2I1→L8)
+ * - Content uses grayscale on demand via role declarations; normal UI stays black and white
  *
  * Tear-down order under LVGL lock:
  *   1) a2ui_image_abort_loads()  — cancel worker unit, keep pixels
@@ -47,8 +47,8 @@ esp_err_t a2ui_image_load_async(lv_obj_t *img_obj, const char *url, int max_w, i
 esp_err_t a2ui_image_put_local(const char *url, const uint8_t *a2i1, size_t len);
 
 /**
- * Register L8 pixels (0=黑 255=白) as mem:// blob（A2L8 封装）。
- * 百问拍照等本地图应走此接口，避免 A2I1 编解码后再上屏失败成线框。
+ * Register L8 pixels (0=black 255=white) as mem:// blob (A2L8 wrapper).
+ * Local images such as Baiwen photos should use this API, to avoid A2I1 encode/decode failing on display and showing a wireframe.
  */
 esp_err_t a2ui_image_put_local_l8(const char *url, uint16_t w, uint16_t h, const uint8_t *pixels,
                                   size_t pixels_len);

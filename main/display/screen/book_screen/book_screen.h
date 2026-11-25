@@ -2,63 +2,63 @@
 
 #include "lvgl.h"
 
-// 阅读应用：首页（继续阅读 / 时长 / 已看完 / 我的书架 / 最近阅读两本）→ 书架网格 → 详情 → 正文。
-// 封面：同步读取 .a2l8/旧 .a2i1；无旁路则占位，后台抽内嵌并回写 .a2l8 后刷槽（列表串行，避免卡顿）。
-// 正文「正在打开」统一承担 BookSession::Open；成功后回写书名/作者，并可补写 EPUB/.ebook 旁路。
-// 正文：默认无顶栏；点九宫格「菜单」分区唤出底部悬浮排版卡片（盖正文，不挤开内容）；
-// 卡片：字体列表点选 / 长按多选批量移除（多选时标题下多出操作行，▲▼ 仍翻页）、边距行距 ±、底栏信息多选（章节名/时间/进度/电量）、下划线关/实/虚、底栏「目录」「触摸分区」；点正文空白或 vk 收起；
-// 单击正文菜单区：显示顶部状态栏及前光面板；横竖屏同时显示底部阅读时长、进度和四项操作，再点正文收起。
-// 横屏点击底部任一项自动收起前光；竖屏目录/书签、方向切换、TTF 导入和触摸分区配置也自动收起。
-// 目录：卡片「目录」进整页（封面+书名顶下移 12px 最多三行省略+作者贴底上移 12px 单行省略，未知显示「未知」+章节列表，TXT 带页码）；
-// 改排版：先重算当前页即时预览（卡片不关）；TXT 再后台重建页表对齐锚点；章节书同步重排当前章。
-// 正文打开成功后累计阅读秒（墙钟），退出与约 45s checkpoint 写入 settings/books 中的 .pos（POS3：终身+当日）；
-// 进待机停钟，退出待机若仍在正文则恢复。
-// 书籍推送同步在「传输」应用；本应用仅本地书库阅读。
-// 导航约定：阅读首页为应用根；短按 vk_home：正文→详情→（书架或首页）→系统首页；
-// 长按 vk_home：交默认策略一键回系统首页（不进百问）；vk_prev 子系统内退一级；
-// 首页 fallthrough 回系统首页；书架长按 prev/next 翻网格页；
-// 目录/正文长按 prev/next 自按下起每 1s ±10 页；正文音量+=上一页、音量-=下一页（含长按连翻）。
-// 字体 / 行距 / 边距 / 底栏字段 / 下划线偏好由正文悬浮排版卡片写入 NVS；设置卡 vk_prev 在字体多选时先取消批量。
+// Reader app: home (continue reading / time / finished / my shelf / two recently read) -> shelf grid -> detail -> body.
+// Covers: synchronously read .a2l8/legacy .a2i1; without a sidecar show a placeholder, extract the embedded cover in the background, write back .a2l8 and refresh the slot (list is serial to avoid stutter).
+// The body "Opening" step handles BookSession::Open; on success writes back title/author and may add the EPUB/.ebook sidecar.
+// Body: no top bar by default; tapping the 3x3 grid "Menu" zone brings up the floating layout card at the bottom (covers the body without pushing content);
+// Card: font list tap to select / long press multi-select for batch removal (in multi-select an action row appears under the title, ▲▼ still turn pages), margin/line spacing ±, bottom bar info multi-select (chapter name/time/progress/battery), underline off/solid/dashed, bottom bar "TOC" "Touch zones"; tap blank body area or vk to close;
+// Single tap on the body menu zone: show the top status bar and front light panel; in both landscape and portrait also show the bottom reading time, progress and four actions; tap the body again to close.
+// In landscape, tapping any bottom item auto-closes the front light; in portrait, TOC/bookmarks, orientation switch, TTF import and touch zone config also auto-close it.
+// TOC: card "TOC" opens a full page (cover + title moved down 12px from top, max three lines with ellipsis, + author moved up 12px from bottom, single line with ellipsis, unknown shows "Unknown", + chapter list, TXT with page numbers);
+// Layout change: first recompute the current page for instant preview (card stays open); TXT then rebuilds the page table in the background aligned to the anchor; chapter-based books re-lay out the current chapter synchronously.
+// After the body opens successfully, reading seconds accumulate (wall clock); on exit and about every 45s checkpoint, write .pos in settings/books (POS3: lifetime + today);
+// Stop the clock on entering standby; on leaving standby resume if still in the body.
+// Book push sync is in the "Transfer" app; this app only reads the local library.
+// Navigation convention: reader home is the app root; short press vk_home: body -> detail -> (shelf or home) -> system home;
+// Long press vk_home: handed to the default policy for one-key return to the system home (does not enter Baiwen); vk_prev goes back one level within the subsystem;
+// Home falls through to the system home; long press prev/next on the shelf turns grid pages;
+// TOC/body long press prev/next: +/-10 pages every 1s from press; in the body volume+ = previous page, volume- = next page (including long-press continuous turning).
+// Font / line spacing / margins / bottom bar fields / underline preferences are written to NVS by the body floating layout card; settings card vk_prev cancels batch first during font multi-select.
 class BookScreen {
 public:
-    /** @brief 创建阅读应用根页 */
+    /** @brief Create the reader app root page */
     static lv_obj_t* Create();
 
-    /** @brief 直接续读最近书籍，无有效记录时返回阅读首页 */
+    /** @brief Resume the most recent book directly; return to the reader home when there is no valid record */
     static lv_obj_t* CreateLatest();
 
-    /** @brief 在内部 RAM 栈的启动线程读取并消费关机续读记录 */
+    /** @brief Read and consume the shutdown resume record on the startup thread with an internal RAM stack */
     static bool LoadBootResume();
-    /** @brief SD 就绪后恢复关机前的阅读页，无有效书籍时返回主页 */
+    /** @brief After SD is ready, restore the reading page from before shutdown; return to home when there is no valid book */
     static lv_obj_t* CreateBootResume();
-    /** @brief 持有 UI 锁时暂停阅读并保存关机状态，完成后返回 true */
+    /** @brief Pause reading and save the shutdown state while holding the UI lock; returns true when done */
     static bool PreparePowerOff();
 
-    /** @brief 正文沉浸阅读中（目录/设置浮层除外）；音量键作翻页 */
+    /** @brief In immersive body reading (excluding TOC/settings overlays); volume keys turn pages */
     static bool IsReadingActive();
 
-    /** @brief 在正文屏（含目录/设置浮层）；阅读灰 AA 刷屏用 */
+    /** @brief On the body screen (including TOC/settings overlays); used for reader gray AA refresh */
     static bool IsReadScreenActive();
 
-    /** @brief 虚拟键覆盖：注册到 VkKey_AttachScreen.on_key，返回 true 表示已消费 */
+    /** @brief Virtual key override: registered to VkKey_AttachScreen.on_key; returns true if consumed */
     static bool OnVkKey(const char* key_name);
 
-    /** @brief BOOT 短按：正文切换悬浮排版卡片；其余页面不消费 */
+    /** @brief BOOT short press: toggles the floating layout card in the body; not consumed on other pages */
     static bool OnBootClick();
     /**
-     * @brief BOOT 长按：进百问（正文先落盘并释放 session）；盖板 vk_home 长按不进百问
-     * @note 盖板 prev/next 长按：书库/目录/正文自按下起每 1s ±10 页，松手停止
+     * @brief BOOT long press: enter Baiwen (body saves to disk and releases the session first); cover vk_home long press does not enter Baiwen
+     * @note Cover prev/next long press: library/TOC/body +/-10 pages every 1s from press, stops on release
      */
     static bool OnBootLongPress();
-    /** @brief 虚拟键长按；返回 true 表示已消费 */
+    /** @brief Virtual key long press; returns true if consumed */
     static bool OnVkKeyLongPress(const char* key_name);
-    /** @brief 虚拟键抬起；返回 true 表示已消费 */
+    /** @brief Virtual key release; returns true if consumed */
     static bool OnVkKeyPressUp(const char* key_name);
 
-    /** @brief 进入待机：停钟并取消后台工作，完成后异步关闭资源。 */
+    /** @brief Enter standby: stop the clock and cancel background work, then close resources asynchronously when done. */
     static void OnEnterStandby();
-    /** @brief 唤醒后等待旧任务退出，再恢复资源、计时及未完成编排。 */
+    /** @brief After wake, wait for old tasks to exit, then restore resources, timing and unfinished layout. */
     static void OnResumeFromStandby();
-    /** @brief UI Tick 非阻塞检查待机收尾，任务结束后关闭资源或恢复编排。 */
+    /** @brief UI Tick non-blocking check of standby finalization; after tasks end, close resources or resume layout. */
     static void PollStandbyWork();
 };

@@ -25,7 +25,7 @@ bool ReadImageDimensions(ImageHeaderRead read, void* context, int* width, int* h
     if (!read || !width || !height) return false;
     size_t consumed = 0;
     const auto exact = [&](uint8_t* bytes, size_t size) {
-        // 尺寸探测最多读取 256 KiB，避免异常 JPEG 元数据长时间占用 SD。
+        // Size probing reads at most 256 KiB, so abnormal JPEG metadata does not occupy SD for long.
         if (size > 256 * 1024 - consumed) return false;
         while (size) {
             const size_t got = read(context, bytes, size);

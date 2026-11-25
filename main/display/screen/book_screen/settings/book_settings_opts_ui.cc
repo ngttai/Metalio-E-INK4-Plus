@@ -35,7 +35,7 @@ auto add_title_with_bound = [&](lv_obj_t* parent, const char* title, bool can_de
     lv_obj_set_style_text_font(t, Book_ItemFont(), 0);
     lv_obj_clear_flag(t, LV_OBJ_FLAG_CLICKABLE);
 
-    // 始终建 tip，原地 Refresh 显隐 MIN/MAX
+    // Always create tip; in-place Refresh toggles MIN/MAX visibility
     lv_obj_t* tip = lv_label_create(row);
     lv_obj_set_style_text_font(tip, Book_ItemFont(), 0);
     lv_obj_set_style_text_opa(tip, LV_OPA_70, 0);
@@ -111,9 +111,9 @@ make_adj(Lang::Strings::BOOK_LINE_GAP, BookReaderPrefsSpacingLabel(gap_i), OnShe
          gap_i + 1 < kBookReaderSpacingPresetCount, &st.settings.sheet_gap_value, &st.settings.sheet_gap_dec,
          &st.settings.sheet_gap_inc, &st.settings.sheet_gap_bound);
 
-// 边框画在对象内侧：高度/内边距按「描边+垫+钮」对齐，避免选中黑块相对圆角偏移
+// Border is drawn inside the object: height/padding aligned as "stroke + pad + button" so the selected black block is not offset from the rounded corner
 const lv_coord_t seg_h = kSegBtnH + kSegPad * 2 + kSheetBorderW * 2;
-// 底栏字段多选（左标题右椭圆）：全关则不占位；默认章节名+进度
+// Bottom bar field multi-select (title left, oval right): takes no space when all off; default chapter name + progress
 {
     const int mask = BookReaderPrefsFooterMask();
     lv_obj_t* row = lv_obj_create(parent);
@@ -168,7 +168,7 @@ const lv_coord_t seg_h = kSegBtnH + kSegPad * 2 + kSheetBorderW * 2;
         lv_obj_center(l);
         lv_obj_clear_flag(l, LV_OBJ_FLAG_CLICKABLE);
     };
-    // 与底栏显示序一致：章节名 → 时间 → 进度 → 电量
+    // Same as bottom bar display order: chapter name -> time -> progress -> battery
     make_bit(Lang::Strings::BOOK_FOOTER_TITLE, kBookReaderFooterTitle);
     make_bit(Lang::Strings::BOOK_FOOTER_TIME, kBookReaderFooterTime);
     make_bit(Lang::Strings::BOOK_FOOTER_PROGRESS, kBookReaderFooterProgress);
@@ -230,7 +230,7 @@ const lv_coord_t seg_h = kSegBtnH + kSegPad * 2 + kSheetBorderW * 2;
     make_ori(Lang::Strings::BOOK_ORIENT_LAND_RIGHT, kBookReaderOrientLandRight);
 }
 
-// 下划线：实线 / 虚线 / 关
+// Underline: solid / dashed / off
 {
     lv_obj_t* row = lv_obj_create(parent);
     lv_obj_remove_style_all(row);
@@ -287,7 +287,7 @@ const lv_coord_t seg_h = kSegBtnH + kSegPad * 2 + kSheetBorderW * 2;
     make_ul(Lang::Strings::COMMON_OFF, kBookReaderUnderlineOff);
 }
 
-// 前光色温：冷 / 暖 / 冷暖 / 关（与设置→前光同套 NVS）
+// Frontlight color temperature: cool / warm / cool+warm / off (same NVS as Settings -> Frontlight)
 {
     auto& fl = Frontlight::GetInstance();
     const FrontlightCct cur =
@@ -349,7 +349,7 @@ const lv_coord_t seg_h = kSegBtnH + kSegPad * 2 + kSheetBorderW * 2;
     make_fl(Lang::Strings::SETTINGS_FRONTLIGHT_OFF, FrontlightCct::kOff);
 }
 
-// 前光亮度 ±（步进 5，落盘同设置页）
+// Frontlight brightness +/- (step 5, saved the same as the settings page)
 {
     auto& fl = Frontlight::GetInstance();
     const int bri = fl.initialized() ? static_cast<int>(fl.target_brightness()) : 0;
@@ -393,7 +393,7 @@ MakeSheetTextLink(bar, Lang::Strings::BOOK_TOC, OnSheetTocClicked);
 MakeSheetTextLink(bar, Lang::Strings::BOOK_TAP_ZONES, OnSheetTapZonesClicked);
 
 lv_obj_update_layout(st.settings.settings_sheet);
-// 浮层互斥：分区配置优先于 TTF 导入面板
+// Overlays are mutually exclusive: zone config takes priority over the TTF import panel
 if (st.tap.tap_zone_ui != BookUiState::TapZoneUi::kClosed) {
     TapZonesEnsurePanel();
 } else if (st.ttf.ttf_mode != BookUiState::TtfMode::kNone) {

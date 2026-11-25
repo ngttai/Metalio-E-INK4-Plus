@@ -14,8 +14,8 @@ static constexpr const char* TAG = "DispOrient";
 
 static std::atomic<int> s_orient = kDisplayUiPortrait;
 static bool s_full_screen = false;
-static int s_panel_w = DISPLAY_HEIGHT; // ED047 物理宽（横置）
-static int s_panel_h = DISPLAY_WIDTH;  // ED047 物理高
+static int s_panel_w = DISPLAY_HEIGHT; // ED047 physical width (landscape)
+static int s_panel_h = DISPLAY_WIDTH;  // ED047 physical height
 static lv_display_t* s_disp = nullptr;
 
 static int ClampOrient(int orient) {

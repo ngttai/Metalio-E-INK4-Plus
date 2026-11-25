@@ -18,7 +18,7 @@
 #define TAG "WifiStation"
 #define WIFI_EVENT_CONNECTED BIT0
 #define MAX_RECONNECT_COUNT 5
-// esp_timer 单位为微秒；扫不到已存 AP 时隔多久再扫（勿写成 10*1000=10ms）
+// esp_timer is in microseconds; interval before rescanning when no saved AP is found (do not write 10*1000=10ms)
 constexpr uint64_t kScanRetryUs = 10ULL * 1000 * 1000;
 // Boot Start and policy Pause run on different tasks. Never stop the driver
 // halfway through netif/driver/event/timer initialization.
@@ -52,7 +52,7 @@ WifiStation::WifiStation() {
     // Create the event group
     event_group_ = xEventGroupCreate();
 
-    // 读取配置
+    // Read configuration
     max_tx_power_ = 0;
     remember_bssid_ = 0;
     nvs_handle_t nvs;
@@ -97,7 +97,7 @@ void WifiStation::Stop() {
 
     esp_wifi_scan_stop();
     
-    // 取消注册事件处理程序
+    // Unregister event handlers
     if (instance_any_id_ != nullptr) {
         ESP_ERROR_CHECK(esp_event_handler_instance_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, instance_any_id_));
         instance_any_id_ = nullptr;
@@ -153,13 +153,13 @@ void WifiStation::PauseForLp() {
     if (lp_paused_) {
         return;
     }
-    // 未持有 STA（如网络页已 Stop）时勿 stop 他人射频
+    // Do not stop someone else's radio when STA is not held (e.g. the network page already called Stop)
     if (station_netif_ == nullptr) {
         return;
     }
     wifi_mode_t mode = WIFI_MODE_NULL;
     const bool driver_ready = esp_wifi_get_mode(&mode) == ESP_OK;
-    // STA 的后台超时或省电请求不得停止正在运行的热点。
+    // STA background timeouts or power-save requests must not stop a running hotspot.
     if (driver_ready && (mode & WIFI_MODE_AP) != 0) return;
     lp_paused_ = true;
     if (timer_handle_ != nullptr) {
@@ -189,13 +189,13 @@ esp_err_t WifiStation::ResumeFromLp() {
         lp_paused_ = false;
         return ESP_ERR_INVALID_STATE;
     }
-    // 传输热点是纯 AP，此时没有 STA 口，set_protocol 会 INVALID_ARG 并重启
+    // The transfer hotspot is pure AP with no STA interface; set_protocol would return INVALID_ARG and reboot
     if ((mode & WIFI_MODE_STA) == 0) {
         ESP_LOGW(TAG, "LP resume skipped (no STA, mode=%d)", static_cast<int>(mode));
         return ESP_ERR_INVALID_STATE;
     }
     reconnect_count_ = 0;
-    // 须先清 pause：esp_wifi_start 可能同步抛 STA_START，否则扫网被丢掉
+    // Clear pause first: esp_wifi_start may raise STA_START synchronously, otherwise the scan is dropped
     lp_paused_ = false;
     fast_reconnect_on_start_ = !ssid_.empty();
     ApplyWifiProfile();
@@ -353,7 +353,7 @@ void WifiStation::StartConnect() {
     memcpy(wifi_config.sta.password, ap_record.password.data(),
            std::min(ap_record.password.size(), sizeof(wifi_config.sta.password)));
     ApplyApSelection(wifi_config);
-    // 回调执行期间可能已切换为 AP，驱动返回模式或停止错误时结束本次连接。
+    // May have switched to AP during the callback; end this connection attempt if the driver returns a mode or stop error.
     if (lp_paused_) return;
     esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
     if (err != ESP_OK) {
@@ -449,11 +449,11 @@ void WifiStation::WifiEventHandler(void* arg, esp_event_base_t /*event_base*/, i
             this_->on_scan_begin_();
         }
     } else if (event_id == WIFI_EVENT_SCAN_DONE) {
-        // 已连上：外部被动扫网（如指纹定位）勿抢表、勿 StartConnect
+        // Already connected: external passive scans (e.g. fingerprint positioning) must not grab the table or StartConnect
         if (this_->IsConnected()) {
             return;
         }
-        // 租约持有中：把 AP 表留给持有方；稍后再扫，避免重连扫网断档
+        // Lease held: leave the AP table to the holder; rescan later to avoid gaps in reconnect scanning
         if (WifiScanLease::IsHeld()) {
             if (this_->timer_handle_ != nullptr && !this_->lp_paused_) {
                 esp_timer_start_once(this_->timer_handle_, kScanRetryUs);

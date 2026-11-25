@@ -36,18 +36,18 @@ lv_coord_t ScreenStatusBarHeight() {
 
 namespace {
 enum class NavigationKind {
-    None, // 无待处理导航
-    To, // 打开指定页面
-    Home, // 返回首页
-    Back, // 返回上一页面
+    None, // No pending navigation
+    To, // Open the specified page
+    Home, // Return to home
+    Back, // Return to the previous page
 };
 
 struct PendingNavigation {
-    NavigationKind kind = NavigationKind::None; // 尚未执行的最新导航意图
-    ScreenFactory factory = nullptr; // To 目标的建屏工厂
-    ScreenFactory return_to = nullptr; // 指定返回入口，空时使用来源页面工厂
-    lv_obj_t* origin = nullptr; // 发起导航的活动屏幕
-    bool standby = false; // 待机 Overlay 不改变活动屏幕，需单独校验
+    NavigationKind kind = NavigationKind::None; // Latest navigation intent not yet executed
+    ScreenFactory factory = nullptr; // Screen factory for the To target
+    ScreenFactory return_to = nullptr; // Explicit back entry; when empty use the source page factory
+    lv_obj_t* origin = nullptr; // Active screen that initiated the navigation
+    bool standby = false; // The standby overlay does not change the active screen, so it must be checked separately
 };
 
 lv_timer_t* navigation_retry = nullptr;
@@ -116,7 +116,7 @@ void ProcessPendingNavigation(lv_timer_t*) {
 
 void RequestNavigation(NavigationKind kind, ScreenFactory factory = nullptr, bool next_tick = false,
                        ScreenFactory return_to = nullptr) {
-    // 先取消旧翻页，再等待落墨结束；合并期间不创建页面或修改返回栈。
+    // Cancel the old page turn first, then wait for ink to settle; do not create pages or modify the back stack while merging.
     EpdCancelPageTurn();
     pending_navigation = {kind, factory, return_to, lv_screen_active(), StandbyScreen::IsActive()};
     if (!next_tick) {
@@ -157,7 +157,7 @@ void ScreenNavigateBack() {
         ESP_LOGI(TAG, "ScreenNavigateBack: skip stale back from screen=%s", active ? active : "null");
         return;
     }
-    // 在事件回调中只记录来源和意图，下一轮定时器再执行建屏。
+    // The event callback only records the source and intent; the next timer tick builds the screen.
     RequestNavigation(NavigationKind::Back, nullptr, true);
 }
 
@@ -294,7 +294,7 @@ EpdStatusBar ScreenCreateStatusBar(lv_obj_t* scr) {
     lv_obj_clear_flag(out.bar, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(out.bar, LV_OBJ_FLAG_SCROLLABLE);
 
-    // 底边横线挂 bar 下（FLOATING 不进 flex）；藏 bar 时一并隐藏。左右让出 pad。
+    // Bottom line attached under the bar (FLOATING, not in flex); hidden together with the bar. Leaves pad on left and right.
     constexpr lv_coord_t kStatusRuleH = 2;
     lv_obj_t* rule = lv_obj_create(out.bar);
     lv_obj_remove_style_all(rule);
@@ -302,7 +302,7 @@ EpdStatusBar ScreenCreateStatusBar(lv_obj_t* scr) {
     lv_obj_set_size(rule, lv_pct(100), kStatusRuleH);
     lv_obj_set_style_bg_color(rule, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(rule, LV_OPA_COVER, 0);
-    // content 坐标贴外底：越过 pad_bottom
+    // content coordinates stick to the outer bottom: go past pad_bottom
     lv_obj_align(rule, LV_ALIGN_BOTTOM_MID, 0, kStatusPadV);
     lv_obj_clear_flag(rule, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(rule, LV_OBJ_FLAG_SCROLLABLE);
@@ -419,7 +419,7 @@ EpdStatusBar ScreenCreateStatusBar(lv_obj_t* scr) {
 
 namespace {
 
-// I1 无真灰阶：弹窗外遮罩用大颗粒网点（16x16 平铺，3x3 黑块）。
+// I1 has no true grayscale: the mask outside dialogs uses a coarse dot pattern (16x16 tile, 3x3 black blocks).
 constexpr int kDotBackdropW = 16;
 constexpr int kDotBackdropH = 16;
 constexpr int kDotSize = 3;

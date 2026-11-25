@@ -10,11 +10,11 @@
 
 namespace {
 struct Session {
-    const lv_image_dsc_t* source; // Flash 中的压缩图标
-    int32_t next_y; // 下次返回的起始行
-    int32_t tile_index; // 当前已解压分块，-1 表示尚未解压
-    uint8_t* pixels; // 会话像素缓冲：ARGB8888 为 16 行，A8/AL88 为完整图像
-    lv_draw_buf_t tile; // 当前裁剪区域的像素视图
+    const lv_image_dsc_t* source; // Compressed icon in Flash
+    int32_t next_y; // Start row for the next return
+    int32_t tile_index; // Currently decompressed chunk, -1 means not yet decompressed
+    uint8_t* pixels; // Session pixel buffer: 16 rows for ARGB8888, full image for A8/AL88
+    lv_draw_buf_t tile; // Pixel view of the current crop region
 };
 bool InflateTile(const lv_image_dsc_t* source, int index, uint8_t* pixels) {
     const auto* packed = reinterpret_cast<const HomeIconCompressed*>(source);
@@ -58,7 +58,7 @@ lv_result_t Open(lv_image_decoder_t*, lv_image_decoder_dsc_t* dsc) {
     dsc->args.no_cache = true;
     dsc->decoded = nullptr;
     if(full_image) {
-        // 灰度透明图保持整图缩放，避免分块改变插值边界。
+        // Grayscale alpha images are scaled as a whole, so chunking does not change interpolation boundaries.
         for(int y = 0; y < source->header.h; y += (dsc->header.cf == LV_COLOR_FORMAT_AL88 ? source->header.h : 16)) {
             if(!InflateTile(source, y / 16, session->pixels + y * source->header.stride)) {
                 heap_caps_free(session->pixels);
@@ -85,7 +85,7 @@ lv_result_t Area(lv_image_decoder_t*, lv_image_decoder_dsc_t* dsc, const lv_area
     const int32_t y = std::max<int32_t>(session->next_y,
         decoded->y1 == LV_COORD_MIN ? full->y1 : decoded->y2 + 1);
     if(x1 > x2 || y < 0 || y > full->y2 || y >= source->header.h) return LV_RESULT_INVALID;
-    // 与 SPNG 保持相同的 16 行边界和步幅，避免缩放结果变化。
+    // Keeps the same 16-row boundary and stride as SPNG, so scaling results do not change.
     const int32_t end = std::min({((y / 16) + 1) * 16, int32_t(source->header.h), full->y2 + 1});
     const auto* packed = reinterpret_cast<const HomeIconCompressed*>(source);
     const int32_t index = y / 16;
@@ -129,9 +129,9 @@ bool HomeIconDecoderReady() {
 
 namespace {
 struct FullIcon {
-    std::string path; // 当前资源路径，相同天气不重复解码
-    lv_image_dsc_t image{}; // 控件借用的完整 A8 图像
-    uint8_t* pixels = nullptr; // 当前控件持有的透明度数据
+    std::string path; // Current resource path; same weather is not decoded again
+    lv_image_dsc_t image{}; // Full A8 image borrowed by the widget
+    uint8_t* pixels = nullptr; // Alpha data held by the current widget
     ~FullIcon() {
         lv_image_cache_drop(&image);
         heap_caps_free(pixels);

@@ -1,4 +1,4 @@
-// 自动生成文件，请不要手工修改。
+// Auto-generated file, do not edit by hand.
 #pragma once
 #include <stdint.h>
 

@@ -45,16 +45,16 @@ std::vector<BtDevice> Bluetooth_devices;
 std::atomic<bool> Bluetooth_screen_active{false};
 
 namespace {
-lv_timer_t* version_query_timer = nullptr; // UI 线程持有的版本查询超时计时器
+lv_timer_t* version_query_timer = nullptr; // Version query timeout timer held by the UI thread
 lv_obj_t* CreateHidTestScreen();
-lv_obj_t* name_keyboard_panel = nullptr; // 名称键盘遮罩。
-lv_obj_t* name_confirm_panel = nullptr; // 名称确认遮罩。
-lv_obj_t* name_hint = nullptr; // 键盘内提示。
-lv_obj_t* name_input = nullptr; // 静态输入文本。
-lv_obj_t* name_box = nullptr; // 输入框。
-lv_obj_t* name_keyboard = nullptr; // 与 Wi-Fi 共用的键盘。
-char edited_name[64] = {}; // 当前编辑内容。
-char pending_name[64] = {}; // 勾选时冻结的待确认名称。
+lv_obj_t* name_keyboard_panel = nullptr; // Name keyboard overlay.
+lv_obj_t* name_confirm_panel = nullptr; // Name confirmation overlay.
+lv_obj_t* name_hint = nullptr; // In-keyboard hint.
+lv_obj_t* name_input = nullptr; // Static input text.
+lv_obj_t* name_box = nullptr; // Input box.
+lv_obj_t* name_keyboard = nullptr; // Keyboard shared with Wi-Fi.
+char edited_name[64] = {}; // Current edit content.
+char pending_name[64] = {}; // Pending name frozen when checked.
 
 void CloseNameConfirmation() {
     if (name_confirm_panel != nullptr) lv_obj_delete(name_confirm_panel);
@@ -231,11 +231,11 @@ void ShowNameConfirmation() {
     RefreshNameInput();
 }
 
-lv_obj_t* hid_test_screen = nullptr; // HID 全屏测试页。
-lv_obj_t* hid_test_status = nullptr; // HID 测试页独立状态栏。
-bool hid_alt_held = false; // UI 线程记录尚未释放的 Alt。
-lv_obj_t* audio_devices_page = nullptr; // 全屏音频设备管理页。
-lv_obj_t* audio_devices_status = nullptr; // 管理页状态文案。
+lv_obj_t* hid_test_screen = nullptr; // HID full-screen test page.
+lv_obj_t* hid_test_status = nullptr; // Separate status bar for the HID test page.
+bool hid_alt_held = false; // Alt not yet released, recorded by the UI thread.
+lv_obj_t* audio_devices_page = nullptr; // Full-screen audio device management page.
+lv_obj_t* audio_devices_status = nullptr; // Management page status text.
 
 void CloseAudioDevices() {
     if (audio_devices_page == nullptr) return;
@@ -337,7 +337,7 @@ void QueryVersion() {
     if (!Bluetooth_query_version()) RestoreVersionButton();
 }
 
-std::string last_connect_address; // UI 线程记录最近主动连接的耳机。
+std::string last_connect_address; // Most recently actively connected headset, recorded by the UI thread.
 struct ResetArgs {
     BtMode mode;
     std::string address;
@@ -588,10 +588,10 @@ void Bluetooth_on_mode_btn_clicked(lv_event_t* e) {
 
 void Bluetooth_bt_reset_task(void* param) {
     auto* args = static_cast<ResetArgs*>(param);
-    // 保持唤醒和网络电源策略，但不申请会开启 PA 的 BtAudio。
+    // Keep wake and network power policy, but do not request BtAudio, which would turn on the PA.
     PowerPolicy::GetInstance().Acquire(PowerNeed::StandbyInhibit);
     PowerPolicy::GetInstance().Acquire(PowerNeed::PeripheralReset);
-    // 先让“正在复位”真正落墨，再进入禁止屏幕操作的断电窗口。
+    // Let "Resetting" actually land on the ink first, then enter the power-off window where screen operations are forbidden.
     if (!EpdWait(args->status_sequence, 5000)) {
         Bluetooth_post_status(Lang::Strings::BT_PWR_RESET_FAILED);
         PowerPolicy::GetInstance().Release(PowerNeed::PeripheralReset);
@@ -607,7 +607,7 @@ void Bluetooth_bt_reset_task(void* param) {
     esp_err_t err = power_hw_bt_power_reset();
     if (err == ESP_OK && SimpleUart::getInstance().isInitialized()) {
         Bluetooth_post_status(Lang::Strings::BT_PWR_RESET_RECONNECT);
-        // 给音频芯片启动时间，再恢复复位前模式和主动连接的耳机。
+        // Give the audio chip time to boot, then restore the pre-reset mode and the actively connected headset.
         vTaskDelay(pdMS_TO_TICKS(500));
         Bluetooth_apply_mode_commands(args->mode);
         Bluetooth_active_mode = args->mode;
@@ -783,7 +783,7 @@ lv_obj_t* CreateHidTestScreen() {
             ReleaseHidAlt();
             hid_test_status = nullptr;
             auto* root = Bluetooth_State().root;
-            // 返回设置页时，新页已接管 UART，不能由旧测试页注销。
+            // When returning to the settings page, the new page has taken over the UART, so the old test page must not unregister it.
             if (root == nullptr || lv_obj_get_screen(root) != lv_screen_active()) {
                 Bluetooth_screen_active = false;
                 SimpleUart::getInstance().registerCallback({});
@@ -992,7 +992,7 @@ void BluetoothScreen::BuildInto(lv_obj_t* parent) {
     Bluetooth_State().hid_panel = hid_entry;
     lv_obj_set_width(hid_entry, lv_pct(100));
 
-    // 开机 MetalioAudio 已下发模式1；UI 首次进入时对齐选中态
+    // MetalioAudio already sent mode 1 at boot; align the selected state when the UI first enters
     if (Bluetooth_active_mode == BtMode::kNone) {
         Bluetooth_active_mode = BtMode::kMode1;
     }
@@ -1025,8 +1025,8 @@ void BluetoothScreen::ApplyDefaultMode() {
     vTaskDelay(pdMS_TO_TICKS(700));
     uart.sendString("AT+MODE=1\r\n");
     ESP_LOGI(TAG, "TX: AT+MODE=1");
-    // 勿在此拉 PA：MAIN_PWR 恢复也会走本函数，进百问会 PA on→off。
-    // PA 仅由 PowerPolicy（Speaking / BtAudio / 电话）按需开关。
+    // Do not drive the PA here: MAIN_PWR restore also goes through this function, and entering Baiwen would toggle PA on->off.
+    // PA is switched on demand only by PowerPolicy (Speaking / BtAudio / phone call).
 }
 
 void BluetoothScreen::OnActivated() {
@@ -1053,7 +1053,7 @@ void BluetoothScreen::OnDeactivated() {
     ReleaseHidAlt();
     RestoreVersionButton();
     Bluetooth_release_page_audio_power();
-    // 设置旧页延迟删除时，HID 测试页已接管同一 UART 回调。
+    // When the old settings page is deleted lazily, the HID test page has already taken over the same UART callback.
     if (hid_test_screen != nullptr && lv_screen_active() == hid_test_screen) return;
     SimpleUart::getInstance().registerCallback(
         std::function<void(const std::vector<uint8_t>&)>());

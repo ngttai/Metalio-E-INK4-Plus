@@ -2,21 +2,21 @@
 
 #include "network_screen_priv.h"
 
-/** @brief 密码页取消 */
+/** @brief Password page cancel */
 void Network_OnPwdCancel(lv_event_t* e);
-/** @brief 清空当前密码缓冲 */
+/** @brief Clear the current password buffer */
 void Network_ClearPassword();
-/** @brief 刷新密码与末尾静态 I 光标 */
+/** @brief Refresh password and trailing static I cursor */
 void Network_RefreshPasswordDisplay();
-/** @brief 构建 WiFi 密码输入页 */
+/** @brief Build WiFi password input page */
 void Network_BuildPasswordPage(lv_obj_t* parent, lv_coord_t top_y);
-/** @brief 打开指定 SSID 的密码页 */
+/** @brief Open the password page for the given SSID */
 void Network_OpenPasswordPage(const std::string& ssid, wifi_auth_mode_t authmode);
-/** @brief 密码页连接按钮 */
+/** @brief Password page connect button */
 void Network_OnPwdConnect(lv_event_t* e);
-/** @brief 关闭密码页并清理临时 UI */
+/** @brief Close the password page and clean up temporary UI */
 void Network_ClosePasswordPage();
-/** @brief 密码缓冲退一格 */
+/** @brief Delete one character from the password buffer */
 void Network_BackspacePassword();
-/** @brief 向密码缓冲追加文本 */
+/** @brief Append text to the password buffer */
 void Network_AppendToPassword(const char* text);

@@ -42,7 +42,7 @@ bool LooksLikeEbgr(const uint8_t* data, size_t len) {
 }
 
 bool DecodeA2i1ToL8(const uint8_t* data, size_t len, int max_w, int max_h, RasterImage& out) {
-    // A2I1: magic + w/h/stride/res(2) + 8B palette + bitmap (1=白 0=黑, MSB left)
+    // A2I1: magic + w/h/stride/res(2) + 8B palette + bitmap (1=white 0=black, MSB left)
     if (!LooksLikeA2i1(data, len)) {
         return false;
     }
@@ -214,7 +214,7 @@ bool DecodeImageToL8(const uint8_t* data, size_t len, int max_w, int max_h, Rast
 #ifndef CONFIG_IDF_TARGET_ESP32
         uint8_t* rgb565 = nullptr;
         size_t out_len = 0, w = 0, h = 0, stride = 0;
-        // 解码阶段按 max 缩小（最多约 1/8）+ PSRAM，避免大封面全尺寸 RGB565 OOM
+        // Downscale by max during decoding (up to about 1/8) + PSRAM, avoiding full-size RGB565 OOM for large covers
         const esp_err_t status = jpeg_to_image_fit(data, len, max_w, max_h, &rgb565, &out_len, &w, &h, &stride);
         std::unique_ptr<uint8_t, decltype(&heap_caps_free)> decoded(rgb565, heap_caps_free);
         if (status != ESP_OK || !decoded) {
@@ -438,8 +438,8 @@ bool WriteFileAtomic(const char* path, const uint8_t* data, size_t len) {
         unlink(tmp.c_str());
         return false;
     }
-    // FatFS：目标存在时 rename 常失败 → 先删旧。若随后 rename 仍失败，保留 .tmp
-    // 供调用方/LoadPos 回退；切勿再 unlink(tmp)，否则唯一完好副本被毁掉。
+    // FatFS: rename often fails when the target exists -> delete the old one first. If rename still fails, keep .tmp
+    // for caller/LoadPos fallback; never unlink(tmp) again, or the only intact copy is destroyed.
     unlink(path);
     if (rename(tmp.c_str(), path) != 0) {
         return false;

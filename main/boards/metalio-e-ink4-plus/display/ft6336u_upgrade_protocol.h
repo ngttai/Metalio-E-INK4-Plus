@@ -3,8 +3,8 @@
 #include <cstdint>
 #include <algorithm>
 
-// 升级协议依据供应商 FT6336U 驱动；应用失效回退及重试依据 Qualcomm V3.4。
-// IO 提供 Write(bytes, size)、Read(command, size, output, size)、Delay(ms)。
+// Upgrade protocol is based on the vendor FT6336U driver; invalid-app fallback and retry follow Qualcomm V3.4.
+// IO provides Write(bytes, size), Read(command, size, output, size), Delay(ms).
 namespace Ft6336uUpgrade {
 constexpr size_t kFileSize = 47176;
 constexpr size_t kAppSize = 47096;
@@ -59,7 +59,7 @@ template<class IO> Result Attempt(IO& io, const uint8_t* image, size_t size,
     }
     if (app_valid && !force_update && version == kVersion) return Result::Current;
 
-    // 进入升级流程后，无论成功失败都尝试复位退出 Bootloader。
+    // Once the upgrade flow starts, always try to reset and exit the Bootloader, whether it succeeds or fails.
     auto finish = [&](Result result) {
         const uint8_t reset = 0x07;
         const bool reset_ok = io.Write(&reset, 1);
@@ -73,7 +73,7 @@ template<class IO> Result Attempt(IO& io, const uint8_t* image, size_t size,
         if (!io.Write(bb, 2)) return finish(Result::IoError);
         io.Delay(80);
     } else {
-        // 应用无效时不能依赖应用寄存器复位，改用 Boot 复位命令。
+        // When the app is invalid, app register reset cannot be relied on; use the Boot reset command instead.
         const uint8_t reset = 0x07;
         if (!io.Write(&reset, 1)) return finish(Result::IoError);
         io.Delay(80);
@@ -129,7 +129,7 @@ template<class IO> Result Run(IO& io, const uint8_t* image, size_t size, int* at
     Result result = Attempt(io, image, size, false);
     if (result == Result::Updated || result == Result::Current || result == Result::InvalidImage)
         return result;
-    // 首次写入可能已改变应用头部；重试不能仅凭版本号跳过完整写入和校验。
+    // The first write may already have changed the app header; a retry must not skip the full write and verify based on the version alone.
     if (attempts) *attempts = 2;
     return Attempt(io, image, size, true);
 }

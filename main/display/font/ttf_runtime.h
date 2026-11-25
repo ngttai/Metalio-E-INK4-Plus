@@ -5,14 +5,14 @@
 
 struct TtfRuntime;
 
-/** @brief 打开按需渲染的 TTF/OTF 字体；失败返回空指针。 */
+/** @brief Open an on-demand rendered TTF/OTF font; returns null pointer on failure. */
 TtfRuntime* TtfRuntimeOpen(const char* path, int size_px);
-/** @brief 关闭字体文件并释放字形缓存和后台任务。 */
+/** @brief Close the font file and release the glyph cache and background task. */
 void TtfRuntimeClose(TtfRuntime* font);
-/** @brief 获取生命周期与运行时字体一致的 LVGL 字体对象。 */
+/** @brief Get the LVGL font object whose lifetime matches the runtime font. */
 const lv_font_t* TtfRuntimeFont(const TtfRuntime* font);
-/** @brief 获取仅供分页测宽的字体视图；步进缓存不可用时回退正文字体。 */
+/** @brief Get the font view used only for pagination width measurement; falls back to the body font when the advance cache is unavailable. */
 const lv_font_t* TtfRuntimeLayoutFont(const TtfRuntime* font);
-/** @brief 批量预热当前页的码点，复用有容量上限的字形缓存；缺字不视为错误。 */
+/** @brief Batch prewarm code points of the current page, reusing the capacity-limited glyph cache; missing glyphs are not errors. */
 bool TtfRuntimePrewarm(TtfRuntime* font, const uint32_t* codepoints, size_t count,
                        const std::atomic<bool>* cancelled = nullptr);

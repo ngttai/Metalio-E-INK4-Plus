@@ -15,7 +15,7 @@ static constexpr const char* TAG = "BookTapZones";
 static constexpr const char* kNvsNs = "reader";
 static constexpr const char* kNvsKey = "tap_zones";
 
-// 行主序：col0=Prev, col1=Menu, col2=Next
+// Row-major: col0=Prev, col1=Menu, col2=Next
 static constexpr uint8_t kDefaultCells[kBookTapZoneCellCount] = {
     static_cast<uint8_t>(BookTapZoneAction::kPrev),
     static_cast<uint8_t>(BookTapZoneAction::kMenu),
@@ -80,10 +80,10 @@ static void LoadFromNvs() {
     ESP_LOGI(TAG, "nvs load tap_zones");
 }
 
-static std::mutex s_persist_mutex; // 保存任务与 UI 之间的配置交接
-static uint8_t s_pending_cells[kBookTapZoneCellCount] = {}; // 仅保留最新待写配置
-static bool s_persist_pending = false; // 是否存在尚未写入的快照
-static bool s_persist_running = false; // 同时只运行一个保存任务
+static std::mutex s_persist_mutex; // Config handoff between the save task and UI
+static uint8_t s_pending_cells[kBookTapZoneCellCount] = {}; // Keep only the latest pending config
+static bool s_persist_pending = false; // Whether there is a snapshot not yet written
+static bool s_persist_running = false; // Only one save task runs at a time
 
 static void PersistTask(void*) {
     for (;;) {
@@ -128,7 +128,7 @@ BookTapZoneAction BookTapZonesActionAt(int cell) {
     if (cell < 0 || cell >= kBookTapZoneCellCount) {
         return BookTapZoneAction::kNone;
     }
-    // 未 Ensure 时勿在 LVGL/PSRAM 栈碰 NVS：回退默认图（开机已 Ensure）
+    // Without Ensure, do not touch NVS on an LVGL/PSRAM stack: fall back to the default map (already Ensured at boot)
     if (!s_ready) {
         return static_cast<BookTapZoneAction>(kDefaultCells[cell]);
     }

@@ -88,7 +88,7 @@ public:
 constexpr int kAssistantNetSliceMs = 200;
 constexpr int kAssistantNetBudgetMs = 30000;
 
-/** 百问语音任务分片等待网络，离页或待机时结束。 */
+/** Baiwen voice task waits for the network in slices; ends on leaving the page or in standby. */
 bool EnsureAssistantNetworkReady(const std::function<bool()>& still_needed = {}) {
     auto& board = Board::GetInstance();
     if (still_needed && !still_needed()) return false;
@@ -113,13 +113,13 @@ bool EnsureAssistantNetworkReady(const std::function<bool()>& still_needed = {})
             return false;
         }
         if (board.EnsureNetworkReady(kAssistantNetSliceMs)) {
-            // 连上后立刻刷成 RSSI 档，勿等被挡住的 CLOCK_TICK
+            // Refresh to the RSSI level immediately after connecting; do not wait for the blocked CLOCK_TICK
             if (auto* display = board.GetDisplay()) {
                 display->UpdateStatusBar(true);
             }
             return !still_needed || still_needed();
         }
-        // 每秒更新一次当前业务的联网状态。
+        // Update the network state of the current service once per second.
         if ((elapsed % 1000) == 0) {
             if (auto* display = board.GetDisplay()) {
                 display->UpdateStatusBar();
@@ -127,7 +127,7 @@ bool EnsureAssistantNetworkReady(const std::function<bool()>& still_needed = {})
         }
     }
     ESP_LOGW(TAG, "assistant network wait timeout");
-    // 页面保网和普通空闲断网由 PowerPolicy 统一决定，不在业务超时后暂停 STA。
+    // Page network-keeping and normal idle disconnect are decided by PowerPolicy; STA is not paused after a service timeout.
     return false;
 }
 
@@ -207,7 +207,7 @@ void Application::ReleaseAudioService(AudioClient client) {
 }
 
 void Application::ReleaseAudioClients(uint32_t clients) {
-    // 调用方持有音频服务锁；保留联网应用标记，直到最后一个音频工作线程退出。
+    // Caller holds the audio service lock; keep the networked app flag until the last audio worker thread exits.
     constexpr uint32_t network_clients = static_cast<uint32_t>(AudioClient::Assistant) |
                                          static_cast<uint32_t>(AudioClient::WorkBuddy);
     const auto previous = audio_clients_.load();
@@ -278,7 +278,7 @@ void Application::EnsureAudioServiceRunning() {
     if (local_playback_owner_.exchange(nullptr)) {
         audio_clients_.fetch_and(~static_cast<uint32_t>(AudioClient::AppPlayback));
     }
-    // 与 397 一致：先等蓝牙芯片模式1（提供 I2S 时钟），再 Start codec
+    // Same as 397: wait for Bluetooth chip mode 1 (provides the I2S clock) first, then Start codec
     if (!MetalioAudio_ModeReady()) {
         MetalioAudio_RequestModeInit();
         return;
@@ -341,7 +341,7 @@ void Application::EnsureVoiceModelsReady() {
     if (voice_models_ready_) {
         return;
     }
-    // Assets::Apply 可能已注入 srmodels；此处与原先开机路径一致，再用 model 分区覆盖/补齐
+    // Assets::Apply may already have injected srmodels; same as the original boot path, then override/fill from the model partition
     audio_service_.SetModelsList(esp_srmodel_init("model"));
     voice_models_ready_ = true;
 }
@@ -718,7 +718,7 @@ bool Application::EnterContinuousListening() {
         return false;
     }
 
-    // 会话内永不启用唤醒词（与 Idle/Speaking 状态机策略一致）
+    // Never enable the wake word within a session (consistent with the Idle/Speaking state machine policy)
     if (audio_running_) {
         audio_service_.EnableWakeWordDetection(false);
     }
@@ -734,7 +734,7 @@ bool Application::EnterContinuousListening() {
             return false;
         }
         if (!protocol_->OpenAudioChannel()) {
-            // OpenAudioChannel 内 SetError → MAIN_EVENT_ERROR，勿再 Alert
+            // SetError inside OpenAudioChannel -> MAIN_EVENT_ERROR; do not Alert again
             ESP_LOGE(TAG, "EnterContinuousListening: OpenAudioChannel failed");
             SetDeviceState(kDeviceStateIdle);
             return false;
@@ -780,15 +780,15 @@ void Application::StartXiaozhiVoiceOnTask(bool enter_listening, uint32_t generat
         return;
     }
 
-    // SoftAP 配网无互联网：勿切 Connecting / 空等 EnsureNetworkReady
+    // SoftAP provisioning has no internet: do not switch to Connecting / wait idly on EnsureNetworkReady
     if (Board::GetInstance().IsWifiConfigMode()) {
         ESP_LOGW(TAG, "StartXiaozhiVoice skipped: wifi config mode");
-        // 与 EnterWifiConfigMode 一致：状态「配网模式」，勿套「错误」
+        // Same as EnterWifiConfigMode: state is "provisioning mode", not "error"
         Alert(Lang::Strings::WIFI_CONFIG_MODE, Lang::Strings::NEED_WIFI_CFG, "gear");
         return;
     }
 
-    // 开机未完成：可进页，但不建协议；记下意图，Start() 收尾后自动兑现
+    // Boot not finished: page can be entered but no protocol is created; record the intent, fulfilled automatically after Start() completes
     if (!boot_ready_.load(std::memory_order_acquire)) {
         pending_xiaozhi_voice_.store(true, std::memory_order_release);
         if (enter_listening) {
@@ -803,7 +803,7 @@ void Application::StartXiaozhiVoiceOnTask(bool enter_listening, uint32_t generat
     }
 
     if (xiaozhi_voice_active_ && !enter_listening) {
-        // 待机唤醒后通道常已断：补等网 + 预开，与进页一致
+        // After standby wake the channel is usually closed: wait for network again + pre-open, same as entering the page
         if (!still_needed()) {
             return;
         }
@@ -848,7 +848,7 @@ void Application::StartXiaozhiVoiceOnTask(bool enter_listening, uint32_t generat
         return;
     }
 
-    // LOADED 的 Schedule 可能晚于 UNLOADED：离页后不再拉起会话，避免孤儿协议/音频
+    // The LOADED Schedule may arrive after UNLOADED: after leaving the page do not start a session, avoiding orphan protocol/audio
     if (!still_needed()) {
         ESP_LOGW(TAG, "StartXiaozhiVoice skipped: assistant not active");
         return;
@@ -856,11 +856,11 @@ void Application::StartXiaozhiVoiceOnTask(bool enter_listening, uint32_t generat
 
     if (!xiaozhi_voice_active_) {
         if (!MetalioAudio_ModeReady()) {
-            // 复位与应答等待放在后台，避免阻塞主事件循环。
+            // Reset and response waiting run in the background to avoid blocking the main event loop.
             if (audio_mode_wait_pending_.exchange(true)) return;
             struct ModeWaitContext {
-                Application* app; // 全局应用实例，生命周期覆盖后台任务
-                uint32_t generation; // 启动请求所属代号
+                Application* app; // Global application instance whose lifetime covers background tasks
+                uint32_t generation; // Generation number the start request belongs to
             };
             auto* pending = new (std::nothrow) ModeWaitContext{this, generation};
             if (pending == nullptr) {
@@ -903,7 +903,7 @@ void Application::StartXiaozhiVoiceOnTask(bool enter_listening, uint32_t generat
             EnsureProtocolReady();
             return;
         }
-        // 先申请音频 DMA，并保持外部时钟源供电，再启动网络协议。
+        // Request audio DMA first and keep the external clock source powered, then start the network protocol.
         PowerNeedHold audio_start_power(PowerNeed::LocalMic);
         if (!AcquireAudioService(AudioClient::Assistant, still_needed)) return;
         EnsureProtocolReady();
@@ -913,7 +913,7 @@ void Application::StartXiaozhiVoiceOnTask(bool enter_listening, uint32_t generat
         }
         EnsureVoiceModelsReady();
 
-        // Ensure* 可能较慢；期间离页则拆协议并停音频，与 StopXiaozhiVoice 一致归还占用
+        // Ensure* may be slow; if the page is left meanwhile, tear down the protocol and stop audio, releasing ownership like StopXiaozhiVoice
         if (!still_needed()) {
             ESP_LOGW(TAG, "StartXiaozhiVoice aborted after Ensure*: left screen");
             TeardownProtocol();
@@ -930,14 +930,14 @@ void Application::StartXiaozhiVoiceOnTask(bool enter_listening, uint32_t generat
         xiaozhi_voice_active_ = true;
         voice_session_generation_ = generation;
 
-        // 会话内永不启用唤醒词；非 hold-through 时等 BOOT 按下再开语音处理
+        // Never enable the wake word within a session; when not hold-through, wait for BOOT press before starting voice processing
         if (audio_running_) {
             audio_service_.EnableWakeWordDetection(false);
             audio_service_.EnableVoiceProcessing(false);
         }
     }
 
-    // 长按进页：开通道后直接 manual 聆听，不落 Idle/待命
+    // Long-press to enter the page: after opening the channel go straight to manual listening, without falling to Idle/Ready
     if (enter_listening) {
         if (!protocol_) {
             ESP_LOGW(TAG, "Xiaozhi voice hold-through: no protocol");
@@ -965,14 +965,14 @@ void Application::StartXiaozhiVoiceOnTask(bool enter_listening, uint32_t generat
                     StopXiaozhiVoiceOnTask();
                     return;
                 }
-                // SetError → MAIN_EVENT_ERROR 已提示，勿双 Alert
+                // SetError -> MAIN_EVENT_ERROR already alerted; do not Alert twice
                 ESP_LOGW(TAG, "Xiaozhi voice hold-through: OpenAudioChannel failed");
                 SetDeviceState(kDeviceStateIdle);
                 ApplyIdleStatusBar();
                 return;
             }
         }
-        // OpenAudioChannel 阻塞期间可能已松手或离页；Connecting 时 StopListening 会忽略
+        // The key may have been released or the page left while OpenAudioChannel blocked; StopListening is ignored while Connecting
         if (!still_needed()) {
             ESP_LOGI(TAG, "hold-through aborted: left screen during/after channel open");
             StopXiaozhiVoiceOnTask();
@@ -989,7 +989,7 @@ void Application::StartXiaozhiVoiceOnTask(bool enter_listening, uint32_t generat
         return;
     }
 
-    // 预开 WebSocket，缩短首按延迟；失败不退出会话，按下时 StartListening 会再试
+    // Pre-open the WebSocket to shorten first-press latency; failure does not exit the session, StartListening retries on press
     if (protocol_ && !protocol_->IsAudioChannelOpened()) {
         SetDeviceState(kDeviceStateConnecting);
         if (!EnsureAssistantNetworkReady(still_needed)) {
@@ -1030,7 +1030,7 @@ void Application::StartXiaozhiVoiceOnTask(bool enter_listening, uint32_t generat
         ApplyIdleStatusBar();
     }
 
-    // 预连接期间的长按在通道就绪后兑现，松手或离页不补录音。
+    // A long press during pre-connect is fulfilled once the channel is ready; releasing or leaving the page does not record retroactively.
     if (still_needed() && pending_xiaozhi_listen_.exchange(false, std::memory_order_acq_rel) &&
         AssistantScreen::IsActive() && AssistantScreen::IsPttHeld() &&
         protocol_ && protocol_->IsAudioChannelOpened()) {
@@ -1042,7 +1042,7 @@ void Application::OnAudioModeReady(uint32_t generation, bool ready) {
     audio_mode_wait_pending_.store(false);
     if (!AssistantScreen::IsActive() || StandbyScreen::IsActive()) return;
     if (generation != voice_generation_.load()) {
-        // 旧等待已经取消，当前页面仍需恢复连接，不能沿用旧失败或录音意图。
+        // The old wait was cancelled and the current page still needs to reconnect; the old failure or recording intent must not carry over.
         StartXiaozhiVoice(false);
     } else if (ready) {
         StartXiaozhiVoice(AssistantScreen::IsPttHeld());
@@ -1076,14 +1076,14 @@ void Application::StopXiaozhiVoiceOnTask() {
     ++baiwen_question_turn_;
     baiwen_image_id_.clear();
     baiwen_stop_waiting_ = false;
-    // 覆盖音频释放到协议关闭之间的收尾阶段，待机任务不能在此期间进入浅睡。
+    // Covers the cleanup phase between audio release and protocol close; the standby task must not enter light sleep during it.
     PowerNeedHold closing(PowerNeed::ForegroundNetwork);
 
     // Only the last audio consumer releases tasks and I2S DMA.
     ReleaseAudioService(AudioClient::Assistant);
     TeardownProtocol();
 
-    // 须走 SetDeviceState，否则 PowerPolicy 仍停在 Connecting → NetActive 不断网
+    // Must go through SetDeviceState, otherwise PowerPolicy stays in Connecting -> NetActive and never disconnects
     SetDeviceState(kDeviceStateIdle);
 }
 
@@ -1139,13 +1139,13 @@ void Application::CheckNewVersion(Ota& ota) {
     if (!background) ClearActivationCode();
 
     auto& board = Board::GetInstance();
-    // 开机未连上时跳过；后台联网后先补版本检测，再检查激活。
+    // Skip if not connected at boot; after background connection, run the version check first, then check activation.
     if (!board.IsNetworkReady()) {
         ESP_LOGW(TAG, "skip CheckNewVersion: network not ready");
         xEventGroupSetBits(event_group_, MAIN_EVENT_CHECK_NEW_VERSION_DONE);
         return;
     }
-    // Cloudzao 空白开源版必须无条件跳过 OTA / 激活检测；即使旧 NVS 里残留 ota_url 也不能继续请求。
+    // The Cloudzao blank open-source build must unconditionally skip OTA / activation checks; even if a stale ota_url remains in NVS, no request may be made.
     if (!chat_cloud::UsesXiaozhiProtocol() && !api::HasDefaultOtaUrl()) {
         ESP_LOGW(TAG, "skip CheckNewVersion: Cloudzao blank endpoints");
         xEventGroupSetBits(event_group_, MAIN_EVENT_CHECK_NEW_VERSION_DONE);
@@ -1166,7 +1166,7 @@ void Application::CheckNewVersion(Ota& ota) {
         if (!activation_paused_.load(std::memory_order_acquire)) {
             return false;
         }
-        // 热点或 U 盘没有互联网：这次不算查完，恢复网络后再查
+        // Hotspot or USB drive has no internet: this check does not count as done, check again after the network returns
         ESP_LOGI(TAG, "version check interrupted");
         boot_version_checked_ = false;
         xEventGroupSetBits(event_group_, MAIN_EVENT_CHECK_NEW_VERSION_DONE);
@@ -1248,7 +1248,7 @@ bool Application::TrySdCardFirmwareUpgrade() {
     const std::string current_version =
         (app_desc != nullptr && app_desc->version[0] != '\0') ? app_desc->version : "—";
 
-    // Sd 模式：立刻升级 / 取消；文案仅「SD卡发现新固件 + 当前版本」
+    // Sd mode: upgrade now / cancel; text only "new firmware found on SD card + current version"
     const auto choice = OtaConfirmDialog::ShowBlocking(
         current_version.c_str(), "", OtaConfirmDialog::Mode::Sd);
     if (choice != OtaConfirmDialog::Choice::Upgrade) {
@@ -1262,7 +1262,7 @@ bool Application::TrySdCardFirmwareUpgrade() {
 
     OtaTouchPause touch_pause;
     SetDeviceState(kDeviceStateUpgrading);
-    // 进度页不传最新版本（空串隐藏「最新版本」行）
+    // Progress page does not receive the latest version (empty string hides the "latest version" row)
     if (!OtaUpgradeScreen::Show(current_version.c_str(), "")) {
         ESP_LOGW(TAG, "SD OTA upgrade UI show incomplete; continuing with keys locked");
     }
@@ -1317,7 +1317,7 @@ void Application::ShowActivationCode(const std::string& code) {
         changed = activation_code_ != code;
         activation_code_ = code;
     }
-    // 验证码只在屏幕显示，不写入日志。
+    // The verification code is shown only on screen, never written to logs.
     char status[64];
     std::snprintf(status, sizeof(status), Lang::Strings::ACTIVATION_CODE_FMT, code.c_str());
 
@@ -1353,7 +1353,7 @@ void Application::WaitWhileActivationPaused() {
     while (activation_paused_.load(std::memory_order_acquire) &&
            device_state_ == kDeviceStateActivating) {
         if (StandbyScreen::IsActive()) return;
-        // 暂停期间吞掉 kick，避免一恢复就连打 Activate
+        // Swallow kicks while paused to avoid firing Activate immediately on resume
         activation_kick_.store(false, std::memory_order_release);
         vTaskDelay(pdMS_TO_TICKS(100));
     }
@@ -1370,7 +1370,7 @@ bool Application::DelayMsInterruptible(int ms) {
             if (device_state_ == kDeviceStateIdle) {
                 return false;
             }
-            // 暂停结束：本段延迟已实质耗尽，交回循环决定是否再 Activate
+            // Pause ended: this delay is effectively used up; hand back to the loop to decide whether to Activate again
             return true;
         }
         if (activation_kick_.exchange(false, std::memory_order_acq_rel)) {
@@ -1407,7 +1407,7 @@ void Application::ResumeActivationAfterStandby() {
                                                     : Lang::Strings::ACTIVATION);
         display->SetEmotion("neutral");
         RestoreActivationStatus();
-        // 上传仍暂停时只恢复 UI，不 kick 轮询
+        // While upload is still paused only restore the UI, do not kick polling
         if (!activation_paused_.load(std::memory_order_acquire)) {
             activation_kick_.store(true, std::memory_order_release);
         }
@@ -1430,14 +1430,14 @@ void Application::ApplyIdleStatusBar() {
         RestoreActivationStatus();
         return;
     }
-    // 固定文案页：不刷时钟。百问页已声明 kClock，会话 Idle 也走时钟，勿显示「待命」
+    // Fixed-text page: no clock refresh. The Baiwen page declares kClock, so session Idle also shows the clock; do not show "Ready"
     if (!display->AllowsIdleStatusClock()) {
         const char* text = display->GetIdleStatusFixedText();
         display->SetStatus((text != nullptr && text[0] != '\0') ? text : Lang::Strings::STANDBY);
         return;
     }
 
-    // 首页 / 百问 Idle：直接显示时钟
+    // Home / Baiwen Idle: show the clock directly
     time_t now = time(nullptr);
     struct tm tm_info = {};
     if (localtime_r(&now, &tm_info) != nullptr && tm_info.tm_year >= (2025 - 1900)) {
@@ -1491,7 +1491,7 @@ void Application::StartListening() {
         SetDeviceState(kDeviceStateIdle);
         return;
     } else if (device_state_ == kDeviceStateWifiConfiguring) {
-        // 原工程配网态长按 BOOT 会进本地录音环回；产品不要此行为
+        // In the original project a BOOT long press in provisioning state entered local recording loopback; the product does not want this
         ESP_LOGI(TAG, "StartListening ignored in wifi configuring (no audio testing)");
         return;
     }
@@ -1562,7 +1562,7 @@ void Application::StartListening() {
                 return;
             }
 
-            // 百问页长按臂听：开通道期间已松手则回待命（BOOT ∪ 屏触 PTT）
+            // Baiwen page long-press armed listening: if released while the channel opens, return to Ready (BOOT or touch PTT)
             if (AssistantScreen::IsActive() && !AssistantScreen::IsPttHeld()) {
                 ESP_LOGI(TAG, "StartListening aborted: PTT released before listen");
                 SetDeviceState(kDeviceStateIdle);
@@ -1582,7 +1582,7 @@ void Application::StartListening() {
                 return;
             }
             AbortSpeaking(kAbortReasonNone);
-            // 长按打断并开听；若已松手则只落到待命，不进聆听中
+            // Long press interrupts and starts listening; if already released, only fall back to Ready without entering Listening
             if (AssistantScreen::IsActive() && !AssistantScreen::IsPttHeld()) {
                 ESP_LOGI(TAG, "StartListening from speaking aborted: PTT released -> Idle");
                 if (audio_running_) {
@@ -1714,7 +1714,7 @@ bool Application::CompleteBaiwenQuestion(uint32_t turn, bool recorded, const std
 }
 
 void Application::AbortSpeakingToIdle() {
-    // 仅百问会话 + Speaking：短按打断 → 待命。不 StartListening，避免闪「聆听中」。
+    // Only Baiwen session + Speaking: short press interrupts -> Ready. No StartListening, to avoid flashing "Listening".
     if (!xiaozhi_voice_active_ || device_state_ != kDeviceStateSpeaking) {
         return;
     }
@@ -1740,7 +1740,7 @@ void Application::FlushPendingXiaozhiVoice() {
         ESP_LOGI(TAG, "pending xiaozhi voice dropped: left assistant");
         return;
     }
-    // hold-through：仍按住则直接聆听；已松手则只准备会话，无需重进页
+    // hold-through: if still held, listen directly; if released, only prepare the session without re-entering the page
     const bool enter_listening = want_listen && BootKey_IsHeld();
     ESP_LOGI(TAG, "boot ready -> resume xiaozhi voice (listen=%d held=%d)",
              enter_listening ? 1 : 0, BootKey_IsHeld() ? 1 : 0);
@@ -1760,27 +1760,27 @@ void Application::BootStandbyCheckpoint() {
 void Application::Start() {
     BootStandbyCheckpoint();
     chat_cloud::InitializeFromNvs();
-    // UI 语言优先读取 NVS ui/language，无记录时使用板型默认语言。
+    // UI language is read from NVS ui/language first; board default language is used when unset.
     Lang::InitFromNvs();
 
-    // SD 运行日志（默认开；有卡写 metalio/e-ink/logs/metalio_logs.txt）
-    // 挂载且开启时：Flash coredump 覆盖写入 metalio_coredump.elf 后擦槽
+    // SD run log (on by default; with a card writes metalio/e-ink/logs/metalio_logs.txt)
+    // When mounted and enabled: Flash coredump is written over metalio_coredump.elf and then the slot is erased
     SdLogWriter_Start();
     // The 470 SD logger exports crashes on its existing internal-stack worker.
 
     auto& board = Board::GetInstance();
     SetDeviceState(kDeviceStateStarting);
-    // 在本地启动阶段检测摄像头，不依赖联网或云端初始化。
+    // Detect the camera during local startup, independent of networking or cloud initialization.
     board.GetCamera();
 
     /* Setup the display */
     auto display = board.GetDisplay();
 
-    // fontpack mmap 须在内部 DRAM 栈任务上完成；开机预热 UI 25@2，避免各页首绘空字体
+    // fontpack mmap must be done on an internal DRAM stack task; prewarm UI 25@2 at boot so pages do not first-draw with empty fonts
     fontpack_lv_ensure_ready();
     (void)fontpack_lv_font_ui();
 
-    // A2UI 图片会话缓存：有 SD 则用 /sdcard/metalio/e-ink/temp/bwchat/images（开机清空）；无卡则仅 HTTP
+    // A2UI image session cache: with SD uses /sdcard/metalio/e-ink/temp/bwchat/images (cleared at boot); without a card HTTP only
     {
         esp_err_t cache_err = a2ui_img_cache_init();
         if (cache_err != ESP_OK) {
@@ -1788,7 +1788,7 @@ void Application::Start() {
         }
     }
 
-    // 百问AI 会话 JSON：有 SD 则 /sdcard/metalio/e-ink/temp/bwchat/messages（开机清空）；无卡不记历史
+    // Baiwen AI session JSON: with SD uses /sdcard/metalio/e-ink/temp/bwchat/messages (cleared at boot); without a card no history is kept
     {
         esp_err_t chat_err = assistant_chat_store_init();
         if (chat_err != ESP_OK) {
@@ -1799,7 +1799,7 @@ void Application::Start() {
     // Print board name/version info
     display->SetChatMessage("system", SystemInfo::GetUserAgent().c_str());
 
-    // 主任务仅分发事件；业务回调由独立的内部 RAM 栈工作任务处理。
+    // The main task only dispatches events; service callbacks are handled by a separate worker task with an internal RAM stack.
     if (xTaskCreate([](void* arg) {
         ((Application*)arg)->MainEventLoop();
         vTaskDelete(NULL);
@@ -1812,24 +1812,24 @@ void Application::Start() {
     /* Start the clock timer to update the status bar */
     esp_timer_start_periodic(clock_timer_handle_, 1000000);
 
-    // SD 已在板级构造时挂载；UI/主循环就绪后立刻提示，勿等联网
+    // SD is already mounted during board construction; notify as soon as UI/main loop are ready, do not wait for networking
     Ota ota;
     ota.MarkCurrentVersionValid();
     BootStandbyCheckpoint();
     TrySdCardFirmwareUpgrade();
     BootStandbyCheckpoint();
 
-    // 首页仅恢复已有 NVS 快照，不扫描 SD 书库。
+    // Home only restores the existing NVS snapshot; it does not scan the SD library.
     reader::book_home_snapshot::HydrateFromNvs();
 
-    /* 有已存 WiFi：等保网时长；失败不 SoftAP。无 SSID 跳过联网，到设置→网络机上配网 */
+    /* With saved WiFi: wait for the network-keep duration; no SoftAP on failure. Without an SSID skip networking; provision via Settings -> Network */
     board.StartNetwork();
     BootStandbyCheckpoint();
 
     // Update the status bar immediately to show the network state
     display->UpdateStatusBar(true);
 
-    // OTA URL：NVS(wifi/ota_url) 为空则写入 cloudzao 默认（开源版该串为空则跳过）
+    // OTA URL: if NVS(wifi/ota_url) is empty write the cloudzao default (skipped if that string is empty in the open-source build)
     {
         Settings settings("wifi", true);
         std::string ota_url = settings.GetString("ota_url");
@@ -1863,12 +1863,12 @@ void Application::Start() {
         current_version_ = ota.GetCurrentVersion();
     }
 
-    // MCP 工具可提前注册；真正连协议在进入 AI 聊天页时
+    // MCP tools can be registered early; the protocol actually connects when entering the AI chat page
     auto& mcp_server = McpServer::GetInstance();
     mcp_server.AddCommonTools();
     mcp_server.AddUserOnlyTools();
 
-    // 开机收尾只清理无调用方持有的临时音频，与申请/归还共用同一把锁。
+    // Boot cleanup only clears temporary audio not held by any caller, sharing the same lock as acquire/release.
     if (!AssistantScreen::IsActive() && !pending_xiaozhi_voice_.load(std::memory_order_acquire)) {
         std::lock_guard<std::recursive_mutex> audio_lock(audio_service_mutex_);
         if (!audio_clients_) {
@@ -1885,16 +1885,16 @@ void Application::Start() {
 
     ESP_LOGI(TAG, "Boot background warmup begin");
     BootStandbyCheckpoint();
-    // 天气：每天开机拉一次，写入 NVS；当天后续走缓存
+    // Weather: fetch once per boot each day and write to NVS; later the same day uses the cache
     StandbyScreen::EnsureWeatherCached();
-    // 阅读快照：显示初始化 / StartNetwork 前已灌；此处幂等补灌
+    // Reading snapshot: already loaded before display init / StartNetwork; idempotent reload here
     reader::book_home_snapshot::HydrateFromNvs();
-    // 开机未连上：勿 EnsureNetworkReady 再空等（会硬占网续扫）
-    // 配网 SoftAP / 4G 未真正上网时 IsNetworkReady=false，一律跳过联网任务
+    // Not connected at boot: do not EnsureNetworkReady and wait idly (it would hog the network and keep scanning)
+    // IsNetworkReady=false when provisioning SoftAP / 4G has no real internet; always skip network tasks
     if (board.IsNetworkReady() && !board.IsWifiConfigMode()) {
         if (api::HasHost()) {
             TaskScreen::EnsureCacheSynced();
-            // 全库上报依赖完整扫描，按需目录浏览不在开机触发该操作。
+            // Full-library reporting depends on a complete scan; on-demand directory browsing does not trigger it at boot.
             device_wifi_location::RequestBootReport();
         } else {
             ESP_LOGI(TAG, "skip boot checklist/wifi-loc: cloud endpoints blank");
@@ -1950,7 +1950,7 @@ void Application::DispatchVoiceEvents() {
     if (!voice_events_queued_.compare_exchange_strong(expected, true)) return;
     if (!Schedule([this]() {
         const auto bits = voice_events_.exchange(0, std::memory_order_acq_rel);
-        // 满队列中的停止意图仍需交付；重进页面或再次按住后不执行旧停止意图。
+        // A stop intent in a full queue must still be delivered; after re-entering the page or holding again the old stop intent is not executed.
         if ((bits & MAIN_EVENT_STOP_VOICE) && voice_session_generation_ != voice_generation_.load()) {
             StopXiaozhiVoiceOnTask();
         }
@@ -1977,7 +1977,7 @@ void Application::DispatchVoiceEvents() {
                 auto packet = audio_service_.PopPacketFromSendQueue();
                 if (!packet) break;
                 if (protocol_ && !protocol_->SendAudio(std::move(packet))) break;
-                // 连续收音时也必须交还语音控制队列，避免停止消息长期饥饿。
+                // Even during continuous capture, the voice control queue must be yielded so stop messages are not starved.
                 if (sent + 1 == kMaxPackets) voice_events_.fetch_or(MAIN_EVENT_SEND_AUDIO);
             }
         }
@@ -2069,7 +2069,7 @@ void Application::DispatchAudioReleases() {
     if (audio_release_queued_.exchange(true)) return;
     if (!Schedule([this]() {
         {
-            // 与重新申请串行；新会话申请会清除同一调用方尚未执行的旧释放请求。
+            // Serialized with re-acquisition; a new session acquisition clears pending old release requests from the same caller.
             std::lock_guard<std::recursive_mutex> lock(audio_service_mutex_);
             const auto released = audio_release_pending_.exchange(0, std::memory_order_acq_rel);
             if (released != 0) ReleaseAudioClients(released);
@@ -2156,7 +2156,7 @@ void Application::SetDeviceState(DeviceState state) {
         case kDeviceStateIdle:
             ApplyIdleStatusBar();
             display->SetEmotion("neutral");
-            // 屏级会话：Idle 回落只停语音处理，不重新打开唤醒词
+            // Screen-level session: falling back to Idle only stops voice processing and does not reopen the wake word
             if (xiaozhi_voice_active_ && audio_running_) {
                 audio_service_.EnableVoiceProcessing(false);
                 audio_service_.EnableWakeWordDetection(false);
@@ -2169,7 +2169,7 @@ void Application::SetDeviceState(DeviceState state) {
             break;
         case kDeviceStateListening:
             display->SetStatus(Lang::Strings::LISTENING);
-            // 百问AI 会话中：TTS stop 重回监听时保留对话，不切回默认芯片表情
+            // In a Baiwen AI session: when TTS stop returns to listening keep the conversation, do not switch back to the default chip emoji
             if (!AssistantScreen::IsActive()) {
                 display->SetEmotion("neutral");
             }
@@ -2201,7 +2201,7 @@ void Application::SetDeviceState(DeviceState state) {
                 if (listening_mode_ != kListeningModeRealtime) {
                     audio_service_.EnableVoiceProcessing(false);
                 }
-                // 会话内不启用唤醒词打断；Realtime 模式靠 AEC 全双工
+                // Wake-word interruption is disabled within a session; Realtime mode relies on AEC full duplex
                 audio_service_.EnableWakeWordDetection(false);
                 audio_service_.ResetDecoder();
             }
@@ -2211,7 +2211,7 @@ void Application::SetDeviceState(DeviceState state) {
             break;
     }
 
-    // 全屏聆听：仅 Listening 且仍按住才显示；Connecting/Idle/Speaking 同步收起
+    // Fullscreen listening: shown only when Listening and still held; hidden together on Connecting/Idle/Speaking
     if (AssistantScreen::IsActive() &&
         (state == kDeviceStateIdle || state == kDeviceStateConnecting ||
          state == kDeviceStateListening || state == kDeviceStateSpeaking)) {
@@ -2244,7 +2244,7 @@ void Application::Reboot() {
     protocol_.reset();
     protocol_ready_ = false;
     xiaozhi_voice_active_ = false;
-    // 重启前必须退出音频任务并停止 I2S DMA，不能被老化占用保护跳过。
+    // Before reboot the audio task must exit and I2S DMA must stop; this must not be skipped by the burn-in ownership guard.
     StopAudioServiceIfRunning(true);
 
     vTaskDelay(pdMS_TO_TICKS(1000));
@@ -2281,15 +2281,15 @@ bool Application::UpgradeFirmwareUrl(const std::string& url, const std::string& 
     SetDeviceState(kDeviceStateUpgrading);
 
     OtaTouchPause touch_pause;
-    // 全屏升级页：锁键 + 版本/进度；须在非 LVGL 线程调用
+    // Fullscreen upgrade page: keys locked + version/progress; must be called from a non-LVGL thread
     if (!OtaUpgradeScreen::Show(cur.c_str(), next.c_str())) {
         ESP_LOGW(TAG, "OTA upgrade UI show incomplete; continuing with keys locked");
     }
     OtaUpgradeScreen::SetProgress(0);
 
-    // 顶栏文案 + 提示音；进度改由全屏页展示（墨水屏 SetChatMessage 在非百问页无效）
+    // Status bar text + prompt tone; progress is shown by the fullscreen page (e-ink SetChatMessage has no effect outside the Baiwen page)
     Alert(Lang::Strings::OTA_UPGRADE, Lang::Strings::UPGRADING, "download");
-    vTaskDelay(pdMS_TO_TICKS(800));  // 给墨水首帧局刷时间
+    vTaskDelay(pdMS_TO_TICKS(800));  // Give the e-ink first frame time for a partial refresh
 
     PowerPolicy::GetInstance().Acquire(PowerNeed::OtaDownload);
     StopAudioServiceIfRunning();
@@ -2329,8 +2329,8 @@ bool Application::UpgradeFirmwareUrl(const std::string& url, const std::string& 
     ESP_LOGI(TAG, "Firmware upgrade successful, rebooting...");
     OtaUpgradeScreen::SetProgress(100);
     OtaUpgradeScreen::SetHint(Lang::Strings::OTA_SUCCESS_REBOOT);
-    vTaskDelay(pdMS_TO_TICKS(1200));  // 让 100% 有机会上屏
-    // 成功路径直接重启，无需 Dismiss（复位后自然清空）
+    vTaskDelay(pdMS_TO_TICKS(1200));  // Give 100% a chance to reach the screen
+    // Success path reboots directly, no Dismiss needed (cleared naturally after reset)
     Reboot();
     return true;
 }
@@ -2385,8 +2385,8 @@ void Application::WakeWordInvoke(const std::string& wake_word) {
 }
 
 void Application::SendMcpMessage(const std::string& payload) {
-    // protocol_ 可能在排队期间被 TeardownProtocol() 拆掉（离开助手页）。
-    // 真正发送时必须再判空，避免 LoadProhibited。
+    // protocol_ may be torn down by TeardownProtocol() while queued (leaving the assistant page).
+    // Must check for null again at actual send time to avoid LoadProhibited.
     if (IsVoiceTask()) {
         if (protocol_) {
             protocol_->SendMcpMessage(payload);

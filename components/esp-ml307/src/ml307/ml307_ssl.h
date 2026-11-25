@@ -9,7 +9,7 @@ public:
     ~Ml307Ssl() = default;
 
 protected:
-    // 重写SSL配置方法
+    // Override SSL configuration method
     bool ConfigureSsl(int port) override;
 };
 

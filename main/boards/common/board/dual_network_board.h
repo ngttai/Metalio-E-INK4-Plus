@@ -11,10 +11,10 @@ enum class NetworkType {
     CELLULAR = 1
 };
 
-// 双网络板卡类，可以在WiFi和4G之间切换
+// Dual network board class, can switch between WiFi and 4G
 class DualNetworkBoard : public Board {
 private:
-    // 使用基类指针存储当前活动的板卡
+    // Base class pointer stores the currently active board
     std::unique_ptr<Board> current_board_;
     NetworkType network_type_ = NetworkType::CELLULAR;
 
@@ -24,10 +24,10 @@ private:
     gpio_num_t cellular_dtr_pin_;
     gpio_num_t cellular_ri_pin_;
 
-    // 保存网络类型到Settings
+    // Save network type to Settings
     void SaveNetworkTypeToSettings(NetworkType type);
 
-    // 初始化当前网络类型对应的板卡
+    // Initialize the board for the current network type
     void InitializeCurrentBoard();
 
 public:
@@ -40,24 +40,24 @@ public:
 
     virtual ~DualNetworkBoard() = default;
 
-    // 从 Settings 加载网络类型（namespace "network", key "type"：0=WiFi, 1=4G）
+    // Load network type from Settings (namespace "network", key "type": 0=WiFi, 1=4G)
     static NetworkType LoadNetworkTypeFromSettings(int32_t default_net_type);
 
-    // 切换到指定网络类型；已是目标类型则 no-op
+    // Switch to the given network type; no-op if already the target type
     void SwitchToNetworkType(NetworkType type);
 
-    // 获取当前网络类型
+    // Get the current network type
     NetworkType GetNetworkType() const { return network_type_; }
-    /** @brief 获取当前网络类型对应的不可用提示 */
+    /** @brief Get the unavailable hint for the current network type */
     const char* GetNetworkErrorText(const char* fallback) override { return current_board_->GetNetworkErrorText(fallback); }
 
-    // 获取当前活动的板卡引用
+    // Get a reference to the currently active board
     Board& GetCurrentBoard() const { return *current_board_; }
 
     AudioCodec* GetAudioCodec() override { return nullptr; }
     const char* GetNetworkBusyStatusText() override { return current_board_->GetNetworkBusyStatusText(); }
     void SetNetworkEventCallback(NetworkEventCallback callback) override { current_board_->SetNetworkEventCallback(std::move(callback)); }
-    // 重写Board接口
+    // Override Board interface
     virtual std::string GetBoardType() override;
     virtual void StartNetwork() override;
     virtual bool EnsureNetworkReady(int timeout_ms = 30000) override;

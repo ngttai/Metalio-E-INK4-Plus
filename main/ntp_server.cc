@@ -49,7 +49,7 @@ bool NtpServer::SetTimezoneLocked(int offset, const std::string& timezone) {
         ESP_LOGE(TAG, "Timezone validation failed");
         return false;
     }
-    // POSIX TZ 的符号与 UTC 偏移相反；当前版本仅使用接口提供的当前偏移。
+    // The POSIX TZ sign is the opposite of the UTC offset; this version only uses the current offset provided by the API.
     const int magnitude = std::abs(offset);
     char tz[32];
     snprintf(tz, sizeof(tz), "UTC%c%d:%02d:%02d", offset < 0 ? '+' : '-',
@@ -85,7 +85,7 @@ bool NtpServer::QueryTimezone(const std::string& ip, std::string& timezone, int&
         return false;
     }
     const int status = http->GetStatusCode();
-    // 仅请求时区字段，并限制响应体，避免异常响应占用大量内存。
+    // Request only the timezone field and limit the response body so abnormal responses do not consume lots of memory.
     char body[1025];
     size_t used = 0;
     int bytes = 0;
@@ -147,7 +147,7 @@ bool NtpServer::Sync(const std::string& ip, Result& result) {
         }
         err = esp_netif_sntp_sync_wait(pdMS_TO_TICKS(10000));
         esp_netif_sntp_deinit();
-        // deinit 等待 TCP/IP 操作结束，也接受恰好在等待超时后到达的响应。
+        // deinit waits for TCP/IP operations to finish, and also accepts a response arriving just after the wait times out.
         if (!time_received.load()) {
             ESP_LOGW(TAG, "NTP sync failed: server=%u err=%d", i, err);
             continue;

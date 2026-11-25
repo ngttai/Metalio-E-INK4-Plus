@@ -87,7 +87,7 @@ void ShowWallpaperPreviewMode(bool preview) {
             lv_obj_add_flag(st.preview.body, LV_OBJ_FLAG_HIDDEN);
         }
     }
-    // 离开详情时请求清白过渡，避免灰阶图像残留。
+    // Request a clear-to-white transition when leaving details, to avoid grayscale ghosting.
     if (!preview) {
         CloudRevealAfterWhite();
     }
@@ -181,7 +181,7 @@ void WallpaperPreviewLoadTask(void* arg) {
                 img = nullptr;
                 std::snprintf(msg->err, sizeof(msg->err), "%s", Lang::Strings::CLOUD_WAIT_DOWNLOAD);
             } else if (work->cached_file) {
-                // 列表缓存由任务共享持有，按详情尺寸从文件解码。
+                // List cache is shared and held by the task; decoded from file at detail size.
                 ok = reader::DecodeImageFileToL8(work->cached_file->path.c_str(),
                                              kPreviewMaxW, kPreviewMaxH, *img) &&
                      !img->empty();
@@ -233,7 +233,7 @@ void ScheduleLoadWallpaperPreview(int index) {
     if (index < 0 || index >= static_cast<int>(st.data.items.size())) {
         return;
     }
-    // 下载独占 HTTP：详情可开，但不加载封面（含缓存解码），统一提示；全结束后续 Resume
+    // Download owns HTTP exclusively: details can open but covers aren't loaded (including cache decode), with a unified hint; Resume after everything ends
     if (CloudDlTasksActive() || s_dl_owns_http.load(std::memory_order_acquire)) {
         ShowPreviewWaitDlTip();
         return;
@@ -245,7 +245,7 @@ void ScheduleLoadWallpaperPreview(int index) {
     auto* work = new WallpaperPreviewWork{};
     work->index = index;
     work->epoch = st.preview.epoch;
-    // 预览只用 coverImageUrl（列表缓存或 HTTP）；已落盘壁纸可走本地文件；绝不拉完整 downloadUrl
+    // Preview only uses coverImageUrl (list cache or HTTP); saved wallpapers may use the local file; never fetch the full downloadUrl
     const bool is_badge = item.type == reader::PushResourceType::kBadge;
     work->use_local = is_badge && item.IsDownloaded() &&
                       (index >= static_cast<int>(st.data.cover_cache.size()) ||
@@ -285,7 +285,7 @@ void ScheduleLoadWallpaperPreview(int index) {
         std::snprintf(work->download_url, sizeof(work->download_url), "%s", url.c_str());
         ESP_LOGI(TAG, "preview cover HTTP fallback idx=%d (no list cache)", index);
     }
-    // 预览加载任务
+    // Preview loading task
     if (xTaskCreatePinnedToCore(WallpaperPreviewLoadTask, "cloud_wp_prev",
                                 kWallpaperPreviewStack, work, 5, &s_wallpaper_preview_task,
                                 0) != pdPASS) {
@@ -314,7 +314,7 @@ void OpenWallpaperPreview(int index) {
     ClearWallpaperPreviewImage();
     ShowWallpaperPreviewMode(true);
     if (st.preview.title != nullptr) {
-        // 优先可读名；展示去扩展名（同壁纸/书库标题）
+        // Prefer readable name; display without extension (same as wallpaper/library titles)
         const char* raw =
             !item.resource_name.empty() ? item.resource_name.c_str() : item.name.c_str();
         const std::string stem = reader::TitleFromPath(raw);
@@ -336,7 +336,7 @@ void OpenWallpaperPreview(int index) {
         }
         ScheduleLoadWallpaperPreview(index);
     }
-    // 进入详情时清白过渡，异步图像回填不重复清屏。
+    // Clear-to-white transition on entering details; async image fill-in doesn't clear the screen again.
     CloudRevealAfterWhite();
 }
 
@@ -367,13 +367,13 @@ void StartWallpaperDownload(int index) {
         }
     };
 
-    // 正在下这一条：仅提示
+    // This item is downloading: hint only
     if (st.xfer.download_busy && st.xfer.download_key == id) {
         SetStatusTip(Lang::Strings::CLOUD_DOWNLOADING, true);
         close_preview();
         return;
     }
-    // 已有下载/批量：加入串行队列，当前完成后 ContinueBatchSaveIfNeeded 会接着下
+    // Download/batch already running: join the serial queue; ContinueBatchSaveIfNeeded picks it up after the current one finishes
     if (st.xfer.download_busy || st.data.batch_busy || st.data.delete_busy) {
         if (st.data.delete_busy) {
             SetStatusTip(Lang::Strings::CLOUD_PLEASE_WAIT, true);

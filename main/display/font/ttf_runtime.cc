@@ -20,9 +20,9 @@
 namespace {
 constexpr const char* TAG = "ttf_runtime";
 constexpr size_t kMetricCount = 2048;
-constexpr size_t kAdvanceCount = 65536; // BMP 码点的准确步进缓存
-constexpr uint16_t kAdvanceUnknown = UINT16_MAX; // 尚未测量，回退完整字形度量
-constexpr uint16_t kAdvanceMissing = UINT16_MAX - 1; // 字体缺字，保留 LVGL 回退行为
+constexpr size_t kAdvanceCount = 65536; // Exact advance cache for BMP code points
+constexpr uint16_t kAdvanceUnknown = UINT16_MAX; // Not measured yet, fall back to full glyph metrics
+constexpr uint16_t kAdvanceMissing = UINT16_MAX - 1; // Font lacks the glyph, keep LVGL fallback behavior
 constexpr size_t kBitmapCount = 1024;
 constexpr size_t kBitmapBudget = 1024 * 1024;
 constexpr size_t kBitmapMinimum = 384 * 1024;
@@ -31,64 +31,64 @@ constexpr size_t kPrewarmBatch = 32;
 constexpr uint32_t kWorkerStack = 48 * 1024;
 constexpr int64_t kErrorLogIntervalUs = 5 * 1000 * 1000;
 enum class Operation {
-    kOpen, // 打开字体
-    kMetrics, // 查询字形度量
-    kAdvance, // 仅查询分页步进，不加载字形轮廓
-    kBitmap, // 读取字形位图
-    kPrewarm, // 批量预热码点
-    kClose, // 关闭字体
+    kOpen, // Open font
+    kMetrics, // Query glyph metrics
+    kAdvance, // Query pagination advance only, do not load glyph outline
+    kBitmap, // Read glyph bitmap
+    kPrewarm, // Batch prewarm code points
+    kClose, // Close font
 };
 
 struct Metric {
-    uint32_t codepoint = UINT32_MAX; // 缓存码点；UINT32_MAX 表示无效
-    uint32_t glyph = 0; // 0 表示源字体缺字
-    uint16_t advance = 0; // 水平步进像素
-    uint16_t width = 0, height = 0; // 栅格化后的字形边界
-    int16_t left = 0, bottom = 0; // 相对基线的偏移
+    uint32_t codepoint = UINT32_MAX; // Cached code point; UINT32_MAX means invalid
+    uint32_t glyph = 0; // 0 means the source font lacks the glyph
+    uint16_t advance = 0; // Horizontal advance in pixels
+    uint16_t width = 0, height = 0; // Rasterized glyph bounds
+    int16_t left = 0, bottom = 0; // Offset relative to baseline
 };
 
 struct Bitmap {
-    uint32_t glyph = 0; // 缓存字形索引
-    uint16_t width = 0, height = 0; // 紧密排列的 A8 位图尺寸
-    uint64_t position = 0; // 环形缓冲中的单调写入位置
+    uint32_t glyph = 0; // Cached glyph index
+    uint16_t width = 0, height = 0; // Tightly packed A8 bitmap size
+    uint64_t position = 0; // Monotonic write position in the ring buffer
 };
 
 struct Request {
-    Operation operation; // 同步字体操作
-    const char* path = nullptr; // 仅打开时使用
-    int size_px = 0; // 目标像素字号
-    uint32_t glyph = 0; // 度量时为码点，绘制时为字形索引
-    Metric* metric = nullptr; // 度量输出
-    lv_draw_buf_t* bitmap = nullptr; // 调用方提供的 A8 缓冲
-    const uint32_t* codepoints = nullptr; // 预热时使用的码点列表
-    size_t count = 0; // 待预热码点数量
-    const std::atomic<bool>* cancelled = nullptr; // 可中断的页面预热请求
-    bool ok = false; // 操作结果
+    Operation operation; // Synchronous font operation
+    const char* path = nullptr; // Used only when opening
+    int size_px = 0; // Target pixel size
+    uint32_t glyph = 0; // Code point for metrics, glyph index for drawing
+    Metric* metric = nullptr; // Metrics output
+    lv_draw_buf_t* bitmap = nullptr; // Caller-provided A8 buffer
+    const uint32_t* codepoints = nullptr; // Code point list used for prewarm
+    size_t count = 0; // Number of code points to prewarm
+    const std::atomic<bool>* cancelled = nullptr; // Interruptible page prewarm request
+    bool ok = false; // Operation result
 };
 } // namespace
 
 struct TtfRuntime {
-    lv_font_t font{}; // 提供给正文渲染和 LVGL 的字体
-    lv_font_t layout_font{}; // 仅提供准确步进的分页字体视图
-    uint16_t* advances = nullptr; // BMP 步进缓存，可选 PSRAM 128 KiB
-    FT_Library library = nullptr; // 仅字体任务访问
-    FT_Face face = nullptr; // 仅字体任务访问
-    uint32_t loaded_glyph = 0; // FreeType 当前已加载的字形
-    bool rendered = false; // 当前字形是否已生成位图
-    std::atomic<bool> io_failed{false}; // 本次 FreeType 操作的文件读取状态
-    QueueHandle_t queue = nullptr; // 同步请求队列
-    SemaphoreHandle_t done = nullptr; // 单个请求的完成通知
-    TaskHandle_t task = nullptr; // 使用独立大栈的字体任务
-    std::mutex mutex; // 串行化 UI 和排版任务的请求与缓存访问
-    Metric* metrics = nullptr; // PSRAM 中的有界字形度量缓存
-    Bitmap* bitmaps = nullptr; // PSRAM 中的位图缓存索引
-    uint8_t* pixels = nullptr; // 有容量上限的 A8 环形缓冲
-    size_t bitmap_budget = kBitmapMinimum; // 根据 PSRAM 余量选择位图容量
-    uint8_t metric_next[kMetricCount / kCacheWays]{}; // 每组度量缓存的轮换淘汰位置
-    uint8_t bitmap_slot_next[kBitmapCount / kCacheWays]{}; // 每组位图缓存的轮换淘汰位置
-    uint64_t bitmap_next = 0; // 下一次位图写入的单调位置
-    int64_t error_log_us = -kErrorLogIntervalUs; // 上次错误日志时间
-    unsigned suppressed_errors = 0; // 当前限频窗口内抑制的错误数量
+    lv_font_t font{}; // Font provided to body text rendering and LVGL
+    lv_font_t layout_font{}; // Pagination font view providing exact advances only
+    uint16_t* advances = nullptr; // BMP advance cache, optional PSRAM 128 KiB
+    FT_Library library = nullptr; // Accessed only by the font task
+    FT_Face face = nullptr; // Accessed only by the font task
+    uint32_t loaded_glyph = 0; // Glyph currently loaded in FreeType
+    bool rendered = false; // Whether the current glyph has a generated bitmap
+    std::atomic<bool> io_failed{false}; // File read state of the current FreeType operation
+    QueueHandle_t queue = nullptr; // Synchronous request queue
+    SemaphoreHandle_t done = nullptr; // Completion notification for a single request
+    TaskHandle_t task = nullptr; // Font task with its own large stack
+    std::mutex mutex; // Serializes requests and cache access from the UI and layout tasks
+    Metric* metrics = nullptr; // Bounded glyph metrics cache in PSRAM
+    Bitmap* bitmaps = nullptr; // Bitmap cache index in PSRAM
+    uint8_t* pixels = nullptr; // Capacity-limited A8 ring buffer
+    size_t bitmap_budget = kBitmapMinimum; // Choose bitmap capacity based on free PSRAM
+    uint8_t metric_next[kMetricCount / kCacheWays]{}; // Round-robin eviction position per metrics cache set
+    uint8_t bitmap_slot_next[kBitmapCount / kCacheWays]{}; // Round-robin eviction position per bitmap cache set
+    uint64_t bitmap_next = 0; // Monotonic position of the next bitmap write
+    int64_t error_log_us = -kErrorLogIntervalUs; // Time of last error log
+    unsigned suppressed_errors = 0; // Number of errors suppressed in the current rate-limit window
 };
 
 namespace {
@@ -116,12 +116,12 @@ bool LoadGlyph(TtfRuntime& font, uint32_t glyph, bool render) {
     if (font.loaded_glyph != glyph) {
         font.loaded_glyph = 0;
         font.rendered = false;
-        // 绘制所需的轮廓与边界；分页步进优先从字体度量表读取。
+        // Outline and bounds needed for drawing; pagination advance is read from the font metrics table first.
         error = FT_Load_Glyph(font.face, glyph, FT_LOAD_BITMAP_METRICS_ONLY | FT_LOAD_TARGET_NORMAL);
         if (error == 0 && !font.io_failed.load()) font.loaded_glyph = glyph;
     }
     if (error == 0 && !font.io_failed.load() && render && !font.rendered) {
-        // 位图字体的 metrics-only 加载不持有像素，需重新读取该字形。
+        // Metrics-only load of a bitmap font holds no pixels, so the glyph must be re-read.
         if (font.face->glyph->format == FT_GLYPH_FORMAT_BITMAP) {
             error = FT_Load_Glyph(font.face, glyph, FT_LOAD_RENDER | FT_LOAD_TARGET_NORMAL);
         } else {
@@ -305,7 +305,7 @@ bool Execute(TtfRuntime& font, Request& request) {
         font.library = nullptr;
         return true;
     }
-    // 已打开字体的度量查询须完成开书收尾，不能因待机而退化为缺字宽度。
+    // Metrics queries on an opened font must finish book-open completion and cannot degrade to missing-glyph width due to standby.
     if (sd_access::IsQuiescing() && request.operation != Operation::kMetrics &&
         request.operation != Operation::kAdvance) return false;
     if (request.operation == Operation::kOpen) {
@@ -479,7 +479,7 @@ TtfRuntime* TtfRuntimeOpen(const char* path, int size_px) {
     font->advances = static_cast<uint16_t*>(heap_caps_malloc(kAdvanceCount * sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (font->advances) std::memset(font->advances, 0xFF, kAdvanceCount * sizeof(uint16_t));
     for (size_t i = 0; i < kMetricCount; ++i) font->metrics[i] = {};
-    // FreeType 栅格化统一放在独立 PSRAM 栈，避免增加 UI 和所有排版任务的栈。
+    // FreeType rasterization runs on a dedicated PSRAM stack, avoiding larger stacks for the UI and all layout tasks.
     if (xTaskCreatePinnedToCoreWithCaps(Worker, "book_ttf", kWorkerStack, font, tskIDLE_PRIORITY + 2,
             &font->task, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
         ESP_LOGE(TAG, "font worker creation failed stack=%lu", static_cast<unsigned long>(kWorkerStack));

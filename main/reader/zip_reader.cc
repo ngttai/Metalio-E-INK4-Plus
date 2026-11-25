@@ -123,7 +123,7 @@ bool ZipReader::LoadCentralDirectory() {
         return false;
     }
 
-    // EOCD 在末尾最多 64KB comment
+    // EOCD is at the end, with at most a 64KB comment
     const long scan = file_size < 65557 ? file_size : 65557L;
     std::vector<uint8_t> tail(static_cast<size_t>(scan));
     if (std::fseek(fp_, file_size - scan, SEEK_SET) != 0) {
@@ -195,7 +195,7 @@ bool ZipReader::LoadCentralDirectory() {
             return false;
         }
         if (!name.empty() && name.back() == '/') {
-            continue;  // 目录
+            continue;  // Directory
         }
         entries_.emplace(std::move(name), e);
     }
@@ -294,7 +294,7 @@ bool ZipReader::InflateEntry(const Entry& e, std::vector<uint8_t>& out, size_t m
     strm.next_out = out.data();
     strm.avail_out = e.uncomp_size;
 
-    // ZIP 使用 raw deflate
+    // ZIP uses raw deflate
     if (inflateInit2(&strm, -MAX_WBITS) != Z_OK) {
         out.clear();
         return false;

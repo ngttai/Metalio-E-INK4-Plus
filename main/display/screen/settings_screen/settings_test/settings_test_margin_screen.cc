@@ -24,11 +24,11 @@
 
 static constexpr const char* TAG = "MarginTest";
 static lv_obj_t* s_screen = nullptr;
-static lv_obj_t* s_values[kDisplayUiOffsetCount] = {}; // 四个方向的当前平移量
-static lv_obj_t* s_sliders[kDisplayUiOffsetCount] = {}; // 四个方向的独立滑条
-static uint8_t s_dirty = 0; // 尚未提交保存的方向位图
-static bool s_standby = false; // 待机及其底图捕获期间暂停预览
-static lv_obj_t* s_background = nullptr; // 仅覆盖逻辑可绘制区域的校准底图
+static lv_obj_t* s_values[kDisplayUiOffsetCount] = {}; // Current offset in the four directions
+static lv_obj_t* s_sliders[kDisplayUiOffsetCount] = {}; // Independent sliders for the four directions
+static uint8_t s_dirty = 0; // Direction bitmap not yet committed
+static bool s_standby = false; // Pause preview during standby and its background capture
+static lv_obj_t* s_background = nullptr; // Calibration background covering only the logical drawable area
 
 static const lv_image_dsc_t* BackgroundImage() {
     extern const uint8_t start[] asm("_binary_margin_calibration_png_start");
@@ -46,9 +46,9 @@ static const lv_image_dsc_t* BackgroundImage() {
 
 enum class MarginNotice { None, Set, Reset };
 struct MarginSaveResult {
-    uint32_t epoch; // 发起操作时的页面输入代次
-    MarginNotice notice; // 操作对应的提示
-    bool success; // 整数写入和提交均成功
+    uint32_t epoch; // Page input generation when the operation started
+    MarginNotice notice; // Hint corresponding to the operation
+    bool success; // Both integer write and commit succeeded
 };
 
 static void ShowSaveResult(void* context) {

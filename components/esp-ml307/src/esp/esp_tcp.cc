@@ -22,8 +22,8 @@ EspTcp::EspTcp() {
 }
 
 EspTcp::~EspTcp() {
-    // 先回收接收任务，再清回调、删 event group。析构里不再通知：
-    // owner 可能正在拆自己，回调进已半析构的对象是 UAF。
+    // First reclaim the receive task, then clear callbacks and delete the event group. No notification in the destructor:
+    // the owner may be tearing itself down; calling back into a half-destroyed object is a UAF.
     ShutdownAndJoin();
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -43,7 +43,7 @@ bool EspTcp::Connect(const std::string& host, int port) {
         std::lock_guard<std::mutex> lock(mutex_);
         had_session = receive_task_handle_ != nullptr || tcp_fd_ != -1;
     }
-    // 只拆除旧传输，不能清空 OnDisconnected：HttpClient 是先注册回调再 Connect。
+    // Only tear down the old transport; must not clear OnDisconnected: HttpClient registers the callback before Connect.
     ShutdownAndJoin();
     if (had_session) {
         NotifyDisconnected();

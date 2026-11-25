@@ -21,11 +21,11 @@ namespace {
 using State = BlePageTurner::State;
 using Action = BlePageTurner::Action;
 using Snapshot = BlePageTurner::Snapshot;
-constexpr int64_t kRescanIntervalUs = 3000000; // 后台扫描轮次间隔
+constexpr int64_t kRescanIntervalUs = 3000000; // Interval between background scan rounds
 enum class View { kList, kDevice, kForget, kKeys, kLearn };
 struct RowContext {
-    char address[18] = {}; // 按身份地址解析点击，避免扫描或忘记后索引变化
-    bool saved = false; // 已保存行进入管理，未保存行发起连接
+    char address[18] = {}; // Resolve clicks by identity address, avoiding index changes after scan or forget
+    bool saved = false; // Saved rows open management, unsaved rows start a connection
 };
 std::vector<RowContext> s_rows;
 lv_obj_t* s_screen = nullptr;
@@ -60,7 +60,7 @@ State s_presented_state = State::kIdle;
 
 Snapshot UiSnapshot() {
     auto state = BlePageTurner::GetSnapshot();
-    // 快速连接也保留一次可见过渡，避免墨水屏将连接中与已连接合并。
+    // Keep one visible transition even for fast connections, so the e-ink screen does not merge connecting and connected.
     if (state.state == State::kConnected && esp_timer_get_time() < s_connecting_until &&
         !std::strcmp(state.target_address, s_attempt_address)) {
         state.state = State::kConnecting;
@@ -340,7 +340,7 @@ void List(const Snapshot& state, int width, int height) {
         lv_obj_clear_flag(rows, LV_OBJ_FLAG_SCROLL_ELASTIC);
         int count = 0;
         if (group == 0) {
-            // 已连接、附近已保存、离线已保存保持清晰顺序。
+            // Keep a clear order: connected, saved nearby, saved offline.
             for (int category = 0; category < 3; ++category) for (int i = 0; i < state.saved_count; ++i) {
                 const bool connected = state.state == State::kConnected && state.active_saved == i;
                 const int kind = connected ? 0 : state.Saved()[i].nearby ? 1 : 2;

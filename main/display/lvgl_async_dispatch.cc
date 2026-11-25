@@ -6,9 +6,9 @@
 
 namespace {
 struct PendingCall {
-    lv_async_cb_t callback; // 取消后置空，调度记录仍由 UI 消费者回收。
-    void* context; // 参数所有权遵循 LVGL 原接口，由调用方或回调管理。
-    PendingCall* next; // 尚未开始执行的异步调用。
+    lv_async_cb_t callback; // Set to null after cancel; the scheduling record is still reclaimed by the UI consumer.
+    void* context; // Parameter ownership follows the original LVGL interface, managed by the caller or callback.
+    PendingCall* next; // Async calls not yet started.
 };
 
 std::mutex s_pending_mutex;
@@ -35,7 +35,7 @@ void Dispatch(void* context) {
 }
 }
 
-/** @brief 将 LVGL 异步调用投递至统一 UI 队列，避免后台修改定时器链表。 */
+/** @brief Post LVGL async calls to the unified UI queue, avoiding background modification of the timer linked list. */
 extern "C" lv_result_t __wrap_lv_async_call(lv_async_cb_t callback, void* user_data) {
     if (callback == nullptr) return LV_RESULT_INVALID;
     auto* call = static_cast<PendingCall*>(heap_caps_malloc(sizeof(PendingCall),
@@ -53,7 +53,7 @@ extern "C" lv_result_t __wrap_lv_async_call(lv_async_cb_t callback, void* user_d
     return queued ? LV_RESULT_OK : LV_RESULT_INVALID;
 }
 
-/** @brief 取消所有匹配且未开始执行的调用；参数仍由原调用方管理。 */
+/** @brief Cancel all matching calls not yet started; parameters are still managed by the original caller. */
 extern "C" lv_result_t __wrap_lv_async_call_cancel(lv_async_cb_t callback, void* user_data) {
     if (callback == nullptr) return LV_RESULT_INVALID;
     bool cancelled = false;

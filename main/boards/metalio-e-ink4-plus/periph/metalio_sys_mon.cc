@@ -32,10 +32,10 @@ void MetalioPeriph_StartSystemMonitor() {
                 if (now_us - prev_us < 3000000) continue;
                 if (last_loop_end_us != 0) {
                     const uint64_t gap_us = now_us - last_loop_end_us;
-                    // 期望 ~3000ms；明显偏大说明 sys_mon(pri=1) 长期得不到 CPU
+                    // Expected ~3000ms; significantly larger means sys_mon(pri=1) is starved of CPU for long periods
                     if (gap_us > 7500000) {
-                        ESP_LOGW("系统监控",
-                                 "@@@调度  | sys_mon 实际间隔 %lu ms (期望 ~3000ms)",
+                        ESP_LOGW("SysMon",
+                                 "@@@Sched | sys_mon actual interval %lu ms (expected ~3000ms)",
                                  static_cast<unsigned long>(gap_us / 1000));
                     }
                 }
@@ -60,8 +60,8 @@ void MetalioPeriph_StartSystemMonitor() {
                 const int avg_usage = (kCoreCount > 0) ? (total_usage / kCoreCount) : 0;
                 const int core1_usage = (kCoreCount > 1) ? usage[1] : 0;
 
-                constexpr const char* kMonitorTag = "系统监控";
-                ESP_LOGI(kMonitorTag, "@@@CPU   | 内核0: %3d%% | 内核1: %3d%% | 平均: %3d%%",
+                constexpr const char* kMonitorTag = "SysMon";
+                ESP_LOGI(kMonitorTag, "@@@CPU   | Core0: %3d%% | Core1: %3d%% | Avg: %3d%%",
                          usage[0], core1_usage, avg_usage);
 
                 const unsigned free_kb =
@@ -72,7 +72,7 @@ void MetalioPeriph_StartSystemMonitor() {
                     static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
                 const unsigned psram_min_kb = static_cast<unsigned>(
                     heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM) / 1024);
-                ESP_LOGI(kMonitorTag, "@@@PSRAM | 剩余: %6u KB | 历史最小: %6u KB",
+                ESP_LOGI(kMonitorTag, "@@@PSRAM | Free: %6u KB | Min ever: %6u KB",
                          psram_free_kb, psram_min_kb);
 
                 unsigned largest_kb = 0;
@@ -92,28 +92,28 @@ void MetalioPeriph_StartSystemMonitor() {
                     dma_largest_kb = heap_caps_get_largest_free_block(dma_caps) / 1024;
                 }
                 ESP_LOGI(kMonitorTag,
-                         "@@@RAM   | 剩余: %6u KB | 历史最小: %6u KB | 最大连续: %6u KB | 安全余量: %u KB | 历史余量: %s",
+                         "@@@RAM   | Free: %6u KB | Min ever: %6u KB | Largest block: %6u KB | Safety margin: %u KB | Margin history: %s",
                          free_kb, min_free_kb, largest_kb,
                          static_cast<unsigned>(kFirmwareInternalFloorBytes / 1024),
-                         min_free_kb >= kFirmwareInternalFloorBytes / 1024 ? "达标" : "曾低于阈值");
+                         min_free_kb >= kFirmwareInternalFloorBytes / 1024 ? "OK" : "was below threshold");
                 ESP_LOGI(kMonitorTag,
-                         "@@@DMA   | 剩余: %6u KB | 历史最小: %6u KB | 最大连续: %6u KB",
+                         "@@@DMA   | Free: %6u KB | Min ever: %6u KB | Largest block: %6u KB",
                          dma_free_kb, dma_min_kb, dma_largest_kb);
 
                 if (battery_valid) {
                     uint16_t mv = 0;
                     if (gauge.GetVoltageMv(mv)) {
                         ESP_LOGI(kMonitorTag,
-                                 "@@@电池  | 电量: %3d%% | 电压: %5u mV | "
-                                 "充电: %s | 放电: %s",
-                                 battery_level, mv, charging ? "是" : "否",
-                                 discharging ? "是" : "否");
+                                 "@@@Batt  | Level: %3d%% | Voltage: %5u mV | "
+                                 "Charging: %s | Discharging: %s",
+                                 battery_level, mv, charging ? "yes" : "no",
+                                 discharging ? "yes" : "no");
                     } else {
                         ESP_LOGI(kMonitorTag,
-                                 "@@@电池  | 电量: %3d%% | 电压: 读取失败 | "
-                                 "充电: %s | 放电: %s",
-                                 battery_level, charging ? "是" : "否",
-                                 discharging ? "是" : "否");
+                                 "@@@Batt  | Level: %3d%% | Voltage: read failed | "
+                                 "Charging: %s | Discharging: %s",
+                                 battery_level, charging ? "yes" : "no",
+                                 discharging ? "yes" : "no");
                     }
                 }
 

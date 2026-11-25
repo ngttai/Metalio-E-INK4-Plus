@@ -2,27 +2,27 @@
 
 #include "assistant_screen_priv.h"
 
-/** @brief 翻页；dir=-1 上一页，+1 下一页 */
+/** @brief Turn page; dir=-1 previous page, +1 next page */
 bool Assistant_TurnPage(int dir);
-/** @brief 复位屏触 PTT 臂听状态 */
+/** @brief Reset the touch PTT armed state */
 void Assistant_ResetTouchPttState();
-/** @brief 创建底栏触控 PTT 命中层 */
+/** @brief Create the bottom bar touch PTT hit layer */
 lv_obj_t* Assistant_CreateTouchPttHitLayer(lv_obj_t* scr);
-/** @brief 正文点击翻页，不触发录音 */
+/** @brief Tap on body text turns the page, does not trigger recording */
 void OnTouchPageClicked(lv_event_t* event);
-/** @brief 停止状态栏 PTT 波形动画 */
+/** @brief Stop the status bar PTT waveform animation */
 void Assistant_StopPttWaveAnim();
-/** @brief BOOT 或屏触任一源仍按住 */
+/** @brief Either the BOOT or touch source is still held */
 bool Assistant_IsAnyPttHeld();
-/** @brief 请求同步状态栏 PTT/波形 */
+/** @brief Request syncing the status bar PTT/waveform */
 void Assistant_RequestSyncPttOverlay();
-/** @brief 若已无 PTT 按住则停止 Listening */
+/** @brief Stop Listening if no PTT is held anymore */
 void Assistant_StopListeningIfNoPttHeld(const char* why);
-/** @brief 显示或隐藏状态栏波形 */
+/** @brief Show or hide the status bar waveform */
 void Assistant_ApplyPttWave(bool show);
-/** @brief 创建状态栏波形宿主控件 */
+/** @brief Create the status bar waveform host widget */
 lv_obj_t* Assistant_CreatePttWaveHost(lv_obj_t* parent, lv_coord_t bar_h);
-/** @brief 取消屏触 PTT 长按臂听定时器 */
+/** @brief Cancel the touch PTT long-press arm timer */
 void Assistant_CancelTouchPttArmTimer();
-/** @brief 是否应显示 PTT 波形（Listening 且仍按住） */
+/** @brief Whether the PTT waveform should be shown (Listening and still held) */
 bool Assistant_IsPttWaveWanted();

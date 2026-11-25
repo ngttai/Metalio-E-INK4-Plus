@@ -34,8 +34,8 @@ int64_t s_ensure_deadline_us = 0;
 bool s_ensure_has_leader = false;
 
 constexpr int kEnsureSliceMs = 200;
-constexpr int kEnsureGiveUpPauseMs = 30000;  // 整段等网失败后 Pause STA
-constexpr int64_t kEnsureWaitLogIntervalUs = 3 * 1000 * 1000;  // 未连上网时 enter/fail 日志限流
+constexpr int kEnsureGiveUpPauseMs = 30000;  // Pause STA after the whole network wait fails
+constexpr int64_t kEnsureWaitLogIntervalUs = 3 * 1000 * 1000;  // Rate-limit enter/fail logs while not connected
 static int64_t s_last_ensure_wait_log_us = 0;
 
 void BumpEnsureDeadlineUs(int64_t deadline_us) {
@@ -46,7 +46,7 @@ void BumpEnsureDeadlineUs(int64_t deadline_us) {
     portEXIT_CRITICAL(&s_ensure_mux);
 }
 
-/** 传输热点占用射频时不要改回 STA */
+/** Do not switch back to STA while the transfer hotspot occupies the radio */
 bool SoftApOwnsRadio() {
     wifi_mode_t mode = WIFI_MODE_NULL;
     if (esp_wifi_get_mode(&mode) != ESP_OK) {
@@ -55,7 +55,7 @@ bool SoftApOwnsRadio() {
     return (mode & WIFI_MODE_AP) != 0 && (mode & WIFI_MODE_STA) == 0;
 }
 
-/** STA 关/未起时拉起；已连上则 no-op */
+/** Bring up STA when off/not started; no-op if already connected */
 void EnsureWifiRadioUp(WifiStation& wifi) {
     if (!wifi.IsUserEnabled() || wifi.IsConnected() || SoftApOwnsRadio()) {
         return;
@@ -73,7 +73,7 @@ void EnsureWifiRadioUp(WifiStation& wifi) {
     }
 }
 
-/** 落墨中推迟起射频；timeout_ms 为最长等待，仍忙则 false */
+/** Defer radio bring-up during ink refresh; timeout_ms is the max wait, false if still busy */
 bool WaitPanelThenRadioOk(int timeout_ms) {
     if (!Display::IsPanelBusy()) {
         return true;
@@ -98,8 +98,8 @@ std::string WifiBoard::GetBoardType() {
 }
 
 void WifiBoard::EnterWifiConfigMode() {
-    // 网页 SoftAP 配网已移除：请到「设置 → 网络 → 配置 WIFI 网络」机上扫网配网。
-    // 保留函数以免旧 force_ap / 板级 BOOT 路径崩掉；不再阻塞主启动。
+    // Web SoftAP provisioning removed: use "Settings -> Network -> Configure WIFI network" to scan and provision on the device.
+    // Function kept so old force_ap / board BOOT paths do not crash; no longer blocks main startup.
     ESP_LOGW(TAG, "SoftAP web config removed; use Settings→Network WiFi setup");
     wifi_config_mode_ = false;
     auto display = Board::GetInstance().GetDisplay();
@@ -111,7 +111,7 @@ void WifiBoard::EnterWifiConfigMode() {
 void WifiBoard::StartNetwork() {
     if (StandbyScreen::IsActive()) return;
     if (wifi_config_mode_) {
-        // 旧 NVS force_ap：忽略 SoftAP，继续走正常 STA（或无凭证直接返回）
+        // Old NVS force_ap: ignore SoftAP, continue with normal STA (or return directly if no credentials)
         ESP_LOGW(TAG, "force_ap ignored (no SoftAP); continue without web config");
         wifi_config_mode_ = false;
     }
@@ -143,7 +143,7 @@ void WifiBoard::StartNetwork() {
     if (!wifi_station.IsUserEnabled()) return;
     wifi_station.Start();
 
-    // 永不保网仍仅等待 30 秒启动联网，超时后保留后台连接。
+    // Never-keep-network still waits only 30 seconds for boot connection, keeping the background connection after timeout.
     const int grace_sec = PowerPolicy::GetInstance().GetNetGraceSec();
     const int wait_ms = (grace_sec == 0 ? 30 : grace_sec) * 1000;
     bool connected = false;
@@ -161,7 +161,7 @@ void WifiBoard::StartNetwork() {
     }
     if (!connected) {
         ESP_LOGW(TAG, "WiFi not connected within %d ms; leave network to power policy", wait_ms);
-        // 统一由策略决定停网，避免与选项切换及业务占网并发执行 Pause。
+        // Network stop is decided solely by the policy, avoiding Pause running concurrently with option switches and business network use.
         PowerPolicy::GetInstance().RequestReevaluate();
         return;
     }
@@ -223,7 +223,7 @@ bool WifiBoard::EnsureNetworkReady(int timeout_ms) {
         timeout_ms = 0;
     }
     const bool already = wifi.IsConnected();
-    // 百问等短切片每 200ms 进一次：未连上时 enter/fail 最多 3s 打一对，避免刷屏
+    // Short slices such as Ask AI come in every 200ms: when not connected print an enter/fail pair at most every 3s, to avoid log spam
     const bool log_wait =
         !already && (t0 - s_last_ensure_wait_log_us >= kEnsureWaitLogIntervalUs);
     if (already || log_wait) {
@@ -235,7 +235,7 @@ bool WifiBoard::EnsureNetworkReady(int timeout_ms) {
     if (already) {
         return true;
     }
-    // SoftAP 配网无 STA 互联网，空等只会拖死主循环/业务线程
+    // SoftAP provisioning has no STA internet; idle waiting would only stall the main loop/business threads
     if (wifi_config_mode_) {
         ESP_LOGW(TAG, "EnsureNetworkReady: skip (wifi config mode) task=%s",
                  task != nullptr ? task : "?");
@@ -247,7 +247,7 @@ bool WifiBoard::EnsureNetworkReady(int timeout_ms) {
         return false;
     }
 
-    // 墨水落墨中勿起/扫射频：流式行队列缓冲短，WiFi bring-up 易 underrun
+    // Do not bring up/scan the radio during ink refresh: the streaming line queue buffer is short, WiFi bring-up easily causes underrun
     if (!WaitPanelThenRadioOk(timeout_ms)) {
         if (log_wait) {
             ESP_LOGW(TAG, "EnsureNetworkReady: defer radio (panel busy) task=%s",
@@ -264,8 +264,8 @@ bool WifiBoard::EnsureNetworkReady(int timeout_ms) {
     const int64_t personal_dl = t0 + static_cast<int64_t>(timeout_ms) * 1000LL;
     BumpEnsureDeadlineUs(personal_dl);
 
-    // 单飞：同一时刻仅一个 leader 切片 WaitForConnected；后来者延长 shared deadline 并跟随
-    // 个人 deadline 到点即返回（百问 200ms 切片不被 30s 传输等网拖死）
+    // Single-flight: only one leader slice runs WaitForConnected at a time; later callers extend the shared deadline and follow
+    // Return as soon as the individual deadline expires (Ask AI 200ms slices are not stalled by the 30s transfer network wait)
     while (wifi.IsUserEnabled() && !wifi.IsConnected()) {
         if (SoftApOwnsRadio()) return false;
         const int64_t now = esp_timer_get_time();
@@ -337,7 +337,7 @@ bool WifiBoard::EnsureNetworkReady(int timeout_ms) {
                  static_cast<unsigned>(stack_before), static_cast<unsigned>(stack_after));
         s_last_ensure_wait_log_us = esp_timer_get_time();
     }
-    // 整段等网失败：停扫省电；短切片（百问/翻译）由预算循环结束时 PauseNetworkIfNotReady
+    // Whole network wait failed: stop scanning to save power; short slices (Ask AI/translation) call PauseNetworkIfNotReady at the end of the budget loop
     if (timeout_ms >= kEnsureGiveUpPauseMs && !SoftApOwnsRadio()) {
         ESP_LOGI(TAG, "EnsureNetworkReady give-up (>=%d ms) -> Pause STA", kEnsureGiveUpPauseMs);
         wifi.PauseForLp();
@@ -369,7 +369,7 @@ const char* WifiBoard::GetNetworkStateIcon() {
         }
         return FONT_AWESOME_WIFI_WEAK;
     }
-    // 扫描/连接中：图标固定未连接，进度改由顶栏文案表示
+    // Scanning/connecting: icon stays disconnected, progress is shown by the top bar text instead
     return FONT_AWESOME_PLANE;
 }
 
@@ -410,7 +410,7 @@ void WifiBoard::SetPowerSaveMode(bool enabled) {
 }
 
 void WifiBoard::ResetWifiConfiguration() {
-    // SoftAP 网页配网已移除；提示用户到设置里机上配置
+    // SoftAP web provisioning removed; prompt the user to configure it on the device in Settings
     GetDisplay()->ShowNotification(Lang::Strings::SETTINGS_NET_WIFI_CFG_HINT, 5000);
 }
 

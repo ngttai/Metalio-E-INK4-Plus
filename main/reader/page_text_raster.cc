@@ -1,6 +1,6 @@
 /**
  * @file page_text_raster.cc
- * @brief 阅读正文页预渲 L8，供单张 lv_image 走 PARTIAL 上屏（避免逐字 I1 blend）
+ * @brief Pre-render reader body pages to L8 so a single lv_image goes to screen via PARTIAL (avoids per-glyph I1 blend)
  */
 #include "page_text_raster.h"
 
@@ -16,8 +16,8 @@
 
 namespace reader {
 uint8_t ReadingBackgroundPixel(int mode, int x, int y, int width, int height) {
-    constexpr int kReadingGridPitch = 24; // 方格目标间距，单位像素
-    constexpr int kReadingDotPitch = 32; // 点阵目标间距，单位像素
+    constexpr int kReadingGridPitch = 24; // Target grid spacing, in pixels
+    constexpr int kReadingDotPitch = 32; // Target dot spacing, in pixels
     if (x < 0 || x >= width || y < 0 || y >= height) return 255;
     if (mode != 1 && mode != 2) return 255;
     const bool dots = mode == 2;
@@ -34,7 +34,7 @@ uint8_t ReadingBackgroundPixel(int mode, int x, int y, int width, int height) {
     const bool vertical = x * columns % span_x < columns * size;
     const bool horizontal = y * rows % span_y < rows * size;
     if (dots) {
-        // 完整点阵均分整页；4×4 棋盘保留半墨覆盖率，维持二值快速刷新。
+        // A full dot grid divides the page evenly; a 4x4 checkerboard keeps half-ink coverage to preserve binary fast refresh.
         return vertical && horizontal && (x + y) % 2 == 0 ? 0 : 255;
     }
     const bool corner = (x == 0 || x == width - 1) && (y == 0 || y == bottom);
@@ -86,14 +86,14 @@ void BlitGlyphA8(RasterImage& img, int dst_x, int dst_y, const uint8_t* a8, uint
     }
 }
 
-// 字形重叠合成后统一加深灰边；整块黑白像素无需重写。
+// Darken gray edges uniformly after compositing overlapping glyphs; solid black/white bytes need no rewrite.
 void FinishTextRaster(RasterImage& image, bool antialias, int strength) {
     if (antialias) {
         size_t offset = 0;
         for (; offset + sizeof(uint32_t) <= image.pixels.size(); offset += sizeof(uint32_t)) {
             uint32_t pixels;
             std::memcpy(&pixels, image.pixels.data() + offset, sizeof(pixels));
-            // 每字节内相邻位均相同，表示四个像素各自为纯黑或纯白。
+            // Adjacent bit pairs in each byte are equal, meaning each of the four pixels is pure black or pure white.
             if (((pixels ^ (pixels >> 1)) & 0x7f7f7f7fu) == 0) continue;
             for (unsigned byte = 0; byte < sizeof(pixels); ++byte) {
                 auto& pixel = image.pixels[offset + byte];
@@ -190,12 +190,12 @@ bool DrawUtf8Line(RasterImage& img, const lv_font_t* font, int x, int line_top, 
             // Font callbacks may reshape the output buffer (including built-in fonts).
             const uint32_t stride = db->header.stride;
             const bool rotate = vertical && VerticalRotate(glyph_cp);
-            // 破折号沿列填满字格，保证相邻两段连接，复用原字形的线宽与覆盖度。
+            // Dashes fill the glyph cell along the column so adjacent segments connect, reusing the original glyph's stroke width and coverage.
             const int rotated_height = vertical && cp == 0x2014 ? font->line_height : 0;
             const int box_w = rotate ? gdsc.box_h : gdsc.box_w;
             const int box_h = rotated_height > 0 ? rotated_height : rotate ? gdsc.box_w : gdsc.box_h;
             int gx = vertical ? x + (font->line_height - box_w) / 2 : pen_x + shift + gdsc.ofs_x;
-            // 与 lv_draw_label：y1 = line_top + (lh - base) - box_h - ofs_y
+            // Same as lv_draw_label: y1 = line_top + (lh - base) - box_h - ofs_y
             int gy = vertical ? line_top + pen_x - x + shift + (font->line_height - box_h) / 2
                                     : line_top + static_cast<int>(font->line_height - font->base_line) -
                                           static_cast<int>(gdsc.box_h) - gdsc.ofs_y;
@@ -318,7 +318,7 @@ bool RasterPageTextToL8(const Page& page, const lv_font_t* font, int spacing_per
 
         lv_coord_t text_x = 0;
         const char* txt = item.text.c_str();
-        // 章名可能含「第N章\\n章节名」：按行画并垂直推进
+        // Chapter title may contain "Chapter N\\nchapter name": draw line by line and advance vertically
         if (item.chapter_title && std::strchr(txt, '\n') != nullptr) {
             const char* p = txt;
             int end_x = 0;

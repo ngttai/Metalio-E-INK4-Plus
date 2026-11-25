@@ -82,7 +82,7 @@ std::string EllipsizeText(const std::string& text, const lv_font_t* font, lv_coo
     return out;
 }
 
-// 按像素逐字排满最多两行（末行可省略）。 绕开 LVGL 在 LONG_WRAP 时「非行首英文整词不拆」导致的首行留白。
+// Fill up to two lines character by character by pixels (last line may be ellipsized). Works around LVGL LONG_WRAP "not splitting English words not at line start", which leaves the first line blank.
 std::string Cloud_LayoutTitleTwoLines(const char* text, const lv_font_t* font, lv_coord_t max_w) {
     if (text == nullptr || text[0] == '\0') {
         return {};
@@ -435,7 +435,7 @@ void FillPreviewMeta(const reader::CloudPushResource* item) {
 }
 
 bool ScreenAlive() {
-    // 仅认指针：Delete/离页会置空。工作线程禁止 lv_obj_is_valid（无锁会 LoadProhibited）
+    // Pointer only: Delete/leaving the page nulls it. Worker threads must not call lv_obj_is_valid (without lock it causes LoadProhibited)
     return Cloud_State().chrome.screen != nullptr;
 }
 

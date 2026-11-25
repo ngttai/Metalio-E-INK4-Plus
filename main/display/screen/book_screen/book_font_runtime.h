@@ -5,35 +5,35 @@
 
 #include "reader/reader_types.h"
 
-/** @brief 书库/详情等界面标题：固件 fontpack 30@2 */
+/** @brief Library/detail screen titles: firmware fontpack 30@2 */
 const lv_font_t* Book_ListFont();
-/** @brief 书库列表 item：固件 fontpack UI 默认字（30@2） */
+/** @brief Library list item: firmware fontpack UI default font (30@2) */
 const lv_font_t* Book_ItemFont();
-/** @brief 获取正文 TTF/OTF 或 .ef 字体，加载失败时回退默认字体。 */
+/** @brief Get the body TTF/OTF or .ef font; falls back to the default font on load failure. */
 const lv_font_t* BookFont();
-/** @brief 获取正文分页测宽视图，字宽与绘制字体一致，仅供布局计算。 */
+/** @brief Get the body pagination width-measuring view; glyph widths match the drawing font, for layout computation only. */
 const lv_font_t* BookLayoutFont();
-/** @brief 按 NVS 字体与字号偏好加载正文字体。 */
+/** @brief Load the body font according to the NVS font and size preferences. */
 void EnsureBookFont();
-/** @brief 记录待应用的字体与字号，由安全重载验证并接入；EF 的字号参数为 0。 */
+/** @brief Record the font and size to apply, verified and attached by safe reload; size parameter is 0 for EF. */
 bool PrepareBookFont(const char* filename, int size_px);
-/** @brief 在编排任务退出后重载字体；待应用字体失败时保留原字体和偏好。 */
+/** @brief Reload the font after the layout task exits; if the pending font fails, keep the original font and preference. */
 bool ReloadBookFont();
 enum class BookFontReloadResult {
-    kPending, // 无已完成请求
-    kApplied, // 新字体已接入，需更新当前页
-    kFailed, // 加载失败，保留原字体
-    kDiscarded, // 请求已过期或阅读已暂停
+    kPending, // No completed request
+    kApplied, // New font attached, current page needs updating
+    kFailed, // Load failed, keep the original font
+    kDiscarded, // Request expired or reading paused
 };
-/** @brief 在旧阅读任务退出后后台打开字体，UI 不等待字体文件加载。 */
+/** @brief Open the font in the background after the old reading task exits; the UI does not wait for the font file to load. */
 bool StartBookFontReload();
-/** @brief 接收后台字体结果；apply 为 false 时丢弃结果并保留待应用选择。 */
+/** @brief Receive the background font result; when apply is false, discard the result and keep the pending selection. */
 BookFontReloadResult PollBookFontReload(bool apply);
-/** @brief 查询字体加载请求是否尚未收尾，期间须保持原阅读资源存活。 */
+/** @brief Query whether a font load request is still unfinished; the original reading resources must stay alive meanwhile. */
 bool BookFontReloadBusy();
-/** @brief 新正文控件接入后释放被替换字体，避免旧标签仍引用已释放字形回调。 */
+/** @brief Release the replaced font after the new body widget is attached, so old labels do not reference freed glyph callbacks. */
 void ReleaseRetiredBookFont();
-/** @brief 释放正文动态字体资源；待机时可保留尚未执行的字体选择。 */
+/** @brief Release body dynamic font resources; a not-yet-applied font selection may be kept during standby. */
 void ReleaseBookFont(bool cancel_prepared = true);
-/** @brief 预热当前页用到的字形 */
+/** @brief Prewarm glyphs used by the current page */
 bool PrewarmPageFont(const reader::Page* page, const std::atomic<bool>* cancelled = nullptr);

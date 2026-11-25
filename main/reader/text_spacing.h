@@ -20,7 +20,7 @@ inline int TextGlyphAdvance(const lv_font_glyph_dsc_t& glyph) {
     return std::max(1, static_cast<int>(glyph.adv_w));
 }
 
-/** @brief 取得行尾小标点可让出的尾部空白，保留字形及 2px 右侧余量。 */
+/** @brief Get the trailing whitespace a line-final small punctuation mark can give up, keeping the glyph and a 2px right margin. */
 inline int TextTailBlank(uint32_t cp, const lv_font_glyph_dsc_t& glyph) {
     return CompactTextPunctuation(cp) && glyph.box_w > 0
         ? std::max(0, static_cast<int>(glyph.adv_w) - glyph.ofs_x - glyph.box_w - 2) : 0;
@@ -33,7 +33,7 @@ inline void ObserveTextGlyph(TextSpacingState& spacing, const lv_font_t* font, u
         known ? std::max(0, TextTailBlank(cp, glyph) + letter_gap) : 0);
 }
 
-/** @brief 按实际字形边界累计每处可收紧空白，闭合标点前不分配对齐空白。 */
+/** @brief Accumulate tightenable whitespace per gap from actual glyph bounds; no justification space is allocated before closing punctuation. */
 inline void ObserveTextGlyph(TextSpacingState& spacing, const lv_font_t* font, uint32_t cp, int letter_gap = 0) {
     if (!font) { spacing.capacity = 0; spacing.known = false; return; }
     lv_font_glyph_dsc_t glyph{};
@@ -42,12 +42,12 @@ inline void ObserveTextGlyph(TextSpacingState& spacing, const lv_font_t* font, u
 }
 
 struct TextLineSpacing {
-    int width = 0; // 最终行宽，含压缩及两端对齐
-    int trim = 0; // 仅在溢出时收回行尾小标点的尾部空白
-    int shrink = 0; // 当前行需要收紧的像素总数
-    int capacity = 0; // 可安全收紧的像素总数
-    int extra = 0; // 两端对齐需要分配的额外像素总数
-    int gaps = 0; // 可分配对齐空白的间隔数
+    int width = 0; // Final line width, including compression and justification
+    int trim = 0; // Reclaim trailing whitespace of line-final small punctuation only on overflow
+    int shrink = 0; // Total pixels the current line needs to tighten
+    int capacity = 0; // Total pixels that can be safely tightened
+    int extra = 0; // Total extra pixels to distribute for justification
+    int gaps = 0; // Number of gaps that can receive justification space
 
     int Offset(int slot, int used_capacity = 0) const {
         return (capacity > 0 ? -static_cast<int>(static_cast<int64_t>(shrink) * used_capacity / capacity) : 0) +
@@ -55,7 +55,7 @@ struct TextLineSpacing {
     }
 };
 
-/** @brief 生成分页、位图及标签共用的字距；仅收紧真实空白，不缩放字形。 */
+/** @brief Produce glyph spacing shared by pagination, bitmap and label; only real whitespace is tightened, glyphs are not scaled. */
 inline TextLineSpacing MakeTextLineSpacing(const lv_font_t* font, const std::string& text,
                                            int available, bool justify, bool vertical = false, int letter_gap = 0) {
     TextLineSpacing spacing;

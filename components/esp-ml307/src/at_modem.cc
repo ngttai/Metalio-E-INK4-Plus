@@ -10,21 +10,21 @@
 static const char* TAG = "AtModem";
 
 std::unique_ptr<AtModem> AtModem::Detect(gpio_num_t tx_pin, gpio_num_t rx_pin, gpio_num_t dtr_pin, int baud_rate, int timeout_ms) {
-    // 调用带 RI pin 的版本，RI pin 默认为 GPIO_NUM_NC
+    // Call the RI pin version; RI pin defaults to GPIO_NUM_NC
     return Detect(tx_pin, rx_pin, dtr_pin, GPIO_NUM_NC, baud_rate, timeout_ms);
 }
 
 std::unique_ptr<AtModem> AtModem::Detect(gpio_num_t tx_pin, gpio_num_t rx_pin, gpio_num_t dtr_pin, gpio_num_t ri_pin, int baud_rate, int timeout_ms) {
-    // 创建AtUart进行检测
+    // Create an AtUart for detection
     auto uart = std::make_shared<AtUart>(tx_pin, rx_pin, dtr_pin, ri_pin);
     uart->Initialize();
     
-    // 设置波特率
+    // Set baud rate
     if (!uart->SetBaudRate(baud_rate, timeout_ms)) {
         return nullptr;
     }
     
-    // 发送AT+CGMR（或ATI）命令获取模组型号
+    // Send AT+CGMR (or ATI) to get the module model
     if (!uart->SendCommand("AT+CGMR", 3000)) {
         ESP_LOGE(TAG, "Failed to send AT+CGMR command");
         return nullptr;
@@ -33,7 +33,7 @@ std::unique_ptr<AtModem> AtModem::Detect(gpio_num_t tx_pin, gpio_num_t rx_pin, g
     std::string response = uart->GetResponse();
     ESP_LOGI(TAG, "Detected modem: %s", response.c_str());
     
-    // 检查响应中的模组型号
+    // Check the module model in the response
     if (response.find("EC801E") == 0) {
         return std::make_unique<Ec801EAtModem>(uart);
     } else if (response.find("NT26K") == 0) {
@@ -87,7 +87,7 @@ NetworkStatus AtModem::WaitForNetworkReady(int timeout_ms) {
     cereg_state_ = CeregState{};
     xEventGroupClearBits(event_group_handle_, AT_EVENT_NETWORK_READY | AT_EVENT_NETWORK_ERROR);
     
-    // 检查 SIM 卡是否准备好
+    // Check whether the SIM card is ready
     for (int i = 0; i < 10; i++) {
         if (at_uart_->SendCommand("AT+CPIN?")) {
             pin_ready_ = true;
@@ -100,7 +100,7 @@ NetworkStatus AtModem::WaitForNetworkReady(int timeout_ms) {
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 
-    // 检查网络注册状态
+    // Check network registration status
     if (!at_uart_->SendCommand("AT+CEREG=2")) {
         return NetworkStatus::Error;
     }

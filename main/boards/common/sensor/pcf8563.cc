@@ -51,7 +51,7 @@ bool Pcf8563::Begin(const power_i2c_t* bus, uint8_t addr) {
     if (ReadRegs(kRegCtrl1, initial_ctrl, sizeof(initial_ctrl))) {
         ESP_LOGI(TAG, "boot CTRL1=0x%02X CTRL2=0x%02X STOP=%d", initial_ctrl[0], initial_ctrl[1], (initial_ctrl[0] & 0x20) != 0);
     }
-    // 清 STOP，保证振荡器运行
+    // Clear STOP to keep the oscillator running
     uint8_t ctrl1 = 0x00;
     if (!WriteRegs(kRegCtrl1, &ctrl1, 1)) {
         ESP_LOGW(TAG, "clear CTRL1 failed");
@@ -64,7 +64,7 @@ bool Pcf8563::Begin(const power_i2c_t* bus, uint8_t addr) {
                  now_tm.tm_year + 1900, now_tm.tm_mon + 1, now_tm.tm_mday, now_tm.tm_hour,
                  now_tm.tm_min, now_tm.tm_sec, valid ? "ok" : "set");
     } else {
-        ESP_LOGW(TAG, "PCF8563 ACK 通过但读时间失败");
+        ESP_LOGW(TAG, "PCF8563 ACK ok but time read failed");
     }
     return true;
 }
@@ -105,7 +105,7 @@ bool Pcf8563::GetTime(struct tm& out, bool* valid) {
     out.tm_mday = BcdToDec(raw[3] & 0x3F);
     out.tm_wday = BcdToDec(raw[4] & 0x07);
     out.tm_mon = BcdToDec(raw[5] & 0x1F) - 1;
-    // PCF8563 year：00..99；与 BM8563 用法一致：基准 2000
+    // PCF8563 year: 00..99; same usage as BM8563: base 2000
     const int year_xx = BcdToDec(raw[6]);
     out.tm_year = 100 + year_xx;
     out.tm_isdst = -1;
@@ -147,7 +147,7 @@ bool Pcf8563::ApplyRtcToSystem() {
         return false;
     }
     ESP_LOGI(TAG, "RTC -> system candidate %04d-%02d-%02d %02d:%02d:%02d wday=%d", rtc_tm.tm_year+1900, rtc_tm.tm_mon+1, rtc_tm.tm_mday, rtc_tm.tm_hour, rtc_tm.tm_min, rtc_tm.tm_sec, rtc_tm.tm_wday);
-    // 粗检：避免把损坏寄存器灌进系统
+    // Sanity check: avoid loading corrupted registers into the system
     if (rtc_tm.tm_mon < 0 || rtc_tm.tm_mon > 11 || rtc_tm.tm_mday < 1 || rtc_tm.tm_mday > 31 ||
         rtc_tm.tm_hour > 23 || rtc_tm.tm_min > 59 || rtc_tm.tm_sec > 59) {
         ESP_LOGW(TAG, "RTC calendar out of range, skip apply");
@@ -159,7 +159,7 @@ bool Pcf8563::ApplyRtcToSystem() {
         ESP_LOGW(TAG, "RTC -> system mktime failed errno=%d", errno);
         return false;
     }
-    // 旧固件保存当地日历；新格式保存 UTC 日历，用标记区分升级前的数据。
+    // Old firmware stored local calendar time; new format stores UTC calendar, a marker distinguishes pre-upgrade data.
     Settings clock_settings("clock");
     if (clock_settings.GetBool("rtc_utc")) {
         ts += NtpServer::GetInstance().UtcOffset();

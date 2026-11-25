@@ -1,6 +1,6 @@
 /**
  * @file lv_adapter_epdiy.cc
- * @brief LVGL9 L8 灰度渲染 → EPDiy；开机加载主页或恢复阅读
+ * @brief LVGL9 L8 grayscale rendering -> EPDiy; load home page or resume reading at boot
  */
 
 #include "lv_adapter_epdiy.h"
@@ -94,12 +94,12 @@ extern "C" void* __wrap_lv_realloc_core(void* memory, size_t size) {
 static std::atomic<bool> s_force_full{false};
 static std::atomic<bool> s_stream_paint{false};
 static std::atomic<bool> s_freeze_updates{false};
-static std::atomic<bool> s_defer_standby_commit{false}; // 进待机先攒 FB，Park 再推白上屏
-static bool s_standby_loading_notice_shown = false; // 每次进入待机最多显示一次加载提示
-static bool s_standby_frame_prepared = false; // 重试复用已合成的目标帧
-static const lv_area_t* s_wallpaper_notice_clip = nullptr; // 同步刷新提示时仅写入提示矩形
+static std::atomic<bool> s_defer_standby_commit{false}; // On entering standby, accumulate the FB first, then Park push-whites it to screen
+static bool s_standby_loading_notice_shown = false; // Show the loading hint at most once per standby entry
+static bool s_standby_frame_prepared = false; // Retry reuses the already composed target frame
+static const lv_area_t* s_wallpaper_notice_clip = nullptr; // When refreshing the hint synchronously, write only the hint rectangle
 static void ShowWallpaperLoading();
-static std::atomic<bool> s_restore_frontlight_after_commit{false}; // 退出待机：底层上墨后再开前光
+static std::atomic<bool> s_restore_frontlight_after_commit{false}; // Exit standby: turn on the front light after the panel is inked
 static SemaphoreHandle_t s_lvgl_mux = nullptr;
 
 static mmap_assets_handle_t s_resources = nullptr;
@@ -112,13 +112,13 @@ LvAdapterEpdiy* LvAdapterEpdiy::Instance() {
     return s_instance;
 }
 
-/** StartNetwork/激活占着 app_main：须另起 Tick 才能把顶栏刷到墨水屏（对齐 397 LVGL 任务） */
+/** StartNetwork/activation occupies app_main: a separate Tick is needed to refresh the top bar to e-ink (matches the 397 LVGL task) */
 static void DisplayTickTask(void* /*arg*/) {
     while (true) {
         auto* d = LvAdapterEpdiy::Instance();
         if (d != nullptr) {
             d->Tick();
-            // 待机由 LP 任务消费长按请求，确保硬件恢复完成后再关机。
+            // In standby the LP task consumes the long-press request, ensuring hardware recovery completes before shutdown.
             if (!StandbyScreen::IsActive() && MetalioKeys_TakeShutdownPulse()) {
                 PowerPolicy::GetInstance().RequestPowerOff();
             }
@@ -133,11 +133,11 @@ static void StartDisplayTickTaskOnce() {
         return;
     }
     started = true;
-    // 栈字节；对齐 397 LVGL 16KB（局刷深 + 部分页勿再往栈上塞大缓冲）
+    // Stack bytes; matches 397 LVGL 16KB (partial refresh is deep + some pages must not put more large buffers on the stack)
     xTaskCreatePinnedToCore(DisplayTickTask, "lv_epdiy_tick", 16 * 1024, nullptr, 2, nullptr, 1);
 }
 
-/** LANDSCAPE 下直接写 4bpp FB（等同 epd_draw_pixel，避免每像素函数调用） */
+/** Write the 4bpp FB directly under LANDSCAPE (equivalent to epd_draw_pixel, avoids a function call per pixel) */
 static inline void FbPutNative(uint8_t* fb, int px, int py, uint8_t color, int fb_w) {
     uint8_t* buf_ptr = &fb[py * (fb_w / 2) + (px / 2)];
     const unsigned gray = (unsigned(color) * 15 + 127) / 255;
@@ -180,12 +180,12 @@ public:
     UiRenderGuard& operator=(const UiRenderGuard&) = delete;
 
 private:
-    bool acquired_ = false; // 只归还当前作用域成功取得的一层权限
+    bool acquired_ = false; // Return only the one permission level successfully acquired in the current scope
 };
 }
 
 static bool RenderDisplay(lv_display_t* display, bool wait) {
-    // 待机可能已关闭底层页面的字体及 SD 资源，不能只在 flush 时丢弃像素。
+    // Standby may have closed the underlying page font and SD resources; pixels cannot just be dropped at flush.
     if (s_freeze_updates.load(std::memory_order_relaxed)) return false;
     if (display == nullptr) display = lv_display_get_default();
     lv_timer_t* timer = display != nullptr ? lv_display_get_refr_timer(display) : nullptr;
@@ -197,13 +197,13 @@ static bool RenderDisplay(lv_display_t* display, bool wait) {
 }
 
 static bool RefreshDisplayNow(lv_display_t* display, bool wait = false) {
-    // 强制刷新保持原有动画推进顺序，动画业务回调不持有绘制闸门。
+    // Forced refresh keeps the original animation advance order; animation business callbacks do not hold the draw gate.
     lv_anim_refr_now();
     return RenderDisplay(display, wait);
 }
 
 static void DisplayRefreshTimer(lv_timer_t* timer) {
-    // 仅推迟实际绘制；输入、异步结果回收及其他定时器继续执行。
+    // Only actual drawing is deferred; input, async result collection and other timers keep running.
     RenderDisplay(static_cast<lv_display_t*>(lv_timer_get_user_data(timer)), false);
 }
 
@@ -230,7 +230,7 @@ static void drawable_bounds_cb(lv_event_t* event) {
         ConstrainDrawableRoot(lv_display_get_layer_sys(disp), width, height);
     }
     if (code == LV_EVENT_RESOLUTION_CHANGED || code == LV_EVENT_REFRESH) {
-        // 分辨率或平移变化后清除旧位置，下一帧按新坐标重绘。
+        // After resolution or shift changes, clear the old position; the next frame redraws at the new coordinates.
         if (uint8_t* fb = EpdRenderBuffer()) {
             memset(fb, 0xFF, static_cast<size_t>(epd_width() / 2) * epd_height());
         }
@@ -295,14 +295,14 @@ static void blit_i1_area_to_epdiy(const uint8_t* px_map, const lv_area_t* area, 
     const int area_h = y2 - y1 + 1;
     const uint32_t pal_bytes =
         LV_COLOR_INDEXED_PALETTE_SIZE(LV_COLOR_FORMAT_I1) * (uint32_t)sizeof(lv_color32_t);
-    // PARTIAL reshape：stride 对应该脏区宽度，不是全屏 disp_w
+    // PARTIAL reshape: stride matches the dirty area width, not the full-screen disp_w
     const uint32_t stride = lv_draw_buf_width_to_stride((uint32_t)(area->x2-area->x1+1), LV_COLOR_FORMAT_I1);
     const uint8_t* bits = px_map + pal_bytes;
     const int fb_w = epd_width();
     const int fb_h = epd_height();
     const int64_t t0 = esp_timer_get_time();
 
-    // 底边/非整屏局刷：打一次关键日志，便于对照「横线 / 底黑条」
+    // Bottom-edge/non-full-screen partial refresh: log one key line, to compare against "horizontal line / black bottom bar"
     if (y1 > 0 || y2 < disp_h - 1 || x1 > 0 || x2 < disp_w - 1) {
         ESP_LOGD(TAG, "blit partial area=%d,%d-%d,%d aw=%d ah=%d stride=%u disp=%dx%d", x1, y1, x2,
                  y2, area_w, area_h, (unsigned)stride, disp_w, disp_h);
@@ -342,7 +342,7 @@ static void flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map)
         const bool force = s_force_full.exchange(false);
         ESP_LOGD(TAG, "flush last area=%d,%d-%d,%d force=%d defer=%d", area->x1, area->y1, area->x2,
                  area->y2, force ? 1 : 0, s_defer_standby_commit.load() ? 1 : 0);
-        // 待机或关机：只收集完整画面，由定格路径统一提交推白
+        // Standby or shutdown: only collect the full frame; the freeze path submits the push-white uniformly
         if (!s_defer_standby_commit.load(std::memory_order_relaxed)) {
             epd_commit_update(force);
         }
@@ -467,7 +467,7 @@ bool LvAdapterEpdiy::Init() {
 
     Lang::InitFromNvs();
     HomeScreen::LoadCardStyle();
-    // 对齐 397：开机在 Init 线程预读 NVS，避免首次进阅读时 FontFile 未 ready 落默认字
+    // Matches 397: pre-read NVS in the Init thread at boot, so FontFile is ready on first reading entry and does not fall back to the default font
     BookReaderPrefsEnsureLoaded();
     BookTapZonesEnsureLoaded();
     Wallpaper_HydrateFromNvsNow();
@@ -584,7 +584,7 @@ static void ApplyVolumeAbsolute(int volume, const char* note) {
     }
 }
 
-// 音量键沿状态；BOOT 和 POWER 由各自的分发路径处理。
+// Volume key edge state; BOOT and POWER are handled by their own dispatch paths.
 static bool s_side_prev_down[3] = {};
 static int64_t s_side_down_us[3] = {};
 static bool s_side_long_fired[3] = {};
@@ -613,7 +613,7 @@ static void PollOneSideKey(int index, uint32_t long_ms, void (*on_click)(), void
         if (!s_side_long_fired[index] && !SideKeysBlocked() && on_click != nullptr) {
             on_click();
         }
-        // 阅读连翻：长按后松手须停定时器（短按无 repeat 时 OnPressUp 为空操作）
+        // Continuous reading page turn: release after long press must stop the timer (OnPressUp is a no-op for short press without repeat)
         if (!SideKeysBlocked() && on_up != nullptr) {
             on_up();
         }
@@ -621,7 +621,7 @@ static void PollOneSideKey(int index, uint32_t long_ms, void (*on_click)(), void
     s_side_prev_down[index] = down;
 }
 
-// 正文沉浸：音量+=上一页、音量-=下一页（含长按连翻）；目录/设置浮层及其余页仍调音量
+// Immersive body text: volume+ = previous page, volume- = next page (including long-press continuous turn); TOC/settings overlays and other pages still adjust volume
 static void OnVolUpClick() {
     if (BookScreen::IsReadingActive()) {
         VkKey_Dispatch("vk_prev");
@@ -665,13 +665,13 @@ static void OnPowerClick() {
 }
 
 static void PollSideKeys() {
-    // 浅睡 mask 期间 IsDown 恒 false；勿把「假松开」合成音量 click
+    // During light-sleep mask IsDown is always false; do not synthesize a volume click from a "fake release"
     if (!MetalioKeys_IsReady()) {
         s_side_synced = false;
         return;
     }
     if (!s_side_synced) {
-        // 恢复时吞掉仍按住的音量键手势，避免产生假单击或长按。
+        // On resume, swallow the gesture of a still-held volume key to avoid fake clicks or long presses.
         const int64_t now = esp_timer_get_time();
         for (int i = 1; i <= 2; ++i) {
             const bool down = MetalioKeys_IsDown(i);
@@ -695,11 +695,11 @@ void LvAdapterEpdiy::Tick() {
     if (!lvgl_ready_) {
         return;
     }
-    // Board 构造期间仍可能申请 UI 锁；在锁外等待构造完成，避免正文电量查询递归取单例。
+    // The UI lock may still be requested during Board construction; wait for construction outside the lock so body battery queries do not recursively get the singleton.
     const bool finish_boot = system_ready_pending_.load(std::memory_order_acquire);
     if (finish_boot) Board::GetInstance();
     if (Lock(50)) {
-        // 只消费本轮已在锁外等待过的通知；抢锁失败或稍后到达的通知留给下一轮。
+        // Only consume notifications already waited for outside the lock this round; on failed lock or later arrivals, leave them for the next round.
         if (finish_boot && system_ready_pending_.exchange(false, std::memory_order_acq_rel)) {
             if (aging_resume_pending_) {
                 aging_resume_pending_ = false;
@@ -725,7 +725,7 @@ void LvAdapterEpdiy::Tick() {
         while (MetalioKeys_TakeEdge()) {}
         PollReaderPageWork();
         ScreenLvAsyncDrain();
-        // OpenDone 无锁投递：先于 timer_handler，避免整屏绘制占锁时回调永远进不来
+        // OpenDone is posted lock-free: before timer_handler, so callbacks are not starved while full-screen drawing holds the lock
         BookDrainPendingOpenDone();
         BookScreen::PollStandbyWork();
         StandbyWallpaper_Poll();
@@ -802,7 +802,7 @@ static bool ShowTopNotice(const char* text, uint32_t hold_ms = 0) {
     lv_obj_update_layout(notice);
     lv_area_t clip;
     lv_obj_get_coords(notice, &clip);
-    // 仅将提示区域叠加到原有帧缓冲，保留已定格壁纸等未挂入 LVGL 的画面。
+    // Only overlay the hint area onto the existing framebuffer, keeping frozen wallpaper and other content not attached to LVGL.
     const bool was_frozen = s_freeze_updates.exchange(false);
     s_wallpaper_notice_clip = &clip;
     const bool rendered = RefreshDisplayNow(s_disp, true);
@@ -819,7 +819,7 @@ static bool ShowTopNotice(const char* text, uint32_t hold_ms = 0) {
 }
 
 static void ShowWallpaperLoading() {
-    // 保存提示写入前的画面，解码失败时直接恢复，避免重绘已停放的底层页面。
+    // Save the screen before writing the hint; on decode failure restore it directly to avoid redrawing the parked underlying page.
     if (!WallpaperFrame_Capture()) return;
     if (!ShowTopNotice(Lang::Strings::WALLPAPER_ENTER_LOADING)) {
         ESP_LOGW(TAG, "wallpaper loading notice failed");
@@ -836,7 +836,7 @@ bool LvAdapterEpdiy::ShowLowBatteryShutdownNotice(bool low_voltage) {
 void LvAdapterEpdiy::PrepareWallpaperOverlay() {
     if (WallpaperFrame_HasBase() || (!Wallpaper_IsOverlay(true) && !Wallpaper_IsOverlay(false))) return;
     const bool deferred = s_defer_standby_commit.exchange(true);
-    // 在底层字体、页面资源停放前完成最后一帧，底图中不包含壁纸或加载提示。
+    // Finish the last frame before the underlying font and page resources are parked; the base image contains no wallpaper or loading hint.
     lv_anim_refr_now();
     {
         UiRenderGuard guard(true);
@@ -865,10 +865,10 @@ bool LvAdapterEpdiy::ParkEpdForStandby() {
     if (!lock) return false;
     if (!s_standby_frame_prepared && !StandbyWallpaper_IsOverlay() &&
         Wallpaper_HasStandbySelection() && StandbyWallpaper_DecodedImage() == nullptr) {
-        // 无提示时帧缓冲仍是原页面；有提示时用底图恢复，不访问已关闭的 SD 资源。
+        // Without a hint the framebuffer is still the original page; with a hint restore from the base image without accessing closed SD resources.
         if (WallpaperFrame_HasBase() && !WallpaperFrame_Restore()) return false;
     }
-    // 经典页已完成 flush；壁纸直接写入同一缓冲，均只提交一次。
+    // Classic page has finished flushing; wallpaper is written directly into the same buffer, both submitted only once.
     FreezeFlush(true);
     s_defer_standby_commit.store(false, std::memory_order_relaxed);
     s_stream_paint.store(false);
@@ -898,7 +898,7 @@ bool LvAdapterEpdiy::ParkEpdForStandby() {
 
 void LvAdapterEpdiy::WakeEpdFromStandby() {
     WallpaperFrame_Clear();
-    // 待机壁纸直接覆盖物理全屏；唤醒重绘前清除普通 UI 内缩范围之外的旧像素。
+    // Standby wallpaper directly covers the physical full screen; before wake redraw, clear old pixels outside the normal UI inset.
     if (uint8_t* fb = EpdRenderBuffer()) {
         memset(fb, 0xFF, static_cast<size_t>(epd_width() / 2) * epd_height());
     }
@@ -929,7 +929,7 @@ void LvAdapterEpdiy::ResumeStandbyBackgroundWork() {
 
 namespace {
 
-// L8 背景在完整面板区域等比居中，不使用普通 UI 内缩。
+// L8 background is centered proportionally in the full panel area, without the normal UI inset.
 bool BlitL8ToEpdFullScreen(const reader::RasterImage& img) {
     uint8_t* fb = EpdRenderBuffer();
     if (fb == nullptr || img.empty()) {
@@ -968,7 +968,7 @@ bool BlitL8ToEpdFullScreen(const reader::RasterImage& img) {
 }
 
 bool TryDecodeShutdownFromSd(reader::RasterImage& out) {
-    // 待机保持 SD 访问暂停，仅允许当前任务读取关机壁纸。
+    // In standby SD access stays paused; only the current task may read the shutdown wallpaper.
     sd_access::Permit permit;
     char path[SD_FILE_PATH_CAPACITY] = {};
     if (!Wallpaper_TryResolveActiveWallpaperPath(path, sizeof(path))) {
@@ -985,7 +985,7 @@ bool TryDecodeShutdownFromSd(reader::RasterImage& out) {
 }
 
 bool TryDecodeShutdownBuiltin(reader::RasterImage& out) {
-    // 中英文默认图随应用固件更新，不依赖 resources 分区升级。
+    // Chinese/English default images are updated with the application firmware, not dependent on resources partition upgrades.
     extern const uint8_t zh_start[] asm("_binary_bg_shutdown_zh_a2i1_z_start");
     extern const uint8_t zh_end[] asm("_binary_bg_shutdown_zh_a2i1_z_end");
     extern const uint8_t en_start[] asm("_binary_bg_shutdown_en_a2i1_z_start");
@@ -1019,7 +1019,7 @@ bool TryDecodeShutdownBuiltin(reader::RasterImage& out) {
     }
     const uint8_t* p = mem;
     size_t n = static_cast<size_t>(sz);
-    // mmap 可能带 5A5A 前缀
+    // mmap may have a 5A5A prefix
     if (n >= 6 && p[0] == 0x5A && p[1] == 0x5A && p[2] == 'A' && p[3] == '2' && p[4] == 'I' &&
         p[5] == '1') {
         p += 2;
@@ -1062,12 +1062,12 @@ bool ShowPoweredOffTextFallback() {
 }
 
 struct ShutdownWallpaperWork {
-    reader::RasterImage img; // 当前关机流程持有的解码像素
-    bool have_img = false; // 解码成功后由 done 发布
-    bool overlay = false; // 本次关机使用原界面叠图
-    lv_point_t size{}; // 原界面的可绘区尺寸
-    std::vector<uint8_t> alpha; // 图片自带的透明度
-    std::atomic<bool> done{false}; // 解码任务完成标记
+    reader::RasterImage img; // Decoded pixels held by the current shutdown flow
+    bool have_img = false; // Published by done after successful decode
+    bool overlay = false; // This shutdown uses an overlay on the original UI
+    lv_point_t size{}; // Drawable area size of the original UI
+    std::vector<uint8_t> alpha; // Image's own alpha
+    std::atomic<bool> done{false}; // Decode task done flag
 };
 
 void DecodeShutdownWallpaperTask(void* arg) {
@@ -1101,7 +1101,7 @@ bool LvAdapterEpdiy::ShowPoweredOffScreen() {
     }
     if (!BookScreen::PreparePowerOff()) return false;
     if (Wallpaper_IsOverlay(false)) PrepareWallpaperOverlay();
-    // 加载期间保留原帧，提示局部叠加；解码完成后再生成完整关机画面。
+    // During loading keep the original frame with the hint overlaid locally; generate the full shutdown screen after decoding completes.
     FreezeFlush(true);
     s_defer_standby_commit.store(true, std::memory_order_relaxed);
     s_stream_paint.store(false);
@@ -1209,7 +1209,7 @@ void LvAdapterEpdiy::ApplyStatusTextLocked(const char* status) {
         std::snprintf(buf, sizeof(buf), "%s·%s", status_title_prefix_, status_body_cache_);
         want = buf;
     }
-    // 文案未变勿 lv_label_set_text：否则 CLOCK_TICK 每秒脏刷顶栏
+    // Do not call lv_label_set_text when the text is unchanged: otherwise CLOCK_TICK dirties the top bar every second
     const char* cur = lv_label_get_text(status_label_);
     if (cur != nullptr && std::strcmp(cur, want) == 0) {
         return;
@@ -1218,7 +1218,7 @@ void LvAdapterEpdiy::ApplyStatusTextLocked(const char* status) {
 }
 
 void LvAdapterEpdiy::RestoreStatusWidgetsLocked() {
-    // 切页只换控件指针；图标/电量%/静音/时钟缓存跨页保留，首帧与页面内容同次画出（对齐 397）
+    // Page switch only swaps widget pointers; icon/battery%/mute/clock caches persist across pages, drawn with page content in the same first frame (matches 397)
     if (network_label_ != nullptr) {
         lv_label_set_text(network_label_, network_icon_ != nullptr ? network_icon_ : "");
     }
@@ -1300,7 +1300,7 @@ void LvAdapterEpdiy::SetEmotion(const char* emotion) {
 }
 
 void LvAdapterEpdiy::SetStatus(const char* status) {
-    // 百问页：屏蔽聆听/说话文案（PTT 波形占顶栏）；Idle 须放行时钟（ApplyIdleStatusBar）
+    // Baiwen page: suppress listening/speaking text (PTT waveform occupies the top bar); Idle must allow the clock (ApplyIdleStatusBar)
     if (AssistantScreen::IsActive()) {
         const DeviceState state = Application::GetInstance().GetDeviceState();
         if (state == kDeviceStateListening || state == kDeviceStateSpeaking) {
@@ -1358,7 +1358,7 @@ void LvAdapterEpdiy::UpdateStatusBar(bool update_all) {
     const char* wifi_busy = board.GetNetworkBusyStatusText();
     const bool assistant_page = AssistantScreen::IsActive();
     const auto device_state = app.GetDeviceState();
-    // 百问联网/启动中：顶栏保留「连接中…」等，勿用时钟盖住
+    // Baiwen connecting/starting: top bar keeps "Connecting..." etc., do not cover it with the clock
     const bool assistant_net_hint =
         assistant_page && (device_state == kDeviceStateConnecting ||
                            device_state == kDeviceStateStarting ||
@@ -1377,7 +1377,7 @@ void LvAdapterEpdiy::UpdateStatusBar(bool update_all) {
             strftime(time_str, sizeof(time_str), "%H:%M", &tm_info);
             set_time = true;
         } else if (update_all || assistant_page) {
-            // 无可信 RTC 时仍清掉「连接中…」，显示占位
+            // Without a trusted RTC, still clear "Connecting..." and show a placeholder
             std::snprintf(time_str, sizeof(time_str), "%s", "--:--");
             set_time = true;
         }

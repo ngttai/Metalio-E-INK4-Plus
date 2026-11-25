@@ -41,11 +41,11 @@ constexpr int kStateRunning = 1;
 constexpr int kStateDone = 2;
 constexpr int kStateFailed = 3;
 constexpr uint32_t kMaxCharsetSize = 50000;
-/** FreeType 栅格化栈深：LVGL 亦要求 ≥32KB；SPIRAM 任务栈用 48KB 留余量。 */
+/** FreeType rasterization stack depth: LVGL also requires >=32KB; SPIRAM task stack uses 48KB for margin. */
 constexpr uint32_t kWorkerStack = 48 * 1024;
 constexpr UBaseType_t kWorkerPrio = tskIDLE_PRIORITY + 2;
 constexpr BaseType_t kWorkerCore = 0;
-/** 每处理这么多码点让出 CPU，避免饿死 LVGL / 喂狗。 */
+/** Yield the CPU after processing this many code points, to avoid starving LVGL / feed the watchdog. */
 constexpr size_t kYieldEvery = 32;
 constexpr FT_Int32 kLoadFlags = FT_LOAD_RENDER | FT_LOAD_TARGET_NORMAL;
 
@@ -76,11 +76,11 @@ struct Job {
 };
 
 struct BitmapSpool {
-    std::string path; // 随转换任务清理的位图暂存文件
-    FILE* file = nullptr; // 顺序写入，输出字库时回读
-    uint8_t* bytes = nullptr; // 固定大小的 PSRAM 写入和复制窗口
-    static constexpr size_t capacity = 16 * 1024; // 可容纳格式允许的最大单字位图
-    size_t used = 0; // 尚未落盘的窗口字节数
+    std::string path; // Bitmap temp file cleaned up with the conversion task
+    FILE* file = nullptr; // Written sequentially, read back when outputting the font
+    uint8_t* bytes = nullptr; // Fixed-size PSRAM write and copy window
+    static constexpr size_t capacity = 16 * 1024; // Can hold the largest single glyph bitmap allowed by the format
+    size_t used = 0; // Window bytes not yet flushed to disk
 
     ~BitmapSpool() {
         if (file) std::fclose(file);
@@ -119,14 +119,14 @@ void FinishOk() {
     ESP_LOGI(TAG, "done");
 }
 
-/** WithCaps 创建的任务必须用 WithCaps 删除，否则栈块泄漏。 */
+/** Tasks created WithCaps must be deleted WithCaps, otherwise the stack block leaks. */
 [[noreturn]] void ExitWorker() {
     vTaskDeleteWithCaps(nullptr);
 }
 
 bool LoadCharset(const char* template_ef_path, std::vector<uint32_t>* cps) {
     if (template_ef_path == nullptr || template_ef_path[0] == '\0') {
-        // 与 PC 工具 fontconvert.py 的 reading_zh 范围一致，首次导入无需 SD 字库。
+        // Matches the reading_zh range of PC tool fontconvert.py; first import does not need an SD font library.
         constexpr uint32_t ranges[][2] = {
             {0x0020, 0x007E}, {0x00A0, 0x00FF}, {0x2000, 0x206F},
             {0x3000, 0x303F}, {0x4E00, 0x9FA5}, {0xFF00, 0xFFEF},
@@ -176,8 +176,8 @@ bool LoadCharset(const char* template_ef_path, std::vector<uint32_t>* cps) {
     if (!ok) {
         return false;
     }
-    // 设备端解析器按 intervals 升序二分（epdfont.cc FindInterval），
-    // 模板乱序/重叠会产出查不到字的字体：直接判坏，不静默丢字。
+    // The on-device parser binary-searches intervals in ascending order (epdfont.cc FindInterval);
+    // out-of-order/overlapping templates produce fonts with unfindable glyphs: reject outright, do not silently drop glyphs.
     cps->clear();
     try {
         cps->reserve(std::min<size_t>(h.glyph_count > 0 ? h.glyph_count : 4096, kMaxCharsetSize));
@@ -213,7 +213,7 @@ bool LoadCharset(const char* template_ef_path, std::vector<uint32_t>* cps) {
     return !cps->empty();
 }
 
-/** 8bpp 灰度 → 2bpp MSB-first（4 像素/字节），阈值与 PC 工具一致。out 调用前须已清零。 */
+/** 8bpp grayscale -> 2bpp MSB-first (4 pixels/byte), threshold same as PC tool. out must be zeroed before call. */
 void Quantize2bpp(const uint8_t* gray, int pitch, int w, int h, uint8_t* out) {
     size_t bit_i = 0;
     for (int y = 0; y < h; ++y) {
@@ -321,7 +321,7 @@ bool WriteEf(const char* out_path, int line_height, int base_line,
         unlink(tmp.c_str());
         return false;
     }
-    // 替换前保留旧字库；提交失败可回滚，取消只在提交前生效。
+    // Keep the old font before replacing; commit failure can roll back, cancel only takes effect before commit.
     struct stat old{};
     const bool exists = stat(out_path, &old) == 0;
     if (exists && rename(out_path, backup.c_str()) != 0) {
@@ -379,7 +379,7 @@ bool RenderOneSize(FT_Face face, const std::vector<uint32_t>& cps, int size_px,
         FT_UInt gid = FT_Get_Char_Index(face, cp);
         int tab_mul = 1;
         if (gid == 0 && cp != 0) {
-            if (cp == 0x09) {  // 无 Tab 字形：复用空格、adv×2（与 PC 工具一致）
+            if (cp == 0x09) {  // No Tab glyph: reuse space, adv x2 (same as PC tool)
                 gid = FT_Get_Char_Index(face, 0x20);
                 tab_mul = 2;
                 if (gid == 0) {
@@ -457,7 +457,7 @@ bool RenderOneSize(FT_Face face, const std::vector<uint32_t>& cps, int size_px,
         std::snprintf(fail_msg, fail_msg_len, "%s", Lang::Strings::TTF_WRITE_FAILED);
         return false;
     }
-    // 自校验：复用设备端解析器确认格式可读
+    // Self-check: reuse the on-device parser to confirm the format is readable
     epdfont_t* chk = epdfont_open(out_path);
     if (chk == nullptr || epdfont_glyph_count(chk) != recs.size()) {
         std::snprintf(fail_msg, fail_msg_len, "%s", Lang::Strings::TTF_VERIFY_FAILED);
@@ -470,9 +470,9 @@ bool RenderOneSize(FT_Face face, const std::vector<uint32_t>& cps, int size_px,
     return true;
 }
 
-/** 转换主流程：正常返回，确保 fam/cps/face/lib/job 全部释放（析构 + release）。 */
+/** Main conversion flow: returns normally, ensures fam/cps/face/lib/job are all released (destructors + release). */
 void RunWorker(Job* job) {
-    // 统一出口：保证 face / lib / job 只释放一次。
+    // Single exit: ensure face / lib / job are released exactly once.
     FT_Library lib = nullptr;
     FT_Face face = nullptr;
     auto release = [&]() {
@@ -511,7 +511,7 @@ void RunWorker(Job* job) {
         return;
     }
     if (FT_Init_FreeType(&lib) != 0) {
-        lib = nullptr;  // 半初始化 library 不可 FT_Done_FreeType
+        lib = nullptr;  // A half-initialized library must not be FT_Done_FreeType'd
         Fail(Lang::Strings::TTF_ENGINE_INIT_FAILED);
         release();
         return;
@@ -553,11 +553,11 @@ void Worker(void* arg) {
         Fail(Lang::Strings::TTF_JOB_INVALID);
         ExitWorker();
     }
-    // 转换流程正常返回，栈上 std::string/std::vector 析构在此完成，
-    // 避免 vTaskDeleteWithCaps 不展开 C++ 栈导致 heap 缓冲泄漏。
+    // The conversion flow returns normally, so stack std::string/std::vector destructors run here,
+    // avoiding heap buffer leaks because vTaskDeleteWithCaps does not unwind the C++ stack.
     RunWorker(job);
     s_worker_active.store(false, std::memory_order_release);
-    // 任务栈走 WithCaps 回收（见 xTaskCreatePinnedToCoreWithCaps）。
+    // Task stack is reclaimed via WithCaps (see xTaskCreatePinnedToCoreWithCaps).
     ExitWorker();
 }
 
@@ -618,7 +618,7 @@ bool Start(const char* ttf_path, const char* template_ef_path, const char* out_d
     s_percent.store(0, std::memory_order_release);
     s_io_failed.store(false, std::memory_order_release);
 
-    // 参数顺序：…, core, caps（与 book_open / asst_cam 一致）
+    // Parameter order: ..., core, caps (same as book_open / asst_cam)
     if (xTaskCreatePinnedToCoreWithCaps(Worker, "ttf_conv", kWorkerStack, job, kWorkerPrio, nullptr,
                                         kWorkerCore, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) !=
         pdPASS) {

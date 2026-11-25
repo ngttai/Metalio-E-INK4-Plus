@@ -295,7 +295,7 @@ static lv_obj_t *create_component(lv_obj_t *parent, const cJSON *comp)
         }
     } else if (strcmp(type, "Image") == 0) {
         obj = lv_image_create(parent);
-        /* 透明底：占位勿盖白底；像素由 a2ui_image 以 L8 填入（I1 直显本板不可用） */
+        /* Transparent background: placeholder must not cover with white; pixels filled as L8 by a2ui_image (I1 direct display unavailable on this board) */
         lv_obj_set_style_bg_opa(obj, LV_OPA_TRANSP, 0);
         const cJSON *border = cJSON_GetObjectItemCaseSensitive(comp, "border");
         bool show_border = !cJSON_IsFalse(border);
@@ -579,7 +579,7 @@ static esp_err_t handle_update_components(const cJSON *body)
     if (cJSON_IsString(root)) {
         s_root = find_node(root->valuestring);
         if (s_root) {
-            /* 高度随内容，避免长文被 100% 视口裁切 */
+            /* Height follows content, so long text is not clipped by the 100% viewport */
             lv_obj_set_width(s_root, lv_pct(100));
             lv_obj_set_height(s_root, LV_SIZE_CONTENT);
         }

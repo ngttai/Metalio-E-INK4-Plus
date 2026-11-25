@@ -40,7 +40,7 @@ power_i2c_t MakeBus() {
 void MetalioPower_Init(void) {
     power_i2c_t bus = MakeBus();
 
-    // 电量计先挂上，充电任务依赖 battery_get_bat_* 
+    // Attach the fuel gauge first; the charging task depends on battery_get_bat_* 
     Bq27220Gauge::GetInstance().Begin(&bus);
 
     esp_err_t probe = power_i2c_probe(&bus, CX25601N_I2C_ADDR, POWER_I2C_LOCK_MS);
@@ -97,7 +97,7 @@ bool MetalioPower_SetChargeCurrentMa(int ma) {
         return false;
     }
     s_current_ma.store(ma);
-    // LVGL 栈位于 PSRAM，NVS 写入交给内部 RAM 栈的定时器任务。
+    // The LVGL stack lives in PSRAM, so NVS writes are handed to a timer task with an internal RAM stack.
     esp_timer_stop(s_save_timer);
     return esp_timer_start_once(s_save_timer, 200000) == ESP_OK;
 }

@@ -20,33 +20,33 @@
 
 namespace reader {
 
-// 统一阅读会话：TXT / EPUB / EBOOK，分页、翻页、封面与插图解码。
+// Unified reading session: TXT / EPUB / EBOOK, pagination, page turning, cover and illustration decoding.
 //
-// TXT 大文件策略（真流式）：
-// - 打开先显示当前页；现有排版任务单趟建立 SD 行索引和页索引
-// - 不把全文（无论 GB18030/UTF-8）留在 RAM
-// - CurrentPageData() 按行 seek+读+转码，只物化当前页
-// - 按 \\n 分段：段首两字宽 pad 缩进；源文空行仅分段，不渲染占位行
-// - 顶格章节 TOC（第N章/第N回/数字短章名）与分页同趟扫描，写入 .idx
-// - 换参：当前页即时预览 + 后台全量建索引；预览态可邻页流式翻页（短历史回退）
-// - 索引可缓存到 SD：与 txt 同目录 `<书名>.txt.idx`（书库在 /sdcard/metalio/e-ink/books）
-// - 阅读状态：settings/books 下按书籍相对路径标识保存 .pos（POS3 及可选 TXT 字节锚点），下次打开续读
-//   兼容读 POS1/POS2；写出始终 POS3
+// TXT large-file strategy (true streaming):
+// - On open, show the current page first; the existing layout task builds the SD line index and page index in a single pass
+// - Never keep the full text (GB18030 or UTF-8) in RAM
+// - CurrentPageData() does per-line seek+read+transcode, materializing only the current page
+// - Paragraphs split by \\n: paragraph start indented by a two-character-width pad; blank source lines only split paragraphs, no placeholder lines rendered
+// - Flush-left chapter TOC (Chapter N / Episode N / short numeric chapter names) is scanned in the same pass as pagination and written to .idx
+// - Param change: instant preview of the current page + full index rebuild in background; preview state allows streaming adjacent-page turns (short history back)
+// - Index can be cached on SD: `<book name>.txt.idx` in the same directory as the txt (library at /sdcard/metalio/e-ink/books)
+// - Reading state: .pos saved under settings/books keyed by the book's relative path (POS3 with optional TXT byte anchor), resumed on next open
+//   Reads POS1/POS2 for compatibility; always writes POS3
 //
-// EBOOK：按章 fseek + 分块 zlib；章内图文以 ContentBlock 分页（与 EPUB 同路径）。
-// 段首缩进：去掉源文前导空白，渲染侧 pad_left 两字宽（与 TXT 同策略）。
-// 打开时以索引 flags/uncompressed_total 轻量过滤空章，不再全量解压扫章。
-// 超大章：按物理块/HTML 流解析，分页正文落 SD；内存只保留固定窗口和当前页。
-// 全书页数：打开时只读 .cpg；未命中则先估算，后台只计页扫各章写入缓存；换参后同样后台重算。
-// 后台计页与章节读取串行；UI 导航先取消扫描，再由独立游标异步准备页面。
+// EBOOK: per-chapter fseek + chunked zlib; in-chapter text and images paginated as ContentBlock (same path as EPUB).
+// Paragraph indent: strip leading whitespace from the source; renderer applies a two-character-width pad_left (same strategy as TXT).
+// On open, lightly filter empty chapters using index flags/uncompressed_total, instead of fully decompressing to scan chapters.
+// Huge chapters: parsed by physical block/HTML stream, paginated body text goes to SD; memory keeps only a fixed window and the current page.
+// Whole-book page count: open reads only .cpg; on miss estimate first, background counts pages per chapter and writes the cache; also recomputed in background after param changes.
+// Background page counting and chapter reads are serialized; UI navigation cancels the scan first, then an independent cursor prepares the page asynchronously.
 //
-// 阅读时长（单书）：
-// - 终身累计 reading_seconds_：跨日不清零；仅 Close/Open 边界重置内存，Open 后从 .pos 恢复
-// - 当日 daily_seconds_：按本地日历日（YYYYMMDD）懒换日清零；时钟无效（未对时）不累计当日、不误清盘上日戳
-// - 仅在 UI 判定「可读正文已就绪」后 StartReadingClock；退出前 StopReadingClock / Close 落盘
-// - 进待机由 UI 停钟，退出待机再 Start（避免浅睡墙钟计入阅读时长）
-// - 用 esp_timer 墙钟累加（非每秒 +1），SaveProgress 会先 fold 再写，支持周期性 checkpoint
-// - 换日检查在 Open / fold / Save / Peek 当日路径；不依赖开机扫库
+// Reading duration (per book):
+// - Lifetime total reading_seconds_: not cleared across days; memory reset only at Close/Open boundaries, restored from .pos after Open
+// - Daily daily_seconds_: lazily cleared on local calendar day (YYYYMMDD) rollover; with an invalid clock (unsynced) the day is not accumulated and the on-disk day stamp is not wrongly cleared
+// - StartReadingClock only after the UI decides "readable body is ready"; StopReadingClock / Close persists before exit
+// - On entering standby the UI stops the clock, and Starts again on exit (so light-sleep wall time is not counted as reading time)
+// - Accumulated with esp_timer wall clock (not +1 per second); SaveProgress folds before writing, supporting periodic checkpoints
+// - Day rollover is checked on Open / fold / Save / Peek daily paths; does not depend on a boot-time library scan
 class BookSession {
 public:
     BookSession() = default;
@@ -56,8 +56,8 @@ public:
     BookSession& operator=(const BookSession&) = delete;
 
     /**
-     * @brief 设置分页步进字体及用于安全字距判断的绘制字体
-     * @param glyph_font 完整字形字体；为空时使用分页字体，调用方保证字体在会话使用期间有效
+     * @brief Set the pagination advance font and the draw font used for safe letter-spacing checks
+     * @param glyph_font Full glyph font; if null the pagination font is used; the caller guarantees the font stays valid for the session
      */
     void SetFont(const lv_font_t* font, const lv_font_t* glyph_font = nullptr) {
         font_ = font;
@@ -78,19 +78,19 @@ public:
     }
     lv_coord_t ViewportWidth() const { return physical_w_; }
     lv_coord_t ViewportHeight() const { return physical_h_; }
-    /** @brief 设置字体行框的相对疏密百分比及额外段距，影响分页指纹。 */
+    /** @brief Set the relative line-box density percentage and extra paragraph spacing; affects the pagination fingerprint. */
     void SetLineSpacing(int spacing_percent, lv_coord_t para_gap) {
         line_spacing_percent_ = page_images_mode_ ? 0 : std::clamp(spacing_percent, 0, 100);
         para_gap_ = page_images_mode_ ? 0 : std::max<lv_coord_t>(0, para_gap);
     }
-    /** @brief 设置分页和绘制共享的连续排版参数。 */
+    /** @brief Set continuous layout parameters shared by pagination and drawing. */
     void SetTextStyle(const TextStyle& style) { text_style_ = style; }
-    /** @brief 获取当前会话的排版与绘制参数快照。 */
+    /** @brief Get a snapshot of the current session's layout and drawing parameters. */
     const TextStyle& Style() const { return text_style_; }
     int LineSpacingPercent() const { return line_spacing_percent_; }
     lv_coord_t ParaGap() const { return para_gap_; }
 
-    // 打开过程进度 0–100；可在非 LVGL 线程回调，调用方自行投递 UI。
+    // Open progress 0-100; may be called back on a non-LVGL thread, the caller posts to the UI itself.
     using OpenProgressFn = void (*)(int percent, void* user);
     void SetOpenProgress(OpenProgressFn fn, void* user) {
         progress_fn_ = fn;
@@ -99,14 +99,14 @@ public:
 
     bool Open(const BookInfo& info);
     #ifndef EBOOK_EMULATOR
-    /** @brief 删除书籍及关联数据并更新阅读统计；正在打开或阅读时拒绝删除。 */
+    /** @brief Delete the book and associated data and update reading stats; refuses deletion while opening or reading. */
     static bool DeleteFile(const char* book);
     #endif
     void Close();
-    /** @brief 停钟并提交最终进度快照，避免延迟析构覆盖新会话的进度。 */
+    /** @brief Stop the clock and commit the final progress snapshot, so deferred destruction does not overwrite a new session's progress. */
     bool PrepareClose();
     bool IsOpen() const { return open_; }
-    /** @brief 最近一次打开或正文加载失败的具体原因。 */
+    /** @brief Specific reason for the most recent open or body load failure. */
     BookReadError Error() const { return error_; }
 
     const BookInfo& Info() const { return info_; }
@@ -118,38 +118,38 @@ public:
 
     int PageCount() const;
     int CurrentPage() const;
-    /** 全书页数（TXT=PageCount；章节书=各章页数之和，未就绪时用估算） */
+    /** Whole-book page count (TXT=PageCount; chapter books=sum of chapter page counts, estimated when not ready) */
     int BookPageCount() const;
-    /** 全书当前页 0-based（TXT=CurrentPage；章节书=前章页数之和+章内页） */
+    /** Whole-book current page, 0-based (TXT=CurrentPage; chapter books=sum of previous chapter pages + page in chapter) */
     int BookCurrentPage() const;
-    /** @brief 跳到章内指定页；导航成功后由调用方保存进度。 */
+    /** @brief Jump to the given page in the chapter; the caller saves progress after successful navigation. */
     bool GoToPage(int page);
-    /** @brief 按千分比跳到全书位置；导航成功后由调用方保存进度。 */
+    /** @brief Jump to a whole-book position by per-mille; the caller saves progress after successful navigation. */
     bool GoToReadingProgress(int progress_x10);
-    /** @brief 向后翻页，必要时加载下一章；不自动保存进度。 */
+    /** @brief Turn forward, loading the next chapter if needed; does not save progress automatically. */
     bool NextPage();
-    /** @brief 向前翻页，必要时加载上一章；不自动保存进度。 */
+    /** @brief Turn backward, loading the previous chapter if needed; does not save progress automatically. */
     bool PrevPage();
     enum class NavigationKind {
-        kRefresh, // 重新物化并绘制当前位置
-        kDelta, // 相对页数增量
-        kToc, // 目录项序号
-        kProgress, // 全书进度，千分比
-        kBookmark, // 书签 ID
-        kChapterDelta, // 相对目录项增量
+        kRefresh, // Re-materialize and draw the current position
+        kDelta, // Relative page delta
+        kToc, // TOC entry index
+        kProgress, // Whole-book progress, per-mille
+        kBookmark, // Bookmark ID
+        kChapterDelta, // Relative TOC entry delta
     };
-    /** @brief 在 UI 创建独立导航游标，不读盘；源会话和字体须保留到游标销毁。 */
+    /** @brief Create an independent navigation cursor on the UI without disk reads; the source session and fonts must be kept until the cursor is destroyed. */
     std::unique_ptr<BookSession> CreateNavigationCursor(NavigationKind kind, int& value) const;
-    /** @brief 在工作任务中加载游标索引、执行导航并物化目标页，不修改源会话。 */
+    /** @brief On the worker task, load cursor indexes, navigate and materialize the target page without modifying the source session. */
     bool PrepareNavigation(NavigationKind kind, int value, const std::atomic<bool>* cancelled = nullptr);
     /**
-     * @brief 在 UI 发布游标位置及读取缓存，旧资源交回游标由后台清理。
-     * @return 会话与缓存匹配且发布成功时返回 true。
+     * @brief On the UI, publish the cursor position and read cache; old resources go back to the cursor for background cleanup.
+     * @return true if session and cache match and publishing succeeded.
      */
     bool CommitNavigation(BookSession& cursor);
-    /** 是否还能向后翻（含跨章），不改状态 */
+    /** Whether it can still turn forward (including across chapters), without changing state */
     bool HasNextPage() const;
-    /** 是否还能向前翻（含跨章），不改状态 */
+    /** Whether it can still turn backward (including across chapters), without changing state */
     bool HasPrevPage() const;
 
     const Page* CurrentPageData() const;
@@ -162,157 +162,157 @@ public:
 
     bool LoadPageImage(const std::string& href, int max_w, int max_h, RasterImage& out);
 
-    /** @brief 按资源路径和目标框匹配页图缓存，命中后拷贝到 out，不读盘 */
+    /** @brief Match the page image cache by resource path and target box; on hit copy to out, no disk read */
     bool TryCopyCachedPageImage(const std::string& href, int max_w, int max_h, RasterImage& out) const;
 
-    /** @brief 查询页图缓存并更新使用顺序，不拷贝像素；允许解码任务调用 */
+    /** @brief Query the page image cache and update usage order without copying pixels; callable from the decode task */
     bool HasCachedPageImage(const std::string& href, int max_w, int max_h) const;
-    /** @brief 按当前可用 PSRAM 返回单侧预取张数，上限 10；内存紧张时减少或停取 */
+    /** @brief Return the one-sided prefetch count based on available PSRAM, max 10; reduced or stopped when memory is tight */
     int PageImagePrefetchRadius() const;
-    /** @brief 释放页图缓存，供解码内存不足时回退及资源收尾使用 */
+    /** @brief Release the page image cache, used as fallback when decode memory is insufficient and for resource cleanup */
     void ClearPageImageCache();
-    /** @brief 写入原始页图缓存，按内存预算淘汰旧图；允许解码任务调用 */
+    /** @brief Write a raw page image into the cache, evicting old images per memory budget; callable from the decode task */
     void SetCachedPageImage(const std::string& href, int max_w, int max_h, RasterImage&& img);
 
     int ChapterIndex() const { return chapter_index_; }
     int ChapterCount() const { return chapter_count_; }
 
-    // 统一目录（TXT 解析 TOC / EPUB·EBOOK 章表）。无目录时 Count=0。
+    // Unified TOC (TXT parsed TOC / EPUB, EBOOK chapter table). Count=0 when there is no TOC.
     int TocCount() const;
     const TocEntry* TocAt(int index) const;
-    /** @brief 判断首个目录目标是否位于全书第一页之后 */
+    /** @brief Check whether the first TOC target lies after the first page of the book */
     bool TocStartsAfterFirstPage() const;
-    /** @brief 按书籍语言获取目录首页入口标题，缺少语言声明时按目录文字判断 */
+    /** @brief Get the TOC first-page entry title by book language; without a language declaration, infer from the TOC text */
     const char* TocHomeTitle() const;
-    // 当前阅读位置对应的目录项；无则 -1。
+    // TOC entry for the current reading position; -1 if none.
     int CurrentTocIndex() const;
-    // 跳到目录项起始页（TXT）或 spine/ebook 章。
+    // Jump to the TOC entry's start page (TXT) or spine/ebook chapter.
     bool GoToToc(int index);
-    // 底栏用：当前章名（可能截断）；无目录时返回空串。
+    // For the footer: current chapter name (may be truncated); empty string when there is no TOC.
     std::string CurrentTocTitle() const;
-    // 全书阅读进度 ×10（0–1000，一位小数）。
+    // Whole-book reading progress x10 (0-1000, one decimal place).
     int ReadingProgressX10() const;
 
-    // 单图页面 EPUB / .ebook 整页转图书：适配阅读区域，文字设置不参与排版。
+    // Single-image-page EPUB / .ebook whole-page picture books: fit to the reading area, text settings do not affect layout.
     bool IsPageImagesMode() const { return page_images_mode_; }
 
-    // 窥探 SD 上的 .pos；无有效进度（或旧版无百分比字段）返回 -1；否则 0–1000。
+    // Peek .pos on SD; returns -1 if no valid progress (or old version without percentage field); otherwise 0-1000.
     static int PeekReadingProgressX10(const char* book_path);
-    // 窥探终身累计阅读秒；无 .pos / 旧 POS1 无时长字段返回 0。
+    // Peek lifetime total reading seconds; returns 0 if no .pos / old POS1 without duration field.
     static uint32_t PeekReadingSeconds(const char* book_path);
-    // 窥探单书当日阅读秒；非 POS3、时钟无效、或日戳非今日 → 0（Peek 不改盘）。
+    // Peek a book's daily reading seconds; non-POS3, invalid clock, or day stamp not today -> 0 (Peek does not modify disk).
     static uint32_t PeekReadingDailySeconds(const char* book_path);
 
-    // 一次打开 .pos 取进度/终身/当日（供开机上报等批量路径，避免连开三次）。
+    // Open .pos once to get progress/lifetime/daily (for batch paths such as boot reporting, avoiding three opens).
     struct ProgressPeek {
-        int progress_x10 = -1;       // -1=无有效百分比
+        int progress_x10 = -1;       // -1=no valid percentage
         uint32_t reading_seconds = 0;
-        uint32_t daily_seconds = 0;  // 已按「是否今日」过滤
+        uint32_t daily_seconds = 0;  // Already filtered by "is today"
     };
     static ProgressPeek PeekProgress(const char* book_path);
 
-    // 内存中的终身累计秒（含尚未 fold 的活跃时钟段需先 Stop/Save 才完整）。
+    // In-memory lifetime total seconds (an active clock segment not yet folded needs Stop/Save first to be complete).
     uint32_t ReadingSeconds() const { return reading_seconds_; }
-    // 内存中的当日秒（同上；未 fold 段不计入；换日由 EnsureDailyBucket 处理）。
+    // In-memory daily seconds (same as above; unfolded segments not counted; day rollover handled by EnsureDailyBucket).
     uint32_t ReadingDailySeconds() const { return daily_seconds_; }
 
-    // 开始/停止本段阅读墙钟（幂等）。Stop 会 fold 进终身累计与当日（时钟有效时）。
+    // Start/stop this segment's reading wall clock (idempotent). Stop folds into lifetime total and daily (when the clock is valid).
     void StartReadingClock();
     void StopReadingClock();
-    /** @brief 本段阅读墙钟是否正在累计 */
+    /** @brief Whether this segment's reading wall clock is accumulating */
     bool IsReadingClockActive() const { return reading_clock_active_; }
 
     /**
-     * @brief 提交 POS3 进度快照；合并同书待执行写入，由存储任务落盘。
-     * @return 快照被接纳时返回 true；模拟器直接返回写盘结果。
+     * @brief Commit a POS3 progress snapshot; pending writes for the same book are merged and persisted by the storage task.
+     * @return true if the snapshot was accepted; the simulator returns the disk write result directly.
      */
     bool SaveProgress();
 
-    /** @brief 浅睡卸 SD 前关书/字体相关 FILE*（保留分页与元数据） */
+    /** @brief Close book/font FILE* before unmounting SD for light sleep (keeps pagination and metadata) */
     void DetachSdHandles();
-    /** @brief SD 重挂后重新 fopen 书文件句柄 */
+    /** @brief Re-fopen the book file handle after SD remount */
     bool ReattachSdHandles();
 
-    /** 排版锚点：TXT 使用源字节；章节书优先使用内容块和块内偏移。 */
+    /** Layout anchor: TXT uses source bytes; chapter books prefer content block and in-block offset. */
     struct LayoutAnchor {
         bool valid = false;
         bool txt = false;
         uint32_t txt_byte_off = 0;
-        bool txt_at_para_start = true;  // 锚点行是否为段首（决定首行缩进）
+        bool txt_at_para_start = true;  // Whether the anchor line is a paragraph start (determines first-line indent)
         int chapter = 0;
         int page = 0;
         int page_count = 1;
-        uint32_t source_block = UINT32_MAX, source_offset = 0; // 章节页首的稳定源位置
-        bool source_para_start = true; // 页首是否需要段首缩进
+        uint32_t source_block = UINT32_MAX, source_offset = 0; // Stable source position of the chapter page start
+        bool source_para_start = true; // Whether the page start needs paragraph indent
     };
 
     LayoutAnchor CaptureLayoutAnchor() const;
-    /** @brief 是否仍需后台完成 TXT 索引或当前章节重排 */
+    /** @brief Whether TXT indexing or current chapter relayout still needs to finish in background */
     bool LiveRelayoutPending() const { return live_preview_active_ || chapter_relayout_pending_; }
-    /** @brief 当前章节是否等待按新参数准备首个可读页。 */
+    /** @brief Whether the current chapter is waiting to prepare its first readable page with new params. */
     bool NeedsCurrentPagePreview() const { return chapter_preview_pending_; }
-    /** @brief 当前章节已有新参数预览页，完整分页仍可在后台继续。 */
+    /** @brief The current chapter already has a new-param preview page; full pagination may continue in background. */
     bool HasCurrentPagePreview() const { return !txt_mode_ && live_preview_active_ && !chapter_preview_pending_; }
     void ClearLivePreview();
-    /** @brief TXT 换参后由已有排版任务重建 SD 页表 */
+    /** @brief After a TXT param change, the existing layout task rebuilds the SD page table */
     bool NeedsTxtIndexRebuild() const { return txt_mode_ && !txt_empty_; }
-    /** @brief 章节书换参后先重排当前章，再由已有计页任务更新全书页数 */
+    /** @brief After a chapter-book param change, relayout the current chapter first, then the existing page-count task updates the whole-book page count */
     bool NeedsChapterPageRebuild() const;
-    /** @brief 中止全书计页，保留同一排版下已经完成的章节结果。 */
+    /** @brief Abort whole-book page counting, keeping chapter results already completed under the same layout. */
     void AbortChapterPageTable();
-    /** @brief 排版参数改变时作废全书页表及待发布结果。 */
+    /** @brief Invalidate the whole-book page table and pending results when layout params change. */
     void InvalidateChapterPageTable();
-    /** @brief 请求 TXT 扫描在安全点暂停，返回是否已确认暂停；仅供前台预览导航。 */
+    /** @brief Request the TXT scan to pause at a safe point; returns whether the pause was confirmed; for foreground preview navigation only. */
     bool PauseTxtPaginate();
-    /** @brief 恢复同一次 TXT 扫描，保留文件位置、索引和折行状态。 */
+    /** @brief Resume the same TXT scan, keeping file position, index and line-wrap state. */
     void ResumeTxtPaginate();
-    /** @brief 参数改变或离页时取消 TXT 扫描，使后台任务退出。 */
+    /** @brief Cancel the TXT scan on param change or leaving the page, so the background task exits. */
     void AbortTxtPaginate();
-    /** @brief 待机时取消并阻止后台编排；恢复前须等待旧任务结束。 */
+    /** @brief Cancel and block background layout during standby; must wait for the old task to end before resuming. */
     void SetBackgroundPaused(bool paused);
 
     /**
-     * @brief 在 UI 记录当前内容位置，交由页面任务准备新参数预览
-     * @param anchor_inout 传入可空；成功时写出锚点供 TXT 后台对齐
-     * @return 先保留当前页，后续由现有排版任务调用 FinishLiveRelayout 完成索引或章节重排
+     * @brief Record the current content position on the UI and hand it to the page task to prepare a new-param preview
+     * @param anchor_inout May be null on input; on success writes the anchor for TXT background alignment
+     * @return Keeps the current page first; later the existing layout task calls FinishLiveRelayout to finish the index or chapter relayout
      */
     bool BeginLiveRelayout(LayoutAnchor* anchor_inout);
 
     /**
-     * @brief 在既有排版任务中重建 TXT 索引或当前章，并对齐锚点
-     * @note 期间使用独立 FILE*；允许为前台预览暂停，完成结果经 UI 提交后清除预览。
+     * @brief Rebuild the TXT index or current chapter in the existing layout task and align the anchor
+     * @note Uses an independent FILE* meanwhile; may pause for foreground preview; the preview is cleared after the result is committed via the UI.
      */
     bool FinishLiveRelayout(const LayoutAnchor& anchor);
-    /** @brief 在 UI 任务发布已完成的排版结果，避免后台替换正在显示的页。 */
+    /** @brief Publish completed layout results on the UI task, so the background never replaces the page being displayed. */
     void CommitLiveRelayout(const LayoutAnchor& anchor);
-    /** @brief 在 UI 任务取出有界批次的目录和计页结果，不等待全书编排完成。 */
+    /** @brief Take bounded batches of TOC and page-count results on the UI task, without waiting for whole-book layout to finish. */
     bool PollLayoutProgress();
-    /** @brief 页数仍为扫描前缀推算值，显示时应标记暂估。 */
+    /** @brief Page count is still extrapolated from the scan prefix; should be marked as estimated when displayed. */
     bool PageCountsEstimated() const { return LiveRelayoutPending() || NeedsChapterPageRebuild(); }
     /**
-     * @brief 在工作任务补齐未知章节页数，中止后保留已完成章节供下次续扫。
-     * @note 不改当前 pages_/阅读位置；前台请求中止后异步等待任务结束。
+     * @brief Fill in unknown chapter page counts on the worker task; after abort, completed chapters are kept for the next resume.
+     * @note Does not change the current pages_/reading position; after the foreground requests abort, waits asynchronously for the task to end.
      */
     bool FinishChapterPageTable();
-    /** 打开时：仅尝试 .cpg；未命中则 false（交给后台 FinishChapterPageTable） */
+    /** On open: only try .cpg; on miss returns false (left to background FinishChapterPageTable) */
     bool WarmChapterPageTableFromCache();
 
 private:
     bool CloseSdHandles();
-    const BookSession* navigation_source_ = nullptr; // 后台只读游标的源会话
-    const std::atomic<bool>* navigation_cancelled_ = nullptr; // 仅页面准备期间有效的取消标记
-    bool txt_preview_relayout_pending_ = false; // 换参后的预览交给前台工作任务计算
-    bool navigation_replaced_pages_ = false; // 游标已构建新章节
-    LayoutAnchor navigation_anchor_; // 已发布页面的源位置锚点
-    BookSourcePosition navigation_bookmark_; // 导航请求对应的单个书签位置
+    const BookSession* navigation_source_ = nullptr; // Source session of the background read-only cursor
+    const std::atomic<bool>* navigation_cancelled_ = nullptr; // Cancel flag valid only during page preparation
+    bool txt_preview_relayout_pending_ = false; // Post-param-change preview is computed by the foreground worker task
+    bool navigation_replaced_pages_ = false; // Cursor has built the new chapter
+    LayoutAnchor navigation_anchor_; // Source position anchor of the published page
+    BookSourcePosition navigation_bookmark_; // Single bookmark position for the navigation request
     BookBookmarkStore bookmarks_;
-    // 与永久索引的 6 字节行记录保持一致，可直接窗口读取。
+    // Matches the permanent index's 6-byte line record, so it can be read directly via window.
     struct __attribute__((packed)) TxtLineRef {
         uint32_t off = 0;
         uint16_t len = 0;
     };
 
-    // .pos 解析快照（堆外；Peek/Open 共用，避免三套 fread 分叉）
+    // .pos parse snapshot (off-heap; shared by Peek/Open, avoiding three divergent fread paths)
     struct PosFileData {
         char magic[4] = {};
         uint32_t chapter = 0;
@@ -324,9 +324,9 @@ private:
         uint32_t day_id = 0;
         uint32_t daily_seconds = 0;
         bool has_daily = false;
-        bool has_txt_anchor = false; // 是否有可用的 TXT 源字节锚点
-        uint32_t txt_anchor = 0; // TXT 页首源字节
-        bool txt_para_start = true; // 锚点是否为段落起始
+        bool has_txt_anchor = false; // Whether a usable TXT source byte anchor exists
+        uint32_t txt_anchor = 0; // TXT page-start source byte
+        bool txt_para_start = true; // Whether the anchor is a paragraph start
     };
     enum class PosLoadStatus : int8_t { kMissing = 0, kInvalid = -1, kOk = 1 };
 
@@ -352,21 +352,21 @@ private:
     bool GrowTxtLines(size_t need);
     bool GrowTxtPageStarts(size_t need);
     bool EnsureTxtFile() const;
-    /** @brief 浅睡卸 SD 期间禁止再 fopen，避免句柄在 unmount 前被意外拉回 */
+    /** @brief Forbid fopen while SD is unmounted for light sleep, so handles are not accidentally reopened before unmount */
     mutable bool sd_handles_detached_ = false;
     static std::string TxtIndexPath(const char* txt_path);
     static std::string ProgressPath(const char* book_path);
     static PosLoadStatus LoadPosFile(const char* pos_path, PosFileData& out);
     static PosLoadStatus LoadPosFileOnce(const char* pos_path, PosFileData& out);
-    // 本地日历日 YYYYMMDD；时钟不可信返回 0。
+    // Local calendar day YYYYMMDD; returns 0 if the clock is untrusted.
     static uint32_t LocalCalendarDayId();
-    // 若 day_id 对应今日秒数（时钟有效且日戳匹配）；否则 0。
+    // Today's seconds if day_id is today (clock valid and day stamp matches); otherwise 0.
     static uint32_t DailySecondsIfToday(const PosFileData& data);
     uint32_t FontFingerprint() const;
     bool TryLoadTxtIndex(const char* txt_path, size_t file_size);
     bool SaveTxtIndex(const char* txt_path, size_t file_size, const std::vector<TocEntry>& entries,
                       uint32_t generation) const;
-    // 读 .pos：POS1/2/3；seconds/daily 按版本填充（缺省 0）。
+    // Read .pos: POS1/2/3; seconds/daily filled according to version (default 0).
     bool ReadProgressPos(uint32_t& chapter, uint32_t& page, uint32_t* seconds_out = nullptr,
                          uint32_t* day_id_out = nullptr, uint32_t* daily_out = nullptr);
     void FoldReadingClock();
@@ -383,23 +383,23 @@ private:
     bool FillTxtLivePreview(uint32_t byte_off, bool at_para_start);
     bool SeekTxtPreview(uint32_t byte_off);
 
-    // StreamPaginateTxt 建新目录时指向临时 vector，避免 ClearToc 导致编排中章节标题乱跳
+    // When StreamPaginateTxt builds a new TOC it points to a temp vector, so ClearToc does not make chapter titles jump during layout
     std::vector<TocEntry>* toc_build_ = nullptr;
-    std::atomic<bool> background_paused_{false}; // 待机期间持续阻止后台编排
-    mutable std::mutex layout_progress_mu_; // 只保护小批次交接，不持锁排版或操作 UI
-    std::vector<TocEntry> pending_toc_; // 至多 32 条增量；完成时接管最终目录
-    bool pending_toc_complete_ = false; // 待发布目录为完整快照
-    uint32_t pending_txt_bytes_ = 0, pending_txt_pages_ = 0; // 扫描前缀
-    uint32_t txt_indexed_bytes_ = 0, txt_indexed_pages_ = 0; // UI 已发布的扫描前缀
-    std::atomic<uint32_t> txt_preview_anchor_{0}; // UI 当前页源位置，供扫描任务定位
-    uint32_t pending_anchor_ = 0, pending_anchor_page_ = 0; // 扫描任务定位的当前位置
-    uint32_t indexed_anchor_ = 0, indexed_anchor_page_ = 0; // UI 当前可用的精确页位置
-    std::vector<std::pair<int, uint32_t>> pending_chapter_counts_; // 小批次章节计页结果
-    std::vector<uint32_t> completed_chapter_counts_; // 扫描完成后的全书计页结果
+    std::atomic<bool> background_paused_{false}; // Keep blocking background layout during standby
+    mutable std::mutex layout_progress_mu_; // Protects only small-batch handoff; never holds the lock while laying out or touching UI
+    std::vector<TocEntry> pending_toc_; // At most 32 incremental entries; takes over the final TOC on completion
+    bool pending_toc_complete_ = false; // Pending TOC is a full snapshot
+    uint32_t pending_txt_bytes_ = 0, pending_txt_pages_ = 0; // Scan prefix
+    uint32_t txt_indexed_bytes_ = 0, txt_indexed_pages_ = 0; // Scan prefix already published by the UI
+    std::atomic<uint32_t> txt_preview_anchor_{0}; // UI current page source position, for the scan task to locate
+    uint32_t pending_anchor_ = 0, pending_anchor_page_ = 0; // Current position located by the scan task
+    uint32_t indexed_anchor_ = 0, indexed_anchor_page_ = 0; // Exact page position currently available to the UI
+    std::vector<std::pair<int, uint32_t>> pending_chapter_counts_; // Small-batch chapter page-count results
+    std::vector<uint32_t> completed_chapter_counts_; // Whole-book page-count result after scan completes
 
-    mutable std::atomic<BookReadError> error_{BookReadError::kNone}; // 打开及正文加载错误
+    mutable std::atomic<BookReadError> error_{BookReadError::kNone}; // Open and body load errors
     bool open_ = false;
-    bool close_progress_queued_ = false; // UI 已提交退出快照，后台析构不再保存
+    bool close_progress_queued_ = false; // UI has committed the exit snapshot; background destruction no longer saves
     OpenProgressFn progress_fn_ = nullptr;
     void* progress_user_ = nullptr;
     int last_progress_pct_ = -1;
@@ -407,7 +407,7 @@ private:
     std::string display_title_;
     std::string display_author_;
     const lv_font_t* font_ = nullptr;
-    const lv_font_t* glyph_font_ = nullptr; // 与绘制一致的完整字形边界，步进仍使用分页字体
+    const lv_font_t* glyph_font_ = nullptr; // Full glyph bounds consistent with drawing; advance still uses the pagination font
     bool vertical_writing_ = false;
     lv_coord_t physical_w_ = 440;
     lv_coord_t physical_h_ = 700;
@@ -419,48 +419,48 @@ private:
     lv_coord_t viewport_h_ = 700;
     int line_spacing_percent_ = kReaderLineSpacingPercentDefault;
     lv_coord_t para_gap_ = kReaderParaGapDefault;
-    TextStyle text_style_; // 导航游标复制的排版快照
+    TextStyle text_style_; // Layout snapshot copied by the navigation cursor
 
     std::unique_ptr<EpubDocument> epub_;
     std::unique_ptr<EbookDocument> ebook_;
-    // .ebook 可见章 → 文件章下标（跳过空章）
+    // .ebook visible chapter -> file chapter index (skipping empty chapters)
     std::vector<int> ebook_spine_;
     bool page_images_mode_ = false;
 
-    // TXT：源文件偏移索引 + 按需读盘
+    // TXT: source file offset index + on-demand disk reads
     bool txt_mode_ = false;
     bool txt_as_gb18030_ = false;
     bool txt_empty_ = false;
-    uint32_t txt_work_id_ = 0; // 会话私有索引文件编号，旧会话回收不能删除新索引
+    uint32_t txt_work_id_ = 0; // Session-private index file number; reclaiming an old session cannot delete the new index
     mutable FILE* txt_fp_ = nullptr;
-    BookDiskArray<TxtLineRef> txt_lines_; // SD 行索引，仅缓存固定窗口
+    BookDiskArray<TxtLineRef> txt_lines_; // SD line index, only a fixed window is cached
     size_t txt_lines_len_ = 0;
     size_t txt_lines_cap_ = 0;
-    BookDiskArray<uint32_t> txt_page_first_line_; // SD 页索引，仅缓存固定窗口
+    BookDiskArray<uint32_t> txt_page_first_line_; // SD page index, only a fixed window is cached
     size_t txt_page_count_ = 0;
     size_t txt_page_starts_cap_ = 0;
-    std::atomic<uint32_t> txt_paginate_gen_{0}; // AbortTxtPaginate 递增；StreamPaginateTxt 轮询
+    std::atomic<uint32_t> txt_paginate_gen_{0}; // Incremented by AbortTxtPaginate; polled by StreamPaginateTxt
     enum class TxtScanState : uint8_t {
-        kRunning, // 扫描可继续
-        kPauseRequested, // 前台请求在安全点暂停
-        kPaused, // 后台已让出，保持到前台完成
+        kRunning, // Scan may continue
+        kPauseRequested, // Foreground requested a pause at a safe point
+        kPaused, // Background has yielded, held until foreground finishes
     };
-    mutable std::atomic<TxtScanState> txt_scan_state_{TxtScanState::kRunning}; // 暂停确认与恢复使用同一状态，避免旧确认被复用
+    mutable std::atomic<TxtScanState> txt_scan_state_{TxtScanState::kRunning}; // Pause acknowledge and resume use the same state, so a stale acknowledge is not reused
     mutable Page txt_view_page_;
     mutable int txt_view_index_ = -1;
 
-    // 换参预览先替换当前页；TXT 可流式翻页，章节书随后发布完整分页。
+    // Param-change preview replaces the current page first; TXT can stream page turns, chapter books publish full pagination afterwards.
     bool live_preview_active_ = false;
-    bool chapter_preview_pending_ = false; // 章节首屏由页面任务准备，完整章节随后重建
-    LayoutAnchor chapter_preview_anchor_{}; // 新字号首屏的内容锚点
-    int pending_chapter_anchor_page_ = 0; // 后台完整章节中包含锚点的页码
+    bool chapter_preview_pending_ = false; // Chapter first screen is prepared by the page task; the full chapter is rebuilt afterwards
+    LayoutAnchor chapter_preview_anchor_{}; // Content anchor of the first screen at the new font size
+    int pending_chapter_anchor_page_ = 0; // Page number containing the anchor in the background full chapter
     uint32_t live_preview_byte_off_ = 0;
     bool live_preview_at_para_start_ = true;
-    uint32_t live_preview_next_off_ = 0; // 下一页字节锚点（页满未消费处）
+    uint32_t live_preview_next_off_ = 0; // Next-page byte anchor (where the full page stopped consuming)
     bool live_preview_next_at_para_start_ = true;
     bool live_preview_has_next_ = false;
     Page live_preview_page_;
-    // ponytail: 预览上一页靠短历史；上限内可回退，超出只能停在栈底
+    // ponytail: preview previous page relies on short history; can go back within the limit, beyond that stays at stack bottom
     static constexpr size_t kLivePreviewHistMax = 48;
     struct LivePreviewHistEnt {
         uint32_t byte_off = 0;
@@ -468,44 +468,44 @@ private:
     };
     std::vector<LivePreviewHistEnt> live_preview_hist_;
 
-    BookPageStore pending_pages_; // 后台构建完成后由 UI 发布
-    BookPageStore pages_; // 分页正文落 SD，内存保留当前及相邻页
+    BookPageStore pending_pages_; // Published by the UI after background build completes
+    BookPageStore pages_; // Paginated body text on SD; memory keeps the current and adjacent pages
     int page_index_ = 0;
     int chapter_index_ = 0;
     int chapter_count_ = 1;
-    // 各章页数（与 PageCount 同口径）；ready 后 BookPageCount 为真实全书页
+    // Page count per chapter (same basis as PageCount); after ready, BookPageCount is the real whole-book page count
     std::vector<uint32_t> chapter_page_counts_;
-    std::vector<uint32_t> chapter_scan_counts_; // 计页任务独占的可恢复进度，完成后转交 UI
-    bool chapter_scan_reset_ = true; // 由 layout_progress_mu_ 保护，下次扫描清空旧排版进度
+    std::vector<uint32_t> chapter_scan_counts_; // Resumable progress owned exclusively by the page-count task, handed to UI on completion
+    bool chapter_scan_reset_ = true; // Protected by layout_progress_mu_; the next scan clears old layout progress
     std::atomic<bool> chapter_pages_ready_{false};
-    bool chapter_relayout_pending_ = false; // 当前章待现有排版任务重排
-    std::atomic<uint32_t> chapter_pages_gen_{0}; // 中止或重排递增；后台写回时拒绝过期结果
-    // 后台计页与翻页 LoadChapter 串行，避免 ebook/epub 文件句柄竞态
+    bool chapter_relayout_pending_ = false; // Current chapter waits for relayout by the existing layout task
+    std::atomic<uint32_t> chapter_pages_gen_{0}; // Incremented on abort or relayout; background writeback rejects stale results
+    // Background page counting and page-turn LoadChapter are serialized, avoiding ebook/epub file handle races
     mutable std::mutex chapter_io_mu_;
 
-    // TXT 解析目录；EPUB 保存原生目录，首项目标页用于首页入口判断；EBOOK 保存章标题。
+    // TXT parsed TOC; EPUB keeps the native TOC, with the first entry's target page used for the home entry check; EBOOK keeps chapter titles.
     std::vector<TocEntry> toc_;
-    std::vector<BookSourcePosition> epub_toc_positions_; // 原生目录映射到稳定正文块，随导航游标发布
+    std::vector<BookSourcePosition> epub_toc_positions_; // Native TOC mapped to stable body blocks, published with the navigation cursor
 
     RasterImage cover_;
     bool cover_tried_ = false;
 
     struct CachedPageImage {
-        std::string href; // 书内资源路径
-        int max_w = 0, max_h = 0; // 解码目标框
-        RasterImage image; // 保留原始 L8，不写入显示压暗结果
+        std::string href; // In-book resource path
+        int max_w = 0, max_h = 0; // Decode target box
+        RasterImage image; // Keep the original L8; do not write the display-darkened result
     };
     size_t PageImageCacheBudgetLocked() const;
-    mutable std::mutex page_image_cache_mu_; // 仅保护图片缓存，不持锁读盘或解码
-    mutable std::vector<CachedPageImage> cached_page_images_; // 从久未使用到最近使用排列
+    mutable std::mutex page_image_cache_mu_; // Protects only the image cache; never holds the lock while reading disk or decoding
+    mutable std::vector<CachedPageImage> cached_page_images_; // Ordered from least recently used to most recently used
 
-    // 终身累计阅读秒；仅 Close/Open 边界重置内存，Open 后从 .pos 恢复
+    // Lifetime total reading seconds; memory reset only at Close/Open boundaries, restored from .pos after Open
     uint32_t reading_seconds_ = 0;
-    // 单书当日秒 + 对应本地日戳（YYYYMMDD；0=未知/未对时）
+    // Per-book daily seconds + corresponding local day stamp (YYYYMMDD; 0=unknown/unsynced)
     uint32_t daily_seconds_ = 0;
     uint32_t reading_day_id_ = 0;
     bool reading_clock_active_ = false;
-    int64_t reading_clock_since_us_ = 0;  // esp_timer_get_time()，仅 active 时有效
+    int64_t reading_clock_since_us_ = 0;  // esp_timer_get_time(), valid only while active
 };
 
 }  // namespace reader

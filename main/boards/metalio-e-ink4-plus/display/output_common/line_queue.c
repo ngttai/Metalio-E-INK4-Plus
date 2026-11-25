@@ -26,7 +26,7 @@ LineQueue_t lq_init(int queue_len, int element_size) {
     queue.bufs = calloc(queue.size, sizeof(uint8_t*));
     assert(queue.bufs != NULL);
 
-    // 短队列（流式预填）只放 INTERNAL，不够直接 assert
+    // Short queue (streaming prefill) uses INTERNAL only, assert directly if insufficient
     size_t line_q_bytes = 0;
     for (int i = 0; i < queue.size; i++) {
         queue.bufs[i] = heap_caps_aligned_alloc(16, elem_buf_size, MALLOC_CAP_INTERNAL);

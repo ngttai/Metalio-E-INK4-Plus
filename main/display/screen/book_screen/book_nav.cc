@@ -58,14 +58,14 @@ int after_absolute_delta = 0;
 uint32_t generation = 0;
 int64_t requested_us = 0;
 int64_t idle_after_us = 0;
-bool page_work_busy = false; // 仅由 UI 调度任务读写
-uint32_t page_work_generation = 0; // 在途页面任务接受时的代次
-int pending_direction = 0; // 合并导航后保留到实际正文发布的移动方向
-std::array<std::unique_ptr<ReaderPageResult>, 2> prefetched; // 当前显示页之外最多保留两页
-std::unique_ptr<ReaderPageResult> cached_completion; // 缓存命中沿用正常导航发布流程
-unsigned prefetch_attempted = 0; // 当前页已尝试的前向距离，避免末页或失败时重复预取
-bool prefetching = false, discard_prefetch = false; // 单个在途页面任务的预取状态
-int prefetch_value = 0; // 在途预取距当前页的距离
+bool page_work_busy = false; // Read and written only by the UI scheduling task
+uint32_t page_work_generation = 0; // Generation when the in-flight page task was accepted
+int pending_direction = 0; // Move direction kept after merged navigation until the body is actually published
+std::array<std::unique_ptr<ReaderPageResult>, 2> prefetched; // Keep at most two pages besides the currently displayed one
+std::unique_ptr<ReaderPageResult> cached_completion; // Cache hits reuse the normal navigation publish flow
+unsigned prefetch_attempted = 0; // Forward distances already tried for the current page, avoiding repeated prefetch at the last page or on failure
+bool prefetching = false, discard_prefetch = false; // Prefetch state of the single in-flight page task
+int prefetch_value = 0; // Distance of the in-flight prefetch from the current page
 
 bool SameReaderPosition(const reader::BookSession::LayoutAnchor& a,
                         const reader::BookSession::LayoutAnchor& b) {
@@ -82,7 +82,7 @@ size_t PrefetchBytes() {
 bool CanPrefetchReaderPage() {
     const auto& st = Book_State();
     const size_t frame = size_t(std::max<int>(0, st.reader.viewport_w)) * std::max<int>(0, st.reader.viewport_h);
-    constexpr size_t reserve = 2 * 1024 * 1024; // 与阅读页图预算一致，保留解码及其他业务余量
+    constexpr size_t reserve = 2 * 1024 * 1024; // Matches the reader page image budget, leaving headroom for decoding and other work
     const size_t free = heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     const size_t available = free + PrefetchBytes();
     const size_t budget = available > reserve ? std::min({frame * 2, available / 2, available - reserve}) : 0;
@@ -236,7 +236,7 @@ void PollReaderPageWork() {
                 ReaderAutoTurnPageMoved();
                 pending_direction = moved;
             }
-            // 跨章游标可能持有独立分页文件，只有同章提交才能接续原预取链。
+            // A cross-chapter cursor may hold a separate pagination file; only same-chapter commits can continue the original prefetch chain.
             if (result->kind == Kind::kDelta && result->value == 1 && moved > 0 &&
                 old_position.chapter == position.chapter) {
                 prefetched[0] = std::move(prefetched[1]);
@@ -268,7 +268,7 @@ void PollReaderPageWork() {
                 result->kind == Kind::kBookmark ? Lang::Strings::BOOK_BOOKMARK_LOCATE_FAILED : Lang::Strings::BOOK_PAGE_LOAD_FAILED);
             ready.reset();
             if (!pending && pending_direction != 0) {
-                // 合并导航后的目标失败时，补画此前已成功提交的位置，仅重试一次。
+                // When the target after merged navigation fails, redraw the previously committed position, retrying only once.
                 pending_direction = 0;
                 RequestRenderReaderPage();
             }
@@ -341,7 +341,7 @@ void PollReaderPageWork() {
         idle_after_us = INT64_MAX;
     }
     if (!pending || !st.reader.session || !st.reader.content || st.reader.standby_paused || st.reader.deferred_cleanup) return;
-    // 章节预览只有当前页；保留导航请求，待新页表发布后再定位。
+    // Chapter preview has only the current page; keep the navigation request and locate after the new page table is published.
     if (st.reader.session->HasCurrentPagePreview()) return;
     if (st.reader.opening.load() || st.reader.chapter_pages_busy.load() ||
         st.reader.page_image_busy.load() || page_work_busy || BookFontReloadBusy() ||
@@ -408,7 +408,7 @@ void DetachReadBodyInput(lv_obj_t* obj) {
         return;
     }
     lv_obj_remove_event_cb(obj, OnReadContentClicked);
-    // 正文整页热区：进目录/设置后须摘掉，否则空白处仍早震
+    // Full-page body hot zone: must be removed after entering TOC/settings, otherwise blank areas still vibrate early
     HapticDetachClick(obj);
 }
 
@@ -418,7 +418,7 @@ void AttachReadBodyInput(lv_obj_t* obj) {
     }
     DetachReadBodyInput(obj);
     lv_obj_add_flag(obj, LV_OBJ_FLAG_CLICKABLE);
-    // 页内热区：touch_feed 按下早震；业务回调里勿再 Pulse
+    // In-page hot zone: touch_feed vibrates early on press; do not Pulse again in the business callback
     HapticAttachClick(obj);
     lv_obj_add_event_cb(obj, OnReadContentClicked, LV_EVENT_CLICKED, nullptr);
 }
@@ -432,7 +432,7 @@ bool QueueReaderPageTurn(int dir) {
 }
 
 void GoHomeFromBookAsync(void* /*user_data*/) {
-    // 勿在此 Reset detail_cover：旧详情屏可能仍引用 dsc，等 DELETE 回调再清
+    // Do not Reset detail_cover here: the old detail screen may still reference dsc; clear it in the DELETE callback
     CancelDetailCoverLoad();
     ScreenRequestBack();
 }
@@ -446,7 +446,7 @@ void FinishDeferredCleanup() {
     if (!st.reader.deferred_cleanup) {
         return;
     }
-    // worker 仍可能握着 session/font_ 计宽：busy 未清不得释字体
+    // The worker may still hold session/font_ for width measurement: do not free the font until busy is cleared
     if (ReaderWorkersBusy()) return;
     if (!RetireReaderSession()) return;
     st.reader.deferred_cleanup = false;
@@ -486,7 +486,7 @@ bool ReaderWorkersBusy() {
            st.reader.page_image_busy.load() || page_work_busy || BookFontReloadBusy();
 }
 
-// 阅读相关 worker 占线时打一条，便于串口对照「点了继续阅读却无 StartOpenWorker」
+// Log once when a reading-related worker is busy, to check on the serial console "tapped Continue Reading but no StartOpenWorker"
 void WarnReaderWorkersBusy(const char* where) {
     auto& st = Book_State();
     if (!ReaderWorkersBusy()) {
@@ -501,7 +501,7 @@ void WarnReaderWorkersBusy(const char* where) {
              st.shelf.selected);
 }
 
-// 导航确定执行后清理当前正文；等待或取消导航时保留活动页面的会话和字库。
+// Clean up the current body once navigation is confirmed; when navigation waits or is canceled, keep the active page's session and font library.
 void ReleaseReaderForSystemHome() {
     auto* read_scr = Book_State().reader.read_scr;
     if (read_scr != nullptr && read_scr == lv_screen_active()) {
@@ -582,7 +582,7 @@ void ReleaseReaderSessionForLeave() {
 
 lv_obj_t* ResumeReaderScreen() {
     auto& st = Book_State();
-    // 解析尚未结束 / 后台计页未结束：退回书库，避免与 worker 抢 session/font
+    // Parsing not finished / background page counting not finished: go back to the library to avoid fighting the worker for session/font
     if (ReaderWorkersBusy()) {
         WarnReaderWorkersBusy("ResumeReaderScreen");
         return BookScreen::Create();
@@ -611,7 +611,7 @@ static lv_obj_t* ResumeReadingSettings() {
     auto& st = Book_State();
     if (!ReaderWorkersBusy()) FinishDeferredCleanup();
     if (ReaderWorkersBusy() || st.reader.deferred_cleanup) {
-        // 快速退出壁纸时，等待旧会话的工作任务收尾，再恢复正文与设置。
+        // When quickly exiting wallpaper, wait for the old session's worker task to finish before restoring the body and settings.
         auto* screen = lv_obj_create(nullptr);
         Book_DisableScroll(screen);
         Book_ShowMessage(screen, Lang::Strings::BOOK_LOADING, Book_ListFont());
@@ -658,7 +658,7 @@ void RequestOpenAssistantFromReader() {
     }
 }
 
-// 回调统一经 UI 邮箱执行；投递失败时上下文仍由调用方持有。
+// Callbacks all run via the UI mailbox; on post failure the context is still owned by the caller.
 bool BookLvAsync(void (*cb)(void*), void* user_data) {
     const bool ok = ScreenLvAsync(cb, user_data);
     if (!ok) ESP_LOGW(TAG, "book UI queue rejected callback=%p", reinterpret_cast<void*>(cb));
@@ -696,7 +696,7 @@ void EnsureBookPaintFns() {
     }
 }
 
-// 页码已同步改完后调用：序号合并，积压回调跳过已画过的序号。
+// Call after page numbers are synchronously updated: sequence numbers are merged, backlogged callbacks skip already drawn sequences.
 void RequestRenderBookshelfPage(bool screen_change) {
     if (screen_change) Book_State().shelf.screen_change_pending.store(true);
     EnsureBookPaintFns();
@@ -713,7 +713,7 @@ void RequestRenderTocList() {
     ScreenPaintCoalesceRequest(&s_toc_paint);
 }
 
-// 设置卡状态已改完：与正文翻页同形，按下中只记序号，抬起后一次刷最终态
+// Settings card state updated: same as body page turns, only record the sequence while pressed, refresh the final state once after release
 void RequestSettingsSheetPaint() {
     EnsureBookPaintFns();
     ScreenPaintCoalesceRequest(&s_settings_sheet_paint);
@@ -727,7 +727,7 @@ void AsyncHideReadChrome(void* /*user_data*/) {
     ESP_LOGI(TAG, "async HideReadChrome done");
 }
 
-// BOOT 短按：正文弹出/收起悬浮排版卡片（须 LVGL 任务，禁止 touch_feed 同步改树）。
+// BOOT short press: show/hide the floating layout card over the body (must be on the LVGL task; touch_feed must not modify the tree synchronously).
 void ToggleReadSettingsSheetAsync(void* /*user_data*/) {
     if (CloseBookmarkMessage()) return;
     auto& st = Book_State();
@@ -745,11 +745,11 @@ void ToggleReadSettingsSheetAsync(void* /*user_data*/) {
         ShowReadSettingsSheet();
         return;
     }
-    // kToc 目录整页不是悬浮卡片，BOOT 短按不切换
+    // The kToc full-page TOC is not a floating card; BOOT short press does not toggle it
     ESP_LOGI(TAG, "async ToggleReadSettingsSheet -> no-op (toc)");
 }
 
-// 盖板 vk_prev：选动作页退回九宫格（须 LVGL 任务，勿在 touch_feed 同步 clean）。
+// Cover vk_prev: go back from the action page to the 3x3 grid (must be on the LVGL task; do not clean synchronously in touch_feed).
 void AsyncTapZonePickBack(void* /*user_data*/) {
     auto& st = Book_State();
     if (st.tap.tap_zone_ui != BookUiState::TapZoneUi::kPick) {
@@ -760,7 +760,7 @@ void AsyncTapZonePickBack(void* /*user_data*/) {
     TapZonesRebuildContent();
 }
 
-// 盖板 vk_prev：关闭触摸分区浮层。
+// Cover vk_prev: close the touch zone overlay.
 void AsyncTapZonesPanelClose(void* /*user_data*/) {
     TapZonesPanelClose();
     RequestSettingsSheetPaint();
@@ -773,21 +773,21 @@ void ClearDetailCoverUiPtrs() {
     st.detail.detail_meta_lbl = nullptr;
 }
 
-// 作废进行中的文件内封面补全；须在 LVGL 任务调用。
+// Invalidate in-progress in-file cover completion; must be called on the LVGL task.
 void CancelDetailCoverLoad() {
     auto& st = Book_State();
     st.detail.detail_cover_token.fetch_add(1);
     ClearDetailCoverUiPtrs();
 }
 
-// 作废列表/目录封面补全；须在清槽/离页前调用。
+// Invalidate list/TOC cover completion; must be called before clearing slots/leaving the page.
 void CancelListCoverFill() {
     auto& st = Book_State();
     st.shelf.list_cover_token.fetch_add(1);
     st.shelf.list_cover_pending.clear();
 }
 
-// 作废正文插图后台解码；翻页 clean 前调用。
+// Invalidate background decoding of body illustrations; call before the page-turn clean.
 void CancelPageImageLoad() {
     auto& st = Book_State();
     st.reader.page_image_abort.store(true, std::memory_order_relaxed);

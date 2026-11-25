@@ -2,9 +2,9 @@
 
 #include "lvgl.h"
 
-// 设置 → 测试 → 触摸测试：全屏测点，点图标消失；固定点测完后进入随机点。
+// Settings -> Test -> Touch test: full-screen test points, a point disappears when tapped; random points follow after the fixed points.
 class SettingsTestTouchScreen {
 public:
-    /** @brief 创建触摸测试页 */
+    /** @brief Create the touch test page */
     static lv_obj_t* Create();
 };

@@ -7,58 +7,58 @@
 #include <esp_timer.h>
 
 /**
- * @brief 前光驱动方式
+ * @brief Frontlight drive mode
  */
 enum class FrontlightDriveMode {
-    kPwm = 0, // LEDC PWM 调光（默认）
-    kGpio,    // GPIO 高低电平开关（亮度>0 为开）
+    kPwm = 0, // LEDC PWM dimming (default)
+    kGpio,    // GPIO high/low on/off (on when brightness>0)
 };
 
 /**
- * @brief 前光色温通道组合
+ * @brief Frontlight color temperature channel combination
  */
 enum class FrontlightCct {
-    kWarm = 0, // 仅暖
-    kCool,     // 仅冷
-    kBoth,     // 冷暖同开
-    kOff,      // 全关
+    kWarm = 0, // Warm only
+    kCool,     // Cool only
+    kBoth,     // Cool and warm both on
+    kOff,      // All off
 };
 
 /**
- * @brief 双路前光（冷/暖）单例：PWM 或 GPIO 驱动，亮度 0–100 梯度变化
+ * @brief Dual-channel frontlight (cool/warm) singleton: PWM or GPIO drive, brightness 0-100 ramped
  */
 class Frontlight {
 public:
     /**
-     * @brief 获取单例
+     * @brief Get the singleton
      */
     static Frontlight& GetInstance();
 
     /**
-     * @brief 初始化硬件，默认 PWM、关闭、亮度 0
-     * @param cool_pin 冷光 EN/PWM 脚
-     * @param warm_pin 暖光 EN/PWM 脚
-     * @param freq_hz PWM 频率 Hz，仅 PWM 模式使用
-     * @return true 成功；已初始化则直接返回 true
+     * @brief Initialize hardware, default PWM, off, brightness 0
+     * @param cool_pin Cool light EN/PWM pin
+     * @param warm_pin Warm light EN/PWM pin
+     * @param freq_hz PWM frequency in Hz, PWM mode only
+     * @return true on success; returns true directly if already initialized
      */
     bool Init(gpio_num_t cool_pin, gpio_num_t warm_pin, uint32_t freq_hz = 20000);
 
     /**
-     * @brief 关闭输出并释放 GPIO/LEDC，可再次 Init
+     * @brief Turn off output and release GPIO/LEDC; Init may be called again
      */
     void Deinit();
 
-    /** @brief 暂缓物理输出但保留亮度和色温，解除后应用当前状态 */
+    /** @brief Defer physical output while keeping brightness and color temperature; the current state is applied when released */
     void SetOutputDeferred(bool deferred);
 
     /**
-     * @brief 切换 PWM / GPIO 驱动；保持当前亮度与色温
-     * @param mode 目标驱动方式
+     * @brief Switch PWM / GPIO drive; keep current brightness and color temperature
+     * @param mode Target drive mode
      */
     void SetDriveMode(FrontlightDriveMode mode);
 
     /**
-     * @brief 当前驱动方式
+     * @brief Current drive mode
      */
     FrontlightDriveMode drive_mode() const {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -66,22 +66,22 @@ public:
     }
 
     /**
-     * @brief 从 NVS 恢复亮度（默认 40，范围 0–100）；瞬时到位，不走渐变
+     * @brief Restore brightness from NVS (default 40, range 0-100); applied instantly, no ramp
      */
     void RestoreBrightness();
 
-    /** @brief 恢复界面亮度目标，不开启硬件输出 */
+    /** @brief Restore the UI brightness target without enabling hardware output */
     void PrepareBrightnessRestore();
 
     /**
-     * @brief 设置目标亮度（0–100），经定时器逐步过渡
-     * @param brightness 目标亮度
-     * @param permanent true 时写入 NVS
+     * @brief Set target brightness (0-100), transitioned gradually by a timer
+     * @param brightness Target brightness
+     * @param permanent Write to NVS when true
      */
     void SetBrightness(uint8_t brightness, bool permanent = false);
 
     /**
-     * @brief 当前亮度（渐变过程中的瞬时值）
+     * @brief Current brightness (instantaneous value during the ramp)
      */
     uint8_t brightness() const {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -89,7 +89,7 @@ public:
     }
 
     /**
-     * @brief 目标亮度
+     * @brief Target brightness
      */
     uint8_t target_brightness() const {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -97,30 +97,30 @@ public:
     }
 
     /**
-     * @brief 设置色温通道组合，立即按当前亮度输出
-     * @param cct 暖 / 冷 / 同开 / 关
+     * @brief Set the color temperature channel combination, output immediately at the current brightness
+     * @param cct Warm / cool / both / off
      */
     void SetCct(FrontlightCct cct);
 
     /**
-     * @brief 设置冷暖混光比例，0 为纯冷光、50 为冷暖同开、100 为纯暖光
-     * @param percent 暖光比例，范围 0–100
+     * @brief Set the cool/warm mix ratio: 0 pure cool, 50 both on, 100 pure warm
+     * @param percent Warm light ratio, range 0-100
      */
     void SetWarmth(uint8_t percent);
 
-    /** @brief 获取冷暖混光比例，关闭前光时仍保留该比例 */
+    /** @brief Get the cool/warm mix ratio; the ratio is kept even when the frontlight is off */
     uint8_t warmth() const {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
         return warmth_;
     }
 
     /**
-     * @brief 暖 → 冷 → 同开 → 关 → 暖
+     * @brief Warm → cool → both → off → warm
      */
     void ToggleCct();
 
     /**
-     * @brief 当前色温组合
+     * @brief Current color temperature combination
      */
     FrontlightCct cct() const {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -128,12 +128,12 @@ public:
     }
 
     /**
-     * @brief 立即关输出（停渐变、亮度置 0），保留 PWM/GPIO 驱动挂接，供待机/浅睡关光
+     * @brief Turn off output immediately (stop ramp, brightness to 0), keep PWM/GPIO drive attached, for turning off light in standby/light sleep
      */
     void ForceAllLow();
 
     /**
-     * @brief 是否已初始化
+     * @brief Whether initialized
      */
     bool initialized() const {
         std::lock_guard<std::recursive_mutex> lock(mutex_);
@@ -141,8 +141,8 @@ public:
     }
 
 private:
-    mutable std::recursive_mutex mutex_; // 保护 UI、亮度定时器与电源任务的共享状态
-    bool output_deferred_ = false; // 启动电源复位完成前禁止物理输出
+    mutable std::recursive_mutex mutex_; // Protects state shared by UI, brightness timer and power task
+    bool output_deferred_ = false; // Physical output is forbidden until the startup power reset completes
     Frontlight();
     ~Frontlight();
     Frontlight(const Frontlight&) = delete;
@@ -153,15 +153,15 @@ private:
     bool SetupHardware();
     void TeardownHardware();
 
-    esp_timer_handle_t transition_timer_ = nullptr; // 亮度梯度定时器
-    gpio_num_t cool_pin_ = GPIO_NUM_NC;             // 冷光脚
-    gpio_num_t warm_pin_ = GPIO_NUM_NC;             // 暖光脚
-    uint32_t freq_hz_ = 20000;                      // PWM 频率
-    FrontlightDriveMode drive_mode_ = FrontlightDriveMode::kPwm; // 驱动方式
-    FrontlightCct cct_ = FrontlightCct::kOff;       // 色温组合（默认关）
-    uint8_t warmth_ = 50;                          // 暖光比例，中心档保持双路原有输出上限
-    uint8_t brightness_ = 0;                        // 当前亮度
-    uint8_t target_brightness_ = 0;                 // 目标亮度
-    int8_t step_ = 1;                               // 每拍步进
-    bool initialized_ = false;                      // 已初始化
+    esp_timer_handle_t transition_timer_ = nullptr; // Brightness ramp timer
+    gpio_num_t cool_pin_ = GPIO_NUM_NC;             // Cool light pin
+    gpio_num_t warm_pin_ = GPIO_NUM_NC;             // Warm light pin
+    uint32_t freq_hz_ = 20000;                      // PWM frequency
+    FrontlightDriveMode drive_mode_ = FrontlightDriveMode::kPwm; // Drive mode
+    FrontlightCct cct_ = FrontlightCct::kOff;       // Color temperature combination (default off)
+    uint8_t warmth_ = 50;                          // Warm light ratio; the center setting keeps the original dual-channel output cap
+    uint8_t brightness_ = 0;                        // Current brightness
+    uint8_t target_brightness_ = 0;                 // Target brightness
+    int8_t step_ = 1;                               // Step per tick
+    bool initialized_ = false;                      // Initialized
 };

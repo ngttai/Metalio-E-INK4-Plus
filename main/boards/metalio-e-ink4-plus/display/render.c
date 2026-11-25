@@ -401,7 +401,7 @@ void epd_renderer_init(enum EpdInitOptions options) {
     if (display != NULL && display->bus_width == 16) {
         queue_len = max(queue_len, 64);
     }
-    // 每线程保留 127 个可用槽，两线程共同承担 192 行预填及扫描抖动。
+    // Each thread keeps 127 usable slots; the two threads jointly cover the 192-line prefill and scan jitter.
     queue_len = max(queue_len, 128);
     ESP_LOGD("epd", "line queue len=%d threads=%d (stream prefill)", queue_len, NUM_RENDER_THREADS);
 
@@ -430,7 +430,7 @@ void epd_renderer_init(enum EpdInitOptions options) {
             "epd_prep",
             EPD_PREP_STACK_BYTES,
             (void*)i,
-            configMAX_PRIORITIES - 1, // 流式短队列：feed 必须压过 WiFi 等，否则易欠载
+            configMAX_PRIORITIES - 1, // Streaming short queue: feed must outrank WiFi etc., otherwise underrun is likely
             &render_context.feed_tasks[i],
             i,
             MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT

@@ -21,7 +21,7 @@ namespace settings_test_cell_detail {
 
 constexpr const char* kTag = "SettingsTestCell";
 
-// 手册：AT+ECPING="url",number,size,delay(ms)
+// Manual: AT+ECPING="url",number,size,delay(ms)
 constexpr int kPingCount = 3;
 constexpr int kPingSize = 32;
 constexpr int kPingDelayMs = 15000;
@@ -406,7 +406,7 @@ bool RunEcpingTest(Nt26Board* nt26, char* detail, size_t detail_len) {
         return true;
     }
 
-    // PING 超时/失败后再探活并重试一次（避免偶发 AT 通道未唤醒）
+    // After PING timeout/failure, probe again and retry once (avoids an occasionally un-woken AT channel)
     char alive_detail[32];
     if (!EnsureModemAlive(nt26, alive_detail, sizeof(alive_detail))) {
         return false;

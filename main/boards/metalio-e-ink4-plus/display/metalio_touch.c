@@ -1,6 +1,6 @@
 /**
  * @file metalio_touch.c
- * @brief FT6336U：GPIO INT 下降沿唤醒 feed；按下期间 10ms 续采
+ * @brief FT6336U: GPIO INT falling edge wakes feed; resample every 10ms while pressed
  */
 
 #include "metalio_touch.h"
@@ -42,13 +42,13 @@ static metalio_touch_sample_cb_t s_sample_cb = NULL;
 
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 static metalio_touch_point_t s_ui_pt = {};
-static bool s_ui_pressed = false;       // 芯片侧：屏内仍按着
-static bool s_ui_seen = false;          // 本次按下是否已被 indev 读到
-static bool s_replay_press = false;     // 短按整段错过：下一次 read 回放 PRESSED
-static bool s_replay_release = false;   // 回放 PRESSED 后还需一次 RELEASED
+static bool s_ui_pressed = false;       // Chip side: still pressed on the screen
+static bool s_ui_seen = false;          // Whether this press has been read by indev
+static bool s_replay_press = false;     // Short press missed entirely: replay PRESSED on the next read
+static bool s_replay_release = false;   // After replaying PRESSED, one RELEASED is still needed
 static bool s_ui_suppress = false;
-static volatile int s_feed_pause_depth = 0; // 待机 / 落墨嵌套暂停（ISR 只读）
-static bool s_finger_down = false; // feed 侧：芯片报有触点
+static volatile int s_feed_pause_depth = 0; // Nested pause for standby / ink drawing (ISR read-only)
+static bool s_finger_down = false; // Feed side: chip reports a touch point
 static uint32_t s_samples, s_read_errors, s_irq_count;
 static int s_last_read_error;
 static int s_last_raw_x, s_last_raw_y;
@@ -120,7 +120,7 @@ static void IRAM_ATTR touch_isr(void* /*arg*/) {
     }
 }
 
-/** 仅清 LVGL 边沿；保留 s_finger_down，否则盖板键每拍 suppress 会停采、松手收不到 */
+/** Clear only LVGL edges; keep s_finger_down, otherwise per-tick suppress from cover keys stops sampling and release is never received */
 static void clear_ui_press_locked(void) {
     s_ui_pressed = false;
     s_ui_seen = false;
@@ -133,7 +133,7 @@ static void publish_ui(bool pressed, int lx, int ly, int raw_x, int raw_y) {
     if (s_ui_suppress) {
         s_ui_pressed = false;
         s_ui_seen = false;
-        // 盖板键占用：丢弃未完成的屏内回放，避免键抬起后误点 UI
+        // Cover key in use: drop unfinished on-screen replay to avoid accidental UI taps after the key is released
         s_replay_press = false;
         s_replay_release = false;
     } else if (pressed) {
@@ -144,14 +144,14 @@ static void publish_ui(bool pressed, int lx, int ly, int raw_x, int raw_y) {
         if (!s_ui_pressed) {
             s_ui_pt.start_x = lx;
             s_ui_pt.start_y = ly;
-            // 新按下：清掉上一拍残留回放，等本拍被读或抬起时再排队
+            // New press: clear leftover replay from the previous tick, queue again once this tick is read or released
             s_ui_seen = false;
             s_replay_press = false;
             s_replay_release = false;
         }
         s_ui_pressed = true;
     } else {
-        // 抬起时若 indev 从未读到 PRESSED，排队回放 press→release
+        // On release, if indev never read PRESSED, queue a press→release replay
         if (s_ui_pressed && !s_ui_seen) {
             s_replay_press = true;
             s_replay_release = true;
@@ -214,7 +214,7 @@ static void feed_one_sample(void) {
     if (s_sample_cb != NULL) {
         s_sample_cb(1, raw_x, raw_y, lx, ly);
     }
-    // sample_cb 可能已 set_ui_suppress（盖板键）
+    // sample_cb may already have called set_ui_suppress (cover key)
     publish_ui(true, lx, ly, raw_x, raw_y);
 }
 
@@ -234,11 +234,11 @@ static void touch_feed_task(void* /*arg*/) {
         if (s_feed_pause_depth > 0) {
             continue;
         }
-        // 合并连抖边沿
+        // Merge bouncing edges
         while (xSemaphoreTake(s_irq_sem, 0) == pdTRUE) {
         }
         feed_one_sample();
-        // INT 仍低（手指按着）再补采，避免只靠超时
+        // INT still low (finger held): sample again instead of relying only on timeout
         if (gpio_get_level(TOUCH_INT_PIN) == 0) {
             feed_one_sample();
         }
@@ -283,7 +283,7 @@ bool metalio_touch_init(void) {
                  gpio_get_level(TOUCH_INT_PIN), esp_err_to_name(id_err));
         return false;
     }
-    // 0x00：按下期间 INT 保持低 → 下降沿起采，feed 续采至抬起
+    // 0x00: INT stays low while pressed → start sampling on falling edge, feed keeps sampling until release
     ft_write(FT_REG_INT_MODE, 0x00);
 
     esp_err_t isr = gpio_install_isr_service(0);
@@ -305,7 +305,7 @@ bool metalio_touch_init(void) {
         }
     }
 
-    // 上电 INT 已低：踢一脚避免漏首点
+    // INT already low at power-up: kick once to avoid missing the first point
     if (gpio_get_level(TOUCH_INT_PIN) == 0) {
         xSemaphoreGive(s_irq_sem);
     }
@@ -373,14 +373,14 @@ bool metalio_touch_read(metalio_touch_point_t* out) {
     portENTER_CRITICAL(&s_mux);
     pt = s_ui_pt;
     if (s_replay_press) {
-        // 刷屏期间错过的短按：先交付一次 PRESSED
+        // Short press missed during refresh: deliver one PRESSED first
         s_replay_press = false;
         pressed = true;
     } else if (s_ui_pressed) {
         s_ui_seen = true;
         pressed = true;
     } else if (s_replay_release) {
-        // 回放的 RELEASED：本拍返回 false，清标志
+        // Replayed RELEASED: return false this tick and clear the flag
         s_replay_release = false;
         pressed = false;
     } else {

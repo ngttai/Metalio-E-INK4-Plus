@@ -190,7 +190,7 @@ static bool PrepareStorage() {
 
 static std::string WorkDirectory(const Item& item) {
     if (!Identifier(item.app_id)) { errno = EINVAL; return {}; }
-    // 名称只作可读标签，稳定 ID 避免重名；改名后仍按 ID 查找续传数据。
+    // The name is only a readable label; a stable ID avoids name clashes; resume data is still found by ID after renaming.
     const std::string suffix = "--" + item.app_id;
     DIR* entries = opendir(SD_PATH_APP_STORE_TEMP);
     if (!entries) return {};
@@ -209,11 +209,11 @@ static std::string WorkDirectory(const Item& item) {
 }
 
 enum class ManifestStatus {
-    Missing, // 尚无安装清单
-    Invalid, // 清单内容无效
-    IoError, // 清单读写失败
-    NoMemory, // 无法分配读取缓冲
-    Ready // 清单读取成功
+    Missing, // No install manifest yet
+    Invalid, // Manifest content invalid
+    IoError, // Manifest read/write failed
+    NoMemory, // Unable to allocate read buffer
+    Ready // Manifest read succeeded
 };
 ManifestStatus ReadManifest(const std::string& path, Item& item, int& code) {
     code=0;
@@ -367,10 +367,10 @@ std::string Origin(const std::string& server) {
     return server.substr(0,server.find('/',server.find("://")+3));
 }
 struct Failure {
-    int status = -1; // HTTP 状态，负值表示传输失败
-    unsigned retry_after = 0; // 服务端建议等待秒数
-    bool retryable = true; // 是否允许有限重试
-    std::string code; // 已校验的协议错误码
+    int status = -1; // HTTP status; negative means transfer failure
+    unsigned retry_after = 0; // Server-suggested wait in seconds
+    bool retryable = true; // Whether limited retries are allowed
+    std::string code; // Validated protocol error code
 };
 std::string ResponseHeader(Http* http,const char* lower,const char* canonical) {
     std::string value=http->GetResponseHeader(lower);
@@ -395,7 +395,7 @@ unsigned RetryAfter(Http* http) {
     return seconds;
 }
 bool WaitRetry(unsigned attempt,unsigned seconds,const std::atomic<bool>& cancelled) {
-    // 长等待交还用户，避免商店任务长期占用资源；不提前重试。
+    // Long waits are handed back to the user so the store task does not hold resources long-term; no early retry.
     if(seconds>60)return false;
     unsigned ticks=std::max(seconds*10,(1u<<attempt)*10)+esp_random()%5;
     for(unsigned i=0;i<ticks&&!cancelled.load();++i)vTaskDelay(pdMS_TO_TICKS(100));
@@ -522,10 +522,10 @@ bool WireItem(cJSON* value,Item& item) {
     if(!cJSON_IsObject(value)) return false;
     size_t package_size = 0;
     if (!WireByteCount(cJSON_GetObjectItemCaseSensitive(value,"size"), package_size)) return false;
-    // 网络字符串长度转换为本地安装清单使用的数值格式。
+    // Convert network string lengths to the numeric format used by the local install manifest.
     cJSON_DeleteItemFromObjectCaseSensitive(value,"size");
     if (!cJSON_AddNumberToObject(value,"size",package_size)) return false;
-    // 本地清单的兼容字段由当前请求条件补齐。
+    // Compatibility fields of the local manifest are filled from the current request conditions.
     for(const char* key:{"description","descriptionEn"})if(!cJSON_GetObjectItemCaseSensitive(value,key)&&!cJSON_AddStringToObject(value,key,""))return false;
     cJSON_DeleteItemFromObjectCaseSensitive(value,"target");
     cJSON_DeleteItemFromObjectCaseSensitive(value,"abiVersion");
@@ -544,7 +544,7 @@ bool WireItem(cJSON* value,Item& item) {
     if(!cJSON_IsString(release)||!cJSON_AddStringToObject(value,"id",release->valuestring)) return false;
     auto* icon=cJSON_DetachItemFromObjectCaseSensitive(value,"icon");
     Json icon_owner(icon,cJSON_Delete);
-    // 图标单独校验，异常时使用默认图标，不使整个目录失效。
+    // Icons are validated separately; on error the default icon is used without invalidating the whole catalog.
     if(!Parse(value,item)) return false;
     item.installed_name.clear();
     if(icon) {
@@ -620,8 +620,8 @@ bool Detail(const std::string& server,Item& item,std::string& error,const std::a
 }
 namespace {
 struct FileSource {
-    FILE* file; // 校验后保持打开的 ELF 文件
-    size_t length; // 清单声明且已校验的文件长度
+    FILE* file; // ELF file kept open after validation
+    size_t length; // File length declared in the manifest and validated
 };
 size_t SourceSize(void* context) { return static_cast<FileSource*>(context)->length; }
 int SourceRead(void* context, size_t offset, void* buffer, size_t length) {
@@ -882,7 +882,7 @@ bool Install(const std::string& server,const Item& requested,std::string& error,
     bool saved_previous = false;
     auto rollback_image = [&]() {
         if (!changed_image) return;
-        // 未提交的新包移回下载目录，保留下次安装可复用的数据。
+        // Uncommitted new package is moved back to the download directory, keeping data reusable for the next install.
         if (rename(image.c_str(), tmp.c_str()) != 0 && errno != ENOENT)
             ESP_LOGE(TAG,"operation=install stage=rollback_download result=failed errno=%d",errno);
         if (saved_previous && rename(previous.c_str(), image.c_str()) != 0)
@@ -944,7 +944,7 @@ bool Install(const std::string& server,const Item& requested,std::string& error,
         rollback_image();
         return false;
     }
-    // 清单切换是安装提交点；提交后完成清理，不再回滚已安装版本。
+    // Manifest switch is the install commit point; cleanup completes after commit, the installed version is no longer rolled back.
     if(!reader::CommitDownloadedFile(pending,manifest,true,error)) {
         ESP_LOGE(TAG, "operation=install stage=manifest_commit result=failed errno=%d",errno);
         unlink(pending.c_str());
@@ -966,7 +966,7 @@ bool Remove(const Item& item,std::string& error) {
     const auto state = std::string(SD_PATH_APP_STATE)+"/"+storage_key;
     const auto state_work = std::string(SD_PATH_APP_STORE_TEMP)+"/"+storage_key;
     const auto work = WorkDirectory(item);
-    // 状态删除失败时保留安装清单，使用户可以重试卸载。
+    // Keep the install manifest when state deletion fails so the user can retry the uninstall.
     if (!DeleteStateFiles(state, false) || !DeleteStateFiles(state_work, true) ||
         (!work.empty() && work != state_work && !DeleteStateFiles(work, true))) {
         ESP_LOGE(TAG,"operation=remove stage=state_delete result=failed errno=%d",errno);

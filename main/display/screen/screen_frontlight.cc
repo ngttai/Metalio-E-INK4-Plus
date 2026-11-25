@@ -32,44 +32,44 @@ LV_FONT_DECLARE(font_awesome_30_1);
 #define TAG "QuickControls"
 
 namespace {
-constexpr int kDesignWidth = 743; // 参考布局宽度
-constexpr int kDesignHeight = 327; // 参考布局高度
-constexpr int kDefaultBrightness = 40; // 零亮度重新开启时使用的亮度
+constexpr int kDesignWidth = 743; // Reference layout width
+constexpr int kDesignHeight = 327; // Reference layout height
+constexpr int kDefaultBrightness = 40; // Brightness used when turning back on from zero brightness
 
 enum class WifiState {
-    Unknown = -1, // 尚未绘制
-    Switching, // 开关切换中
-    Failed, // 开关操作失败
-    Off, // Wi-Fi 已关闭或当前为蜂窝网络
-    AccessPoint, // 热点已开启
-    Connected, // 已连接无线网络
-    Connecting, // 正在连接无线网络
-    Disconnected, // 已开启但未连接
+    Unknown = -1, // Not yet drawn
+    Switching, // Toggle in progress
+    Failed, // Toggle operation failed
+    Off, // Wi-Fi is off or currently on cellular
+    AccessPoint, // Hotspot is on
+    Connected, // Connected to a wireless network
+    Connecting, // Connecting to a wireless network
+    Disconnected, // On but not connected
 };
 
 struct PanelUi {
-    lv_obj_t* root = nullptr; // 全屏触摸遮罩
-    EpdStatusBar previous_status; // 原页面状态栏绑定
-    lv_obj_t* panel_status_label = nullptr; // 下拉状态栏绑定标识
-    lv_obj_t* wifi = nullptr; // Wi-Fi 用户开关
-    lv_obj_t* wifi_icon = nullptr; // Wi-Fi 图标
-    lv_obj_t* wifi_title = nullptr; // Wi-Fi 标题
-    lv_obj_t* wifi_status = nullptr; // 网络状态
-    lv_obj_t* wifi_paw = nullptr; // Wi-Fi 右侧猫爪
-    lv_obj_t* light_switch = nullptr; // 前光开关
-    lv_obj_t* light_title = nullptr; // 前光标题
-    lv_obj_t* light_status = nullptr; // 前光开关状态
-    lv_obj_t* light_icon = nullptr; // 前光开关图标
-    lv_obj_t* brightness = nullptr; // 亮度滑条
-    lv_obj_t* warmth = nullptr; // 色温滑条
-    lv_timer_t* timer = nullptr; // 网络状态刷新
-    WifiState wifi_state = WifiState::Unknown; // 已绘制的网络状态
-    int light_state = -1; // 已绘制的前光开关状态
+    lv_obj_t* root = nullptr; // Full-screen touch mask
+    EpdStatusBar previous_status; // Original page status bar binding
+    lv_obj_t* panel_status_label = nullptr; // Pull-down status bar binding marker
+    lv_obj_t* wifi = nullptr; // Wi-Fi user switch
+    lv_obj_t* wifi_icon = nullptr; // Wi-Fi icon
+    lv_obj_t* wifi_title = nullptr; // Wi-Fi title
+    lv_obj_t* wifi_status = nullptr; // Network status
+    lv_obj_t* wifi_paw = nullptr; // Wi-Fi right-side cat paw
+    lv_obj_t* light_switch = nullptr; // Frontlight switch
+    lv_obj_t* light_title = nullptr; // Frontlight title
+    lv_obj_t* light_status = nullptr; // Frontlight switch state
+    lv_obj_t* light_icon = nullptr; // Frontlight switch icon
+    lv_obj_t* brightness = nullptr; // Brightness slider
+    lv_obj_t* warmth = nullptr; // Color temperature slider
+    lv_timer_t* timer = nullptr; // Network status refresh
+    WifiState wifi_state = WifiState::Unknown; // Drawn network status
+    int light_state = -1; // Drawn frontlight switch state
 };
 PanelUi s_ui;
 std::atomic<bool> s_save_running{false};
-std::atomic<uint32_t> s_saved_value{0}; // 低三个字节依次保存亮度、暖光比例和通道组合
-bool s_light_dirty = false; // LVGL 上下文持有，保存任务创建失败后跨面板保留
+std::atomic<uint32_t> s_saved_value{0}; // The low three bytes hold brightness, warm-light ratio and channel combination, in order
+bool s_light_dirty = false; // Held by the LVGL context; kept across panels after save-task creation fails
 
 void SaveLightTask(void*) {
     for (;;) {
@@ -180,7 +180,7 @@ void RefreshWifi(lv_timer_t*) {
         else if (wifi->IsLinkInProgress()) state = WifiState::Connecting;
         else state = WifiState::Disconnected;
     }
-    // 网络状态不变时不改对象，避免周期性触发墨水屏刷新。
+    // Do not modify objects when the network status is unchanged, to avoid periodically triggering e-ink refreshes.
     if (state == s_ui.wifi_state) return;
     s_ui.wifi_state = state;
     const char* status[] = {Lang::Strings::QUICK_SWITCHING, Lang::Strings::QUICK_FAILED, Lang::Strings::QUICK_DISABLED, Lang::Strings::QUICK_ENABLED, Lang::Strings::QUICK_CONNECTED, Lang::Strings::QUICK_CONNECTING, Lang::Strings::QUICK_DISCONNECTED};
@@ -245,7 +245,7 @@ void DrawSliderIcon(lv_event_t* event) {
     lv_draw_image_dsc_init(&dsc);
     dsc.src = lv_event_get_user_data(event);
     dsc.recolor_opa = LV_OPA_COVER;
-    // 两段裁剪共用原尺寸透明轮廓，边界与无内边距的竖向滑条填充一致。
+    // Both clip segments share a transparent outline of the original size, so the edges match the padding-free vertical slider fill.
     for (bool filled : {false, true}) {
         lv_area_t part = icon_area;
         if (on) {
@@ -348,7 +348,7 @@ void ScreenFrontlightShow() {
     const int height = std::min<int>(LV_VER_RES - panel_y, width * kDesignHeight / kDesignWidth);
     const int radius = width * 28 / kDesignWidth;
     auto* clip = Box(root, 0, panel_y, width, height);
-    // 将顶部圆角移出矩形裁剪区，保留底部圆角和连续的两侧边框。
+    // Move the top rounded corners out of the rectangular clip area, keeping the bottom rounded corners and continuous side borders.
     auto* panel = Box(clip, 0, -radius, width, height + radius);
     lv_obj_set_style_bg_color(panel, lv_color_white(), 0);
     lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);

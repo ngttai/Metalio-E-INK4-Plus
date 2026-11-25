@@ -39,7 +39,7 @@ lv_obj_t* CreateDetailScreen(int book_index) {
     }
     st.shelf.selected = book_index;
     CancelDetailCoverLoad();
-    // 旧详情若仍在异步删除，封面由 DELETE 回调释放；此处仅在无存活详情时重置
+    // If the old detail is still being deleted asynchronously, the cover is freed by the DELETE callback; reset here only when no detail is alive
     if (st.detail.detail_scr == nullptr) {
         st.detail.detail_cover.Reset();
     }
@@ -61,7 +61,7 @@ lv_obj_t* CreateDetailScreen(int book_index) {
                 s.detail.detail_cover_token.fetch_add(1);
                 ClearDetailCoverUiPtrs();
             }
-            // 没有更新的详情屏时才释放封面（避免替换瞬间误清）
+            // Free the cover only when there is no newer detail screen (avoid clearing it during replacement)
             if (s.detail.detail_scr == nullptr) {
                 s.detail.detail_cover.Reset();
             }
@@ -92,7 +92,7 @@ lv_obj_t* CreateDetailScreen(int book_index) {
 
     const reader::BookInfo& shown = st.shelf.books[static_cast<size_t>(book_index)];
     const auto peek = reader::BookSession::PeekProgress(shown.path.c_str());
-    const lv_font_t* title_font = fontpack_lv_font_get(30, 4); // 书名加粗
+    const lv_font_t* title_font = fontpack_lv_font_get(30, 4); // Bold title
     if (title_font == nullptr) {
         title_font = Book_ListFont();
     }
@@ -106,7 +106,7 @@ lv_obj_t* CreateDetailScreen(int book_index) {
         num_font = title_font;
     }
 
-    // 上约 3/5 封面槽略收，下区多给底边呼吸
+    // Top ~3/5 cover slot slightly shrunk, giving the lower area more bottom breathing room
     const lv_coord_t usable_h =
         (LV_VER_RES - status.height) - 10 - kDetailCtaBottom - kDetailSectionGap;
     const lv_coord_t cover_slot_h = usable_h * 3 / 5 - 12;
@@ -148,7 +148,7 @@ lv_obj_t* CreateDetailScreen(int book_index) {
     const int detail_inner_h = CoverFrameInner(st.detail.detail_cover_fh);
     const bool sidecar_adequate =
         reader::BookCoverSidecarAdequate(info.path.c_str(), detail_inner_w, detail_inner_h);
-    // 有旁路先出图（哪怕偏小）；不够大再后台升权威档，避免书架看过详情仍干等重解
+    // With a sidecar, show the image first (even if small); if not large enough, upgrade to the authoritative pass in background, so the bookshelf does not wait on re-decode after viewing detail
     const bool preview_ok = BookCoverLoader_TryLoadBookSidecarPreview(
         st.shelf.books[static_cast<size_t>(book_index)], detail_inner_w, detail_inner_h, st.detail.detail_cover);
     if (preview_ok && !st.detail.detail_cover.empty()) {
@@ -162,7 +162,7 @@ lv_obj_t* CreateDetailScreen(int book_index) {
         StartDetailCoverWorker(book_index);
     }
 
-    // 下 2/5：书名 / 作者 / 格式 / 时长 / 继续阅读
+    // Bottom 2/5: title / author / format / duration / continue reading
     lv_obj_t* bottom = lv_obj_create(body);
     lv_obj_remove_style_all(bottom);
     lv_obj_set_size(bottom, Book_ContentWidth(), bottom_h);
@@ -215,7 +215,7 @@ lv_obj_t* CreateDetailScreen(int book_index) {
         lv_obj_align(sz, LV_ALIGN_TOP_RIGHT, 0, 0);
         lv_obj_clear_flag(sz, LV_OBJ_FLAG_CLICKABLE);
 
-        // 双分界线：上粗(4) 下细(2)
+        // Double divider: thick (4) on top, thin (2) below
         lv_obj_t* line_bot = lv_obj_create(meta);
         lv_obj_remove_style_all(line_bot);
         lv_obj_set_size(line_bot, Book_ContentWidth(), 2);
@@ -297,7 +297,7 @@ lv_obj_t* CreateDetailScreen(int book_index) {
         HapticAttachClick(start_btn);
         lv_obj_add_event_cb(start_btn, OnDetailStartClicked, LV_EVENT_CLICKED, nullptr);
 
-        const lv_coord_t cta_bar_w = Book_ContentWidth() / 2; // 略短，避免压到「继续阅读」
+        const lv_coord_t cta_bar_w = Book_ContentWidth() / 2; // Slightly shorter to avoid pressing on "Continue reading"
         lv_obj_t* bar_track = lv_obj_create(start_btn);
         lv_obj_remove_style_all(bar_track);
         lv_obj_set_size(bar_track, cta_bar_w, kDetailCtaBarH);
@@ -350,7 +350,7 @@ lv_obj_t* CreateDetailScreen(int book_index) {
         lv_obj_set_style_text_color(start_lbl, lv_color_white(), 0);
         lv_obj_clear_flag(start_lbl, LV_OBJ_FLAG_CLICKABLE);
 
-        // 三角边长约等于「读」字高（Book_ListFont ~30）
+        // Triangle side length about the glyph height of "read" (Book_ListFont ~30)
         const lv_coord_t play_h = title_lh > 0 ? title_lh : 28;
         const lv_coord_t play_w = play_h * 7 / 8;
         lv_obj_t* play = lv_obj_create(cta_row);
@@ -388,7 +388,7 @@ lv_obj_t* CreateDetailScreen(int book_index) {
     }
 
     ScreenSetIsHome(false);
-    // factory=ResumeDetail：进百问后返回当前书详情
+    // factory=ResumeDetail: returning from Baiwen goes back to the current book's detail
     VkKey_AttachScreen(scr, kScreenDetail, BookAiLongPressDesc(ResumeDetailScreen));
     return scr;
 }

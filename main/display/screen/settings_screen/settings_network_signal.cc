@@ -22,15 +22,15 @@
 namespace {
 
 constexpr const char* TAG = "SettingsSignal";
-constexpr uint32_t kSignalPollMs = 2000; // 采样周期；4G 查询需占用 AT 通道
+constexpr uint32_t kSignalPollMs = 2000; // Sampling period; 4G queries occupy the AT channel
 constexpr lv_coord_t kSignalTitleW = UiSx(120);
 constexpr size_t kSignalTextMax = 48;
 constexpr size_t kIccidTextMax = 32;
 
-// 采样在后台执行；页面删除时递增代数，使迟到结果失效。
+// Sampling runs in the background; the generation is incremented when the page is deleted so late results are invalidated.
 struct SignalUiMsg {
-    uint32_t generation = 0; // 信号栏会话代数
-    char text[kSignalTextMax] = {}; // 格式化后的信号状态
+    uint32_t generation = 0; // Signal bar session generation
+    char text[kSignalTextMax] = {}; // Formatted signal status
 };
 
 lv_obj_t* s_signal_value = nullptr;
@@ -77,7 +77,7 @@ void FormatWifiSignal(char* ui, size_t ui_len) {
         return;
     }
 
-    // 读取失败时明确显示状态，避免将无效 RSSI 当作有效信号。
+    // Show the state explicitly when reading fails, to avoid treating an invalid RSSI as a valid signal.
     wifi_ap_record_t ap = {};
     if (!wifi.TryGetApInfo(ap)) {
         std::snprintf(ui, ui_len, "%s", Lang::Strings::SETTINGS_TEST_SIGNAL_WIFI_READ_FAIL);
@@ -95,7 +95,7 @@ void FormatCellSignal(char* ui, size_t ui_len) {
         return;
     }
 
-    // 可能阻塞 AT；仅允许在采样任务线程调用。
+    // May block AT; only allowed on the sampling task thread.
     const int csq = nt26->GetSignalStrength();
     if (csq == 99 || csq < 0) {
         std::snprintf(ui, ui_len, "%s", Lang::Strings::SETTINGS_TEST_SIGNAL_CELL_CSQ_UNKNOWN);
@@ -174,7 +174,7 @@ void SignalSampleTask(void* /*arg*/) {
     std::strncpy(msg->text, ui, sizeof(msg->text) - 1);
     msg->text[sizeof(msg->text) - 1] = '\0';
 
-    // busy 在投递成功后仍由本任务清掉：下一拍可再采样；迟到 Apply 靠 generation 丢弃。
+    // busy is still cleared by this task after a successful post: the next tick can sample again; late Apply is discarded via generation.
     if (!ScreenLvAsyncUrgent(ApplySignalUi, msg)) {
         ESP_LOGW(TAG, "PostLvAsync signal ui failed");
         delete msg;
@@ -243,7 +243,7 @@ lv_obj_t* CreateInfoRow(lv_obj_t* page, const char* title_text, const char* valu
     return value;
 }
 
-/** @brief ICCID 标题与号码上下分行，避免长号码横向挤换行 */
+/** @brief ICCID title and number on separate lines, to avoid a long number wrapping horizontally */
 lv_obj_t* CreateIccidRow(lv_obj_t* page) {
     lv_obj_t* row = lv_obj_create(page);
     lv_obj_remove_style_all(row);

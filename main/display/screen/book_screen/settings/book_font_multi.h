@@ -5,37 +5,37 @@
 
 #include <lvgl.h>
 
-/** @brief 异步刷新字体列表，先显示容器内加载提示，再启动扫描。 */
+/** @brief Asynchronously refresh the font list: show a loading hint in the container first, then start the scan. */
 void StartReadFontScan();
-/** @brief 作废字体扫描并清理未发布结果，后台任务自行收尾。 */
+/** @brief Invalidate the font scan and clean up unpublished results; the background task finishes on its own. */
 void CancelReadFontScan();
-/** @brief 当前选中字体在列表中的下标 */
+/** @brief Index of the currently selected font in the list */
 int CurrentFontIndex();
-/** @brief 字体列表总页数 */
+/** @brief Total page count of the font list */
 int FontListPageCount();
-/** @brief 钳制字体列表页码 */
+/** @brief Clamp the font list page number */
 void ClampFontListPage();
-/** @brief 格式化字体列表名称，去掉字体扩展名并保证 UTF-8 完整；显示省略由控件处理。 */
+/** @brief Format the font list name, stripping the font extension and keeping UTF-8 intact; display ellipsis is handled by the widget. */
 void FormatFontListName(const std::string& file, char* out, size_t out_len);
-/** @brief 退出字体多选模式 */
+/** @brief Exit font multi-select mode */
 void ExitFontMultiMode(bool paint);
-/** @brief 进入字体多选 */
+/** @brief Enter font multi-select */
 void EnterFontMultiModeSelect(int idx);
-/** @brief 刷新字体多选底栏 */
+/** @brief Refresh the font multi-select bottom bar */
 void RefreshFontMultiFooter();
-/** @brief 字体项是否已选 */
+/** @brief Whether a font item is selected */
 bool FontItemSelected(int idx);
-/** @brief 已选字体数量 */
+/** @brief Number of selected fonts */
 int FontSelectedCount();
-/** @brief 切换字体项选中 */
+/** @brief Toggle font item selection */
 void ToggleFontItemSelected(int idx);
-/** @brief 字体多选取消 */
+/** @brief Cancel font multi-select */
 void OnFontMultiCancel(lv_event_t* e);
-/** @brief 字体多选全选/反选 */
+/** @brief Font multi-select select all/invert */
 void OnFontMultiSelectAll(lv_event_t* e);
-/** @brief 字体多选批量移除 */
+/** @brief Batch remove in font multi-select */
 void OnFontMultiRemove(lv_event_t* e);
-/** @brief 设置卡字体项长按 */
+/** @brief Settings card font item long press */
 void OnSheetFontLongPressed(lv_event_t* e);
-/** @brief 设置卡点选字体 */
+/** @brief Settings card font tap select */
 void OnSheetFontSelect(lv_event_t* e);

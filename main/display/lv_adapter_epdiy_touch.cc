@@ -1,6 +1,6 @@
 /**
  * @file lv_adapter_epdiy_touch.cc
- * @brief LVGL 触摸：盖板 VK + 屏内早震（独立 TU，避免 epdiy 大文件触发 GCC ICE）
+ * @brief LVGL touch: cover VK + on-screen early vibration (separate TU, to avoid the large epdiy file triggering a GCC ICE)
  */
 
 #include "lv_adapter_epdiy_touch.h"
@@ -26,11 +26,11 @@
 
 #define TAG "epdiy_touch"
 
-/** @brief 逻辑坐标 → UI：扣 content inset 再加板级微调；越界返回 false */
+/** @brief Logical coordinates -> UI: subtract content inset then add board-level trim; returns false if out of bounds */
 static bool MapLogicalToUi(int lx, int ly, int* ux, int* uy, bool clamp_border = false) {
     int x, y;
     DisplayUiTouchToLogical(lx + DISPLAY_TOUCH_OFFSET_X, ly + DISPLAY_TOUCH_OFFSET_Y, &x, &y);
-    // 仅手势起点接纳屏幕留白，普通点击仍限制在内容区域。
+    // Only gesture start points accept screen margins; normal taps are still limited to the content area.
     if (clamp_border && lx >= 0 && lx < DISPLAY_WIDTH && ly >= 0 && ly < DISPLAY_HEIGHT) {
         x = std::clamp(x, 0, DisplayUiLogW() - 1);
         y = std::clamp(y, 0, DisplayUiLogH() - 1);
@@ -175,7 +175,7 @@ static bool PageOwnsVerticalDrag(lv_point_t point) {
         for (auto* obj = target; obj != nullptr; obj = lv_obj_get_parent(obj)) {
             if (lv_obj_has_flag(obj, kTouchUiPagedVerticalDrag)) return true;
             const auto dir = lv_obj_get_scroll_dir(obj);
-            // 仅实际存在纵向滚动范围的容器保留手势，长列表到达边界时仍优先滚动。
+            // Only containers with an actual vertical scroll range keep the gesture; long lists still scroll first at the boundary.
             if (lv_obj_has_flag(obj, LV_OBJ_FLAG_SCROLLABLE) && (dir & LV_DIR_VER) != 0 &&
                 lv_obj_get_scroll_top(obj) + lv_obj_get_scroll_bottom(obj) > 0) return true;
         }
@@ -202,7 +202,7 @@ void LvAdapterEpdiy_TouchReadCb(lv_indev_t* indev, lv_indev_data_t* data) {
     int ux = 0;
     int uy = 0;
     if ((pressed || tracking) && !MapLogicalToUi(p.x, p.y, &ux, &uy)) {
-        // 从留白起滑时等待手指进入内容区，不将整次触摸标为无效。
+        // When swiping from the margin, wait for the finger to enter the content area instead of marking the whole touch invalid.
         if (pressed && !blocked && !tracking && !ignore_until_release &&
             MapLogicalToUi(p.x, p.y, &ux, &uy, true)) {
             data->state = LV_INDEV_STATE_RELEASED;
@@ -244,7 +244,7 @@ void LvAdapterEpdiy_TouchReadCb(lv_indev_t* indev, lv_indev_data_t* data) {
     if (!pressed) {
         data->state = LV_INDEV_STATE_RELEASED;
         if (consumed && !blocked) {
-            // 松手后再创建遮罩，避免当前手势继续操作新面板。
+            // Create the mask after release, so the current gesture does not keep operating the new panel.
             if (close_panel) {
                 if (lv_async_call([](void*) { ScreenFrontlightHide(); }, nullptr) != LV_RESULT_OK)
                     ESP_LOGW(TAG, "quick panel close request failed");
@@ -268,7 +268,7 @@ void LvAdapterEpdiy_TouchReadCb(lv_indev_t* indev, lv_indev_data_t* data) {
     data->state = LV_INDEV_STATE_PRESSED;
     data->point.x = ux;
     data->point.y = uy;
-    // 短按回放：同一次 indev 周期内立刻再读到 RELEASED，才能生成 CLICKED
+    // Short tap replay: RELEASED must be read again within the same indev cycle to generate CLICKED
     if (metalio_touch_has_pending_edges()) {
         data->continue_reading = true;
     }

@@ -14,7 +14,7 @@ LV_FONT_DECLARE(font_misans_regular_160_2);
 enum class HeroKind : uint8_t { Classic = 0, Slash = 1 };
 
 constexpr const char* TAG = "HomeHero";
-// 源值对齐 397 home_hero；经 UiSx/UiSy 同比例到 470
+// Source values match 397 home_hero; scaled proportionally to 470 via UiSx/UiSy
 constexpr lv_coord_t kHeroPadTop = UiSy(20);
 constexpr lv_coord_t kTimeDateGap = UiSy(24);
 constexpr lv_coord_t kSidePad = UiSx(28);
@@ -37,7 +37,7 @@ constexpr lv_coord_t kSlashTimeW = UiSx(212);
 constexpr lv_coord_t kSlashSlashGapH = UiSy(44);
 constexpr lv_coord_t kSlashLineHalfW = UiSx(72);
 constexpr lv_coord_t kSlashLinePadY = UiSy(6);
-constexpr lv_coord_t kSlashWeatherIcon = UiSx(48); // 397 斜切天气小于经典 70
+constexpr lv_coord_t kSlashWeatherIcon = UiSx(48); // 397 slash weather is smaller than classic 70
 constexpr lv_coord_t kSlashWeatherGap = UiSx(8);
 constexpr lv_coord_t kSlashMinuteNudgeX = UiSx(20);
 
@@ -63,36 +63,36 @@ struct HomeHeroUiState {
     char last_weekday[24] = {};
 };
 
-/** @brief 取 HomeHero UI 状态 */
+/** @brief Get HomeHero UI state */
 HomeHeroUiState& HomeHero_State();
-extern bool HomeHero_alive; // Hero 是否存活
+extern bool HomeHero_alive; // Whether Hero is alive
 
-/** @brief 斜切大号时间字体 */
+/** @brief Slash large time font */
 const lv_font_t* HomeHero_SlashTimeFont();
-/** @brief 天气文案字体 */
+/** @brief Weather text font */
 const lv_font_t* HomeHero_WeatherFont();
-/** @brief 星期显示名 */
+/** @brief Weekday display name */
 const char* HomeHero_WeekdayName(int wday);
-/** @brief 格式化经典时钟日期串 */
+/** @brief Format classic clock date string */
 void HomeHero_FormatClassicClock(char* time_buf, size_t time_len, char* date_buf, size_t date_len);
-/** @brief 格式化斜切时钟各字段 */
+/** @brief Format slash clock fields */
 void HomeHero_FormatSlashClock(char* hour_buf, size_t hour_len, char* min_buf, size_t min_len,
                                char* date_buf, size_t date_len, char* wday_buf, size_t wday_len);
-/** @brief 刷新时钟显示 */
+/** @brief Refresh clock display */
 void HomeHero_RefreshClock(bool force);
-/** @brief 用天气快照填充控件 */
+/** @brief Fill widgets from weather snapshot */
 void HomeHero_FillWeatherWidgets(const StandbyClassicWeatherView& snap);
-/** @brief 应用天气 UI */
+/** @brief Apply weather UI */
 void HomeHero_ApplyWeatherUi();
-/** @brief 天气变更监听回调 */
+/** @brief Weather change listener callback */
 void HomeHero_OnWeatherListener();
-/** @brief 时钟定时器回调 */
+/** @brief Clock timer callback */
 void HomeHero_OnClockTimer(lv_timer_t* timer);
-/** @brief 斜切间隙自定义绘制 */
+/** @brief Slash gap custom draw */
 void HomeHero_OnSlashGapDraw(lv_event_t* e);
-/** @brief 斜切时间标签样式 */
+/** @brief Slash time label style */
 void HomeHero_StyleSlashTimeLabel(lv_obj_t* lbl);
-/** @brief 构建经典 Hero UI */
+/** @brief Build classic Hero UI */
 void HomeHero_BuildClassicUi(lv_obj_t* parent, lv_coord_t y_offset);
-/** @brief 构建斜切 Hero UI */
+/** @brief Build slash Hero UI */
 void HomeHero_BuildSlashUi(lv_obj_t* parent, lv_coord_t y_offset);

@@ -19,7 +19,7 @@ inline size_t ReserveBytes() {
     return std::max<size_t>(2 * 1024 * 1024, heap_caps_get_total_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) / 4);
 }
 
-// 仅由 LVGL 线程使用；统计分配块实际大小，包括容器容量和对齐空间。
+// LVGL thread only; tracks actual allocated block sizes, including container capacity and alignment padding.
 template<class T> struct Allocator : ChatAllocator<T> {
     using value_type = T;
     Allocator() noexcept = default;

@@ -17,17 +17,17 @@
 namespace {
 
 struct SettingsFrontlightUi {
-    lv_obj_t* light_options[4] = {}; // 色温与关闭选项
-    lv_obj_t* brightness_slider = nullptr; // 亮度滑条
-    lv_obj_t* brightness_label = nullptr; // 目标亮度
-    lv_obj_t* profiles[3] = {}; // 刷新模式选项
-    lv_obj_t* refresh_hint = nullptr; // 刷新模式说明
-    lv_obj_t* depth_label = nullptr; // 蓝牙芯片校准值或备用档位标题
-    lv_obj_t* depth_row = nullptr; // 无有效蓝牙芯片校准记录时的档位行
-    lv_obj_t* depths[3] = {}; // 原黑色深度选项
-    lv_obj_t* depth_hint = nullptr; // 非默认档位的风险提示
-    int depth_selected = -1; // 已绘制档位，避免轮询时重复设置样式
-    lv_timer_t* depth_timer = nullptr; // 页面存活期间更新校准值
+    lv_obj_t* light_options[4] = {}; // Color temperature and off options
+    lv_obj_t* brightness_slider = nullptr; // Brightness slider
+    lv_obj_t* brightness_label = nullptr; // Target brightness
+    lv_obj_t* profiles[3] = {}; // Refresh mode options
+    lv_obj_t* refresh_hint = nullptr; // Refresh mode description
+    lv_obj_t* depth_label = nullptr; // Bluetooth chip calibration value or fallback level title
+    lv_obj_t* depth_row = nullptr; // Level row when there is no valid Bluetooth chip calibration record
+    lv_obj_t* depths[3] = {}; // Original black depth options
+    lv_obj_t* depth_hint = nullptr; // Risk warning for non-default levels
+    int depth_selected = -1; // Drawn level, to avoid re-applying styles on each poll
+    lv_timer_t* depth_timer = nullptr; // Update the calibration value while the page is alive
 };
 
 static SettingsFrontlightUi s_ui;

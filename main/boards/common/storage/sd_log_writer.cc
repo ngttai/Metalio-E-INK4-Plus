@@ -35,7 +35,7 @@ size_t s_head = 0, s_tail = 0, s_used = 0;
 portMUX_TYPE s_ring_mux = portMUX_INITIALIZER_UNLOCKED;
 std::mutex s_file_mu;
 bool s_crash_checked = false;
-bool s_crash_erase_pending = false; // 当前 SD 副本已持久化，等待日志任务安全擦除 Flash
+bool s_crash_erase_pending = false; // Current SD copy is persisted; waiting for the log task to safely erase Flash
 size_t s_write_pos = 0;
 bool s_ready = false; // all file operations/mount transitions share s_file_mu
 std::atomic<bool> s_enabled{true};
@@ -132,7 +132,7 @@ bool FlushLocked() {
     return ok;
 }
 
-// 调用方先持共享 Flash 门闩；只在 SDK 操作期间排空 I2C，不跨 SD I/O 持锁。
+// Caller holds the shared Flash latch first; drain I2C only during SDK operations, never hold the lock across SD I/O.
 template <typename Operation>
 esp_err_t WithCoredumpFlashOperation(Operation operation) {
     #if CONFIG_BOARD_TYPE_METALIO_E_INK4_PLUS || CONFIG_BOARD_TYPE_METALIO_E_INK4_PLUS_GLOBAL
@@ -144,7 +144,7 @@ esp_err_t WithCoredumpFlashOperation(Operation operation) {
     return operation();
 }
 
-// 持 Flash 和文件锁发布同步关闭后的完整副本；擦除交给日志任务。
+// Publish the full copy after sync close while holding the Flash and file locks; erase is left to the log task.
 bool ExportCrashLocked() {
     #if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH
     if (!s_ready || s_crash_checked) return false;
@@ -218,7 +218,7 @@ void EraseExportedCrash() {
     esp_err_t erased;
     {
         EpdFlashGuard flash_guard;
-        // 共享 Flash 门闩串行化 file/I2C 交叉；擦除期间阻止清空副本或切换 SD。
+        // Shared Flash latch serializes file/I2C interleaving; during erase, block clearing the copy or switching SD.
         std::lock_guard<std::mutex> lock(s_file_mu);
         if (!s_ready || !s_crash_erase_pending) return;
         erased = WithCoredumpFlashOperation([]() { return esp_core_dump_image_erase(); });
@@ -256,7 +256,7 @@ void SdLogWriter_Start() {
         Settings settings("display", false);
         s_enabled.store(settings.GetBool("sd_log", true));
     }
-    // 日志任务优先级高于缩略图解码，避免持有 s_file_mu 时延迟刷屏。
+    // Log task priority is above thumbnail decoding, to avoid delaying refresh while holding s_file_mu.
     if (xTaskCreatePinnedToCoreWithCaps(Writer, "sd_log", 4096, nullptr, 6, nullptr, 0,
                                       MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) != pdPASS) {
         s_started.store(false);

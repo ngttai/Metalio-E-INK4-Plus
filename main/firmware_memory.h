@@ -3,11 +3,11 @@
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 
-inline constexpr uint32_t kFirmwareInternalFloorBytes = 50 * 1024; // 内部 RAM 安全余量
+inline constexpr uint32_t kFirmwareInternalFloorBytes = 50 * 1024; // Internal RAM safety margin
 
 /**
- * @brief 记录内部 RAM 与 DMA 内存的当前、历史最小和最大连续空闲
- * @note 保留历史低水位，用于识别启动、音频和网络阶段的瞬时占用。
+ * @brief Record current, historical minimum and largest contiguous free internal RAM and DMA memory
+ * @note Historical low-water marks are kept to identify transient usage during boot, audio and network phases.
  */
 inline void FirmwareMemoryCheckpoint(const char* phase) {
     constexpr uint32_t internal = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;

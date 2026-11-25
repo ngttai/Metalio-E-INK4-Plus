@@ -2,53 +2,53 @@
 
 #include "home_screen_priv.h"
 
-/** @brief 在细体上轻叠一像素，让应用名略微加粗。 */
+/** @brief Overlay one pixel on the thin font to make the app name slightly bolder. */
 void Home_OnAppNameDraw(lv_event_t* e);
 
-/** @brief 盖板键短按翻应用页 */
+/** @brief Cover key short press turns app page */
 bool Home_OnVkKey(const char* key);
-/** @brief BOOT 长按快捷进百问 */
+/** @brief BOOT long press shortcut into Baiwen */
 bool Home_OnBootLongPress();
-/** @brief 按方向循环切换一页应用，单页时返回 false */
+/** @brief Cycle one app page in the given direction; returns false if there is only one page */
 bool HomePageRepeatStep(int page_delta);
-/** @brief 首页删除事件：停 Hero */
+/** @brief Home page delete event: stop Hero */
 void Home_OnHomeDeleted(lv_event_t* e);
-/** @brief 盖板键长按连翻 */
+/** @brief Cover key long press: continuous page turn */
 bool Home_OnVkKeyLongPress(const char* key);
-/** @brief 填充经典布局应用页 */
+/** @brief Fill classic-layout app page */
 void Home_FillAppsPage();
-/** @brief 从 NVS 加载卡片样式到缓存 */
+/** @brief Load card style from NVS into cache */
 void Home_LoadCardStyleFromNvs();
-/** @brief 盖板键抬起停止连翻 */
+/** @brief Cover key release stops continuous paging */
 bool Home_OnVkKeyPressUp(const char* key);
-/** @brief 规范化卡片样式枚举 */
+/** @brief Normalize card style enum */
 int Home_NormalizeCardStyle(int style);
-/** @brief 点击应用格 */
+/** @brief App cell click */
 void Home_OnAppClicked(lv_event_t* e);
-/** @brief 持久化卡片样式后台任务 */
+/** @brief Background task to persist card style */
 void Home_PersistCardStyleTask(void* arg);
-/** @brief 异步启动应用页 */
+/** @brief Asynchronously launch app page */
 void Home_LaunchAppAsync(void* user_data);
-/** @brief 请求填充应用页 */
+/** @brief Request filling the app page */
 void Home_RequestFillAppsPage();
-/** @brief 应用页总页数 */
+/** @brief Total app page count */
 int Home_PageCount();
-/** @brief 灰网点纹理图 */
+/** @brief Gray halftone texture image */
 const lv_image_dsc_t* Home_GrayDitherImg();
-/** @brief 应用名：清单 */
+/** @brief App name: Checklist */
 const char* Home_AppNameTask();
-/** @brief 应用名：百问 */
+/** @brief App name: Baiwen */
 const char* Home_AppNameAssistant();
-/** @brief 应用名：书库 */
+/** @brief App name: Library */
 const char* Home_AppNameBook();
-/** @brief 应用名：壁纸 */
+/** @brief App name: Wallpaper */
 const char* Home_AppNameWallpaper();
-/** @brief 应用名：云端 */
+/** @brief App name: Cloud */
 const char* Home_AppNameCloud();
-/** @brief 应用名：设置 */
+/** @brief App name: Settings */
 const char* Home_AppNameSettings();
-/** @brief 创建经典布局应用格 */
+/** @brief Create classic-layout app cell */
 lv_obj_t* Home_CreateAppCell(lv_obj_t* parent, const AppEntry& entry, int card_style);
 
-/** @brief 更新只读分页圆点 */
+/** @brief Update read-only page indicator dots */
 void Home_UpdatePageIndicator();

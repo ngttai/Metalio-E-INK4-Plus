@@ -33,7 +33,7 @@ bool AutoTurnReadingVisible() {
 void OnReaderAutoTurnTick(lv_timer_t*) {
     auto& st = Book_State();
     if (!s_auto_turn_enabled) return;
-    // 菜单、触摸和前台翻页完成后重新计时，后台编排不推迟当前可读页。
+    // Restart the timer after menu, touch and foreground page turns; background layout does not delay the currently readable page.
     if (!AutoTurnReadingVisible() || TouchUiFingerIsDown() ||
         TouchUiHasPendingEdges() || s_auto_turn_pending.load() || ReaderPageWorkPending() ||
         s_reader_paint.seq.load() != s_reader_paint.done.load()) {

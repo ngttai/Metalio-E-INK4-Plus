@@ -245,7 +245,7 @@ void TapZonesEnsurePanel() {
     SizeTapZoneSheet();
     lv_obj_set_style_bg_color(st.tap.tap_zone_sheet, lv_color_white(), 0);
     lv_obj_set_style_bg_opa(st.tap.tap_zone_sheet, LV_OPA_COVER, 0);
-    // 外框由主阅读卡片统一绘制，浮层仅覆盖内容。
+    // The frame is drawn by the main reading card; the overlay only covers the content.
     lv_obj_set_style_radius(st.tap.tap_zone_sheet, UiSx(12), 0);
     lv_obj_set_style_pad_all(st.tap.tap_zone_sheet, 0, 0);
     lv_obj_set_style_pad_row(st.tap.tap_zone_sheet, 0, 0);
@@ -262,7 +262,7 @@ void OnSheetTapZonesClicked(lv_event_t* e) {
     if (st.reader.opening.load()) {
         return;
     }
-    // 与 TTF 浮层互斥：转换中勿打断；其它态先收起再进分区配置
+    // Mutually exclusive with the TTF overlay: do not interrupt during conversion; in other states close it first, then enter zone config
     if (ttf_convert::Busy() || st.ttf.ttf_mode == BookUiState::TtfMode::kProgress) {
         return;
     }

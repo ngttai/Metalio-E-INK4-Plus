@@ -1,5 +1,5 @@
 /**
- * @brief RISC-V：原 Xtensa SIMD（diff.S / lut.S）的等价 C 实现（收紧热路径）
+ * @brief RISC-V: equivalent C implementation of the original Xtensa SIMD (diff.S / lut.S) (tightened hot path)
  */
 #include <esp_attr.h>
 #include <stdint.h>
@@ -7,13 +7,13 @@
 #include <stdbool.h>
 
 /**
- * @brief 将 to/from 两行 4bpp 交织为差分行，并更新列脏标记
- * @param to 目标帧一行（2 像素/字节）
- * @param from 当前帧一行（2 像素/字节）
- * @param interlaced 输出差分（1 像素/字节）
- * @param col_dirtyness 列脏字节（与 to 同行宽）
- * @param fb_width 像素宽度
- * @return 非 0 表示本行有差异
+ * @brief Interleave the to/from 4bpp rows into a differential row and update column dirty flags
+ * @param to One row of the target frame (2 pixels/byte)
+ * @param from One row of the current frame (2 pixels/byte)
+ * @param interlaced Output differential (1 pixel/byte)
+ * @param col_dirtyness Column dirty bytes (same row width as to)
+ * @param fb_width Width in pixels
+ * @return Non-zero if this row has differences
  */
 __attribute__((optimize("O3"))) uint32_t epd_interlace_4bpp_line_VE(
     const uint8_t* to,
@@ -26,7 +26,7 @@ __attribute__((optimize("O3"))) uint32_t epd_interlace_4bpp_line_VE(
     if (to == NULL || from == NULL || interlaced == NULL || col_dirtyness == NULL || fb_width <= 0) {
         return 0;
     }
-    // 两像素一字节：成对处理，少一次 x/2、x%2
+    // Two pixels per byte: process in pairs, saving one x/2 and x%2
     const int pairs = fb_width >> 1;
     for (int p = 0; p < pairs; p++) {
         const uint8_t tb = to[p];
@@ -60,7 +60,7 @@ epd_apply_line_mask_VE(uint8_t* line, const uint8_t* mask, int mask_len) {
     if (line == NULL || mask == NULL || mask_len <= 0) {
         return;
     }
-    // 与 epd_apply_line_mask 同：按字与；队列/mask 均 16B 对齐
+    // Same as epd_apply_line_mask: word-wise AND; queue/mask are both 16B aligned
     uint32_t* l32 = (uint32_t*)line;
     const uint32_t* m32 = (const uint32_t*)mask;
     const int words = mask_len >> 2;
@@ -80,9 +80,9 @@ epd_apply_line_mask_VE(uint8_t* line, const uint8_t* mask, int mask_len) {
 }
 
 /**
- * @brief 通过 1 KB 查找表转换对齐的差分行
- * @note S31 与 S3 字节内 4px 高低位对调：板级/LCD 沿 X 先吃高位 2bit，非 CPU 端序差异。
- *       S31 使用四段预移位查找表；其他目标保留每项四字节的 VE 格式。
+ * @brief Convert an aligned differential row through a 1 KB lookup table
+ * @note S31 and S3 swap high/low bits of the 4px within a byte: the board/LCD consumes the high 2 bits first along X, not a CPU endianness difference.
+ *       S31 uses a four-segment pre-shifted lookup table; other targets keep the VE format with four bytes per entry.
  */
 __attribute__((optimize("O3"))) void IRAM_ATTR
 calc_epd_input_1ppB_1k_S3_VE_aligned(
@@ -93,7 +93,7 @@ calc_epd_input_1ppB_1k_S3_VE_aligned(
     }
 
     const uint8_t* lut = conversion_lut;
-    const uint32_t n = epd_width >> 2; // 输出字节数 = 像素/4
+    const uint32_t n = epd_width >> 2; // Output bytes = pixels/4
     uint32_t j = 0;
 
     #if defined(CONFIG_IDF_TARGET_ESP32S31)

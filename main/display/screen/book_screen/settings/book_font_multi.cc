@@ -195,7 +195,7 @@ void ClampFontListPage() {
     }
 }
 
-// ---------- TTF 导入转换面板（覆盖设置卡；转换 worker 独立，UI 只轮询） ----------
+// ---------- TTF import conversion panel (covers the settings card; conversion worker is independent, UI only polls) ----------
 
 void FormatFontListName(const std::string& file, char* out, size_t out_len) {
     if (!out || !out_len) {
@@ -373,9 +373,9 @@ void OnFontMultiRemove(lv_event_t* e) {
         return;
     }
 
-    // 先卸当前 epdfont 并立刻把 session/正文绑到安全字体，再 unlink。
-    // 只 Release 不重绑：正文 style 仍握已释放的 lv_font → InstrFetchProhibited。
-    // 漫画中只保存字体选择，实际加载的字库可能与偏好不同，删除前统一解绑。
+    // First unload the current epdfont and immediately rebind session/body to a safe font, then unlink.
+    // Release without rebinding: body style still holds the freed lv_font -> InstrFetchProhibited.
+    // In comics only the font choice is saved; the loaded font may differ from prefs, so unbind uniformly before deletion.
     if (touch_cur || ReaderPageImagesHint()) {
         const auto fallback = std::find_if(
             st.settings.font_entries.begin(), st.settings.font_entries.end(), [&](const ReadFontEntry& entry) {
@@ -412,7 +412,7 @@ void OnFontMultiRemove(lv_event_t* e) {
     s_font_directory.Cancel();
     st.settings.font_list_page = 0;
     StartReadFontScan();
-    // 空列表需重建空态；否则原地刷行
+    // Empty list needs the empty state rebuilt; otherwise refresh rows in place
     if (st.settings.font_entries.empty() || !SettingsSheetWidgetsReady()) {
         RebuildSettingsSheet();
     } else {
@@ -462,7 +462,7 @@ void OnSheetFontSelect(lv_event_t* e) {
     if (idx < 0 || idx >= static_cast<int>(st.settings.font_entries.size())) {
         return;
     }
-    // 长按进多选后松手常冒 CLICKED；设置卡刷屏可能超过短时间窗，故优先吃掉下一次同项点击
+    // Releasing after long press into multi-select often emits CLICKED; settings card refresh may exceed a short time window, so prefer swallowing the next click on the same item
     if (st.settings.font_suppress_next_click && idx == st.settings.font_suppress_click_idx) {
         st.settings.font_suppress_next_click = false;
         return;

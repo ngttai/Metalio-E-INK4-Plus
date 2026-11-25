@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Source: wegooo-cell/read-pico-reader, components/e0470_epaper_waveform/waveforms/gray8_gl16.h
 #pragma once
-/* 8 灰阶 GL16 表（type=5，30 相，温度槽 6，各槽几乎相同）。
- * 结尾的空相是保持相，不要「优化」掉，见 e0470_epaper_waveform.h。
- * 自行调整屏幕波形会使设备失去保修。 */
+/* 8-level gray GL16 table (type=5, 30 phases, 6 temperature slots, nearly identical).
+ * The trailing empty phases are hold phases, do not "optimize" them away, see e0470_epaper_waveform.h.
+ * Modifying the panel waveform yourself voids the device warranty. */
 #include <stddef.h>
 
 #define E0470_GRAY8_GL16_FRAMES 30

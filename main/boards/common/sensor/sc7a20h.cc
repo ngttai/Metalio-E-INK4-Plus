@@ -18,16 +18,16 @@ constexpr uint8_t kRegAoi1Src = 0x31;
 constexpr uint8_t kRegAoi1Ths = 0x32;
 constexpr uint8_t kRegAoi1Dur = 0x33;
 constexpr uint8_t kAutoIncMask = 0x80;
-// CTRL_REG1=0x57：ODR=100Hz，XYZ 使能；CTRL_REG4=0x88：BDU+HR，±2g
+// CTRL_REG1=0x57: ODR=100Hz, XYZ enabled; CTRL_REG4=0x88: BDU+HR, ±2g
 constexpr uint8_t kCtrlReg1Val = 0x57;
-constexpr uint8_t kCtrlReg2Val = 0x01; // HPIS1：AOI1 用高通后数据，活动检测不受重力常偏
+constexpr uint8_t kCtrlReg2Val = 0x01; // HPIS1: AOI1 uses high-pass filtered data, so activity detection is not biased by gravity
 constexpr uint8_t kCtrlReg3Val = 0x40; // I1_AOI1 → INT1
 constexpr uint8_t kCtrlReg4Val = 0x88;
-constexpr uint8_t kCtrlReg5Val = 0x08; // LIR_INT1：锁存至读 AOI1_SRC
-// CTRL_REG6：INT_PP_OD(bit0)=1 开漏 + H_LACTIVE(bit1)=1 低有效，与 TCA INT 线与
+constexpr uint8_t kCtrlReg5Val = 0x08; // LIR_INT1: latched until AOI1_SRC is read
+// CTRL_REG6: INT_PP_OD(bit0)=1 open-drain + H_LACTIVE(bit1)=1 active-low, wired-AND with TCA INT
 constexpr uint8_t kCtrlReg6Val = 0x03;
 constexpr uint8_t kAoi1CfgVal = 0x2A; // OR：XHIE|YHIE|ZHIE
-constexpr uint8_t kAoi1ThsVal = 0x10; // ±2g 约 16mg/LSB → ~256mg
+constexpr uint8_t kAoi1ThsVal = 0x10; // ±2g about 16mg/LSB -> ~256mg
 constexpr uint8_t kAoi1DurVal = 0x00;
 constexpr uint8_t kAoi1IaMask = 0x40; // AOI1_SRC.IA
 constexpr float   kMgPerLsb = 1.0f;
@@ -66,7 +66,7 @@ bool Sc7a20h::Configure() {
     if (!WriteReg(kRegCtrlReg5, kCtrlReg5Val)) {
         return false;
     }
-    // INT1 开漏低有效：与 TCA 共用 GPIO2 时不把总线钳成推挽高
+    // INT1 open-drain active-low: when sharing GPIO2 with TCA, do not clamp the bus with push-pull high
     if (!WriteReg(kRegCtrlReg6, kCtrlReg6Val)) {
         return false;
     }
@@ -92,8 +92,8 @@ void Sc7a20h::WriteSilenceRegs(void) {
     WriteReg(kRegCtrlReg3, 0x00);
     WriteReg(kRegCtrlReg5, 0x00);
     ReadAndClearAoi1();
-    WriteReg(kRegCtrlReg1, 0x10); // ODR=1Hz、XYZ 关（勿 PD，易钳死共享 INT）
-    WriteReg(kRegCtrlReg6, 0x00); // 推挽高有效：空闲驱高
+    WriteReg(kRegCtrlReg1, 0x10); // ODR=1Hz, XYZ off (do not use PD, it easily clamps the shared INT)
+    WriteReg(kRegCtrlReg6, 0x00); // Push-pull active-high: idle drives high
 }
 
 void Sc7a20h::Deinit(void) {
@@ -115,7 +115,7 @@ bool Sc7a20h::SilenceSharedInt(const power_i2c_t* bus, uint8_t addr) {
     if (power_i2c_probe(&bus_, addr_, kProbeTimeoutMs) != ESP_OK) {
         return false;
     }
-    ready_ = true; // 临时允许 WriteReg
+    ready_ = true; // Temporarily allow WriteReg
     WriteSilenceRegs();
     ready_ = false;
     ESP_LOGI(TAG, "SilenceSharedInt @0x%02X ok", addr_);
@@ -155,14 +155,14 @@ bool Sc7a20h::Begin(const power_i2c_t* bus, uint8_t addr) {
         if (known) {
             ESP_LOGI(TAG, "SC7A20H online @0x%02X WHO_AM_I=0x%02X", addr_, who);
         } else {
-            ESP_LOGW(TAG, "SC7A20H @0x%02X WHO_AM_I=0x%02X（未知，best-effort）", addr_, who);
+            ESP_LOGW(TAG, "SC7A20H @0x%02X WHO_AM_I=0x%02X (unknown, best-effort)", addr_, who);
         }
     } else {
-        ESP_LOGW(TAG, "SC7A20H ACK 通过但读 WHO_AM_I 失败");
+        ESP_LOGW(TAG, "SC7A20H ACK ok but WHO_AM_I read failed");
     }
 
     if (!Configure()) {
-        ESP_LOGW(TAG, "SC7A20H Configure 失败，保留 ready");
+        ESP_LOGW(TAG, "SC7A20H Configure failed, keeping ready");
     }
     return true;
 }

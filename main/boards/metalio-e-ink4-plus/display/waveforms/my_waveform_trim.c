@@ -1,5 +1,5 @@
 /**
- * @brief 从完整灰阶表裁擦除/饱和余量
+ * @brief Trim erase/saturation margin from the full grayscale table
  */
 
 #include "my_waveform_trim.h"
@@ -8,7 +8,7 @@
 
 #define MAX_PHASES 64
 
-// data[frame][to][from/4]，每字节高位起 4 个 2bit 动作
+// data[frame][to][from/4], each byte holds 4 2-bit actions starting from the high bits
 static inline int lut_get(const uint8_t (*data)[16][4], int f, int to, int from) {
     return (data[f][to][from / 4] >> (6 - 2 * (from % 4))) & 3;
 }
@@ -20,8 +20,8 @@ static inline void lut_set(uint8_t (*data)[16][4], int f, int to, int from, int 
 }
 
 typedef struct {
-    uint8_t seq[MAX_PHASES]; // 单组灰阶转换的驱动动作
-    int len; // 有效动作数量
+    uint8_t seq[MAX_PHASES]; // Drive actions for a single grayscale transition
+    int len; // Number of valid actions
 } trimmed_seq_t;
 
 static int run_length(const uint8_t* seq, int start, int end, int value) {
@@ -89,7 +89,7 @@ int my_waveform_trim(const EpdWaveformPhases* src, const my_waveform_trim_t* tri
     int longest = 0;
     int phases = 0;
 
-    // 先测量最长序列，再逐组重算并输出，避免初始化工作表长期占用内部 RAM。
+    // Measure the longest sequence first, then recompute and output group by group, so the init work table does not occupy internal RAM long-term.
     for (int pass = 0; pass < 2; pass++) {
         if (pass == 1) {
             phases = longest + trim->hold;

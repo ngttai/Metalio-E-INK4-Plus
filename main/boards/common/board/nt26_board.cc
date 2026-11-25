@@ -26,7 +26,7 @@ constexpr uint32_t kWaitNetworkFailed = (1 << 1);
 constexpr uint32_t kWaitNetworkAll =
     kWaitNetworkConnected | kWaitNetworkFailed;
 constexpr uint32_t kNetworkWaitTimeoutMs = 60 * 1000;
-/** P14 上升沿后模组冷启动 settle（再 AT） */
+/** Module cold boot settle after P14 rising edge (then AT) */
 constexpr uint32_t kCellularBootSettleMs = 1000;
 constexpr uint32_t kCellularRecoverStack = 6144;
 constexpr int kRecoverWaitMs = 45000;
@@ -41,8 +41,8 @@ void StopCellularBeforeRestart() {
 Nt26Board::Nt26Board(gpio_num_t tx_pin, gpio_num_t rx_pin, gpio_num_t dtr_pin, gpio_num_t ri_pin)
     : tx_pin_(tx_pin), rx_pin_(rx_pin), dtr_pin_(dtr_pin), ri_pin_(ri_pin) {
     ESP_ERROR_CHECK(esp_register_shutdown_handler(StopCellularBeforeRestart));
-    // 勿用 ESP_INTR_FLAG_IRAM：OTA/NVS 写 Flash 时 Cache 关闭，若 GPIO ISR 仍跑
-    // 会踩 Flash 映射区（Cache error）。无 IRAM 标志时驱动会在 Cache off 窗口屏蔽本 ISR。
+    // Do not use ESP_INTR_FLAG_IRAM: Cache is off during OTA/NVS Flash writes; if the GPIO ISR still runs
+    // it hits the Flash mapped region (Cache error). Without the IRAM flag the driver masks this ISR during the Cache off window.
     gpio_install_isr_service(0);
     esp_event_loop_create_default();
     esp_netif_init();
@@ -95,13 +95,13 @@ void Nt26Board::TearDownModem() {
         network_busy_.store(false, std::memory_order_release);
         cached_csq_.store(99, std::memory_order_relaxed);
         lifecycle_epoch_.fetch_add(1, std::memory_order_acq_rel);
-        // 唤醒 WaitBits；event group 仍由等待方释放，避免 UAF
+        // Wake WaitBits; the event group is still released by the waiter, avoiding UAF
         if (network_wait_event_) {
             xEventGroupSetBits(network_wait_event_, kWaitNetworkFailed);
         }
         doomed = std::move(modem_);
     }
-    // Stop 在锁外：汇合 modem 任务时回调只 SignalWaitBits，不会与本锁死锁
+    // Stop outside the lock: when joining the modem task the callback only calls SignalWaitBits, so no deadlock with this lock
     if (doomed) {
         ESP_LOGI(TAG, "TearDown modem (P14 / restart)");
         std::lock_guard<std::mutex> operation_lock(modem_operation_mu_);
@@ -113,14 +113,14 @@ void Nt26Board::PreparePowerOff() {
     ESP_LOGI(TAG, "PreparePowerOff: stop cellular before P14 down");
     powered_.store(false, std::memory_order_release);
     TearDownModem();
-    // 立即刷信号图标，避免状态栏仍显示旧 CSQ 直到下一秒 clock
+    // Refresh the signal icon immediately, so the status bar does not show the old CSQ until the next clock tick
     if (auto* display = Board::GetInstance().GetDisplay()) {
         display->UpdateStatusBar(true);
     }
 }
 
 bool Nt26Board::StartOrRestartModem(int timeout_ms) {
-    // 整段单飞：EnsureNetworkReady 与 P14 上升沿恢复不得并行 TearDown 彼此
+    // Whole sequence single-flight: EnsureNetworkReady and P14 rising edge recovery must not TearDown each other in parallel
     const int budget_ms = timeout_ms > 0 ? timeout_ms : kNetworkWaitTimeoutMs;
     const int64_t deadline_us = esp_timer_get_time() + int64_t(budget_ms) * 1000;
     std::unique_lock<std::timed_mutex> start_lock(start_mu_, std::defer_lock);
@@ -279,7 +279,7 @@ void Nt26Board::StartNetwork() {
 }
 
 bool Nt26Board::IsNetworkReady() {
-    // 仅看 network_ready_：TearDown 先清标志再 reset modem_，避免无锁读 modem_ UAF
+    // Only check network_ready_: TearDown clears the flag before resetting modem_, avoiding UAF from lock-free reads of modem_
     return network_ready_.load(std::memory_order_acquire);
 }
 
@@ -458,11 +458,11 @@ esp_err_t Nt26Board::SendAtCommand(const std::string& cmd, std::string& response
         std::lock_guard<std::mutex> lock(lifecycle_mu_);
         modem = modem_;
         if (!modem) {
-            ESP_LOGW(TAG, "SendAtCommand: modem 未实例化（WiFi 模式或 P14 已掉电）");
+            ESP_LOGW(TAG, "SendAtCommand: modem not instantiated (Wi-Fi mode or P14 powered off)");
             return ESP_ERR_INVALID_STATE;
         }
         if (!bypass_init_check && !modem->IsInitialized()) {
-            ESP_LOGW(TAG, "SendAtCommand: modem 尚未完成初始化");
+            ESP_LOGW(TAG, "SendAtCommand: modem not initialized yet");
             return ESP_ERR_INVALID_STATE;
         }
     }
@@ -479,11 +479,11 @@ esp_err_t Nt26Board::SendAtCommandCollectUntil(const std::string& cmd,
         std::lock_guard<std::mutex> lock(lifecycle_mu_);
         modem = modem_;
         if (!modem) {
-            ESP_LOGW(TAG, "SendAtCommandCollectUntil: modem 未实例化");
+            ESP_LOGW(TAG, "SendAtCommandCollectUntil: modem not instantiated");
             return ESP_ERR_INVALID_STATE;
         }
         if (!bypass_init_check && !modem->IsInitialized()) {
-            ESP_LOGW(TAG, "SendAtCommandCollectUntil: modem 尚未完成初始化");
+            ESP_LOGW(TAG, "SendAtCommandCollectUntil: modem not initialized yet");
             return ESP_ERR_INVALID_STATE;
         }
     }

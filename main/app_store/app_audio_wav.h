@@ -4,15 +4,15 @@
 #include "app_api.h"
 
 struct AppAudioWav {
-    uint64_t offset = 0; // PCM 起始字节
-    uint32_t bytes = 0; // PCM 字节数
+    uint64_t offset = 0; // PCM start byte
+    uint32_t bytes = 0; // PCM byte count
 };
 
 static inline uint32_t AppWavU32(const uint8_t* p) {
     return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
 }
 
-// 仅接纳 16kHz、单声道、16 位 PCM；跳过有界的未知 RIFF 块。
+// Accept only 16kHz mono 16-bit PCM; skip bounded unknown RIFF chunks.
 static inline int AppWavOpen(bool (*read)(void*, uint64_t, void*, size_t), void* context,
                              uint64_t length, AppAudioWav& wav) {
     uint8_t header[16];

@@ -174,7 +174,7 @@ void PatchRowCheckMark(int index) {
     lv_obj_t* row = FindListRow(index);
     lv_obj_t* check = FindRowChildBySize(row, kCheckSize, kCheckSize);
     if (check == nullptr) {
-        RequestCloudRender(); // 勾选列尚未建好（进多选 coalesce 未落地）
+        RequestCloudRender(); // Checkbox column not built yet (multi-select entry coalesce not applied)
         return;
     }
     lv_obj_clean(check);
@@ -217,13 +217,13 @@ void PatchRowThumb(int index) {
     lv_obj_t* row = FindListRow(index);
     lv_obj_t* thumb_box = FindRowChildBySize(row, kThumbW, kThumbH);
     if (thumb_box == nullptr) {
-        return;  // 非本页或无封面行：数据已写入 st.data.thumbs，翻页再建
+        return;  // Not this page or no cover row: data already written to st.data.thumbs, built on page turn
     }
     lv_obj_clean(thumb_box);
     auto& img = *st.data.thumbs[static_cast<size_t>(index)];
     lv_obj_t* thumb = lv_image_create(thumb_box);
     lv_image_set_src(thumb, &img.dsc);
-    // 列表封面使用黑白模式，灰阶仅用于详情图，避免影响整页对比度。
+    // List covers use black-and-white mode; grayscale only for detail images, to avoid affecting whole-page contrast.
     EpdSetContentRole(thumb, EpdContentRole::Monochrome);
     lv_obj_set_size(thumb, img.width, img.height);
     lv_obj_center(thumb);
@@ -234,7 +234,7 @@ lv_obj_t* CreateResourceRow(lv_obj_t* parent, const reader::CloudPushResource& i
     auto& st = Cloud_State();
     lv_obj_t* row = lv_obj_create(parent);
     lv_obj_remove_style_all(row);
-    // 以外框内容宽为准：需扣 list_frame 的 pad + border，否则右边框竖线被裁切
+    // Use the outer frame content width: subtract list_frame pad + border, otherwise the right border line gets clipped
     lv_coord_t row_w = parent != nullptr ? lv_obj_get_content_width(parent) : 0;
     if (row_w <= 0) {
         row_w = Cloud_ContentWidth() - kListFramePad * 2 - kListFrameBorderW * 2;
@@ -278,7 +278,7 @@ lv_obj_t* CreateResourceRow(lv_obj_t* parent, const reader::CloudPushResource& i
             !st.data.thumbs[static_cast<size_t>(index)]->empty()) {
             lv_obj_t* thumb = lv_image_create(thumb_box);
             lv_image_set_src(thumb, &st.data.thumbs[static_cast<size_t>(index)]->dsc);
-            // 列表封面使用黑白模式，灰阶仅用于详情图，避免影响整页对比度。
+            // List covers use black-and-white mode; grayscale only for detail images, to avoid affecting whole-page contrast.
             EpdSetContentRole(thumb, EpdContentRole::Monochrome);
             lv_obj_set_size(thumb, st.data.thumbs[static_cast<size_t>(index)]->width,
                             st.data.thumbs[static_cast<size_t>(index)]->height);
@@ -319,7 +319,7 @@ lv_obj_t* CreateResourceRow(lv_obj_t* parent, const reader::CloudPushResource& i
     lv_obj_clear_flag(meta, LV_OBJ_FLAG_CLICKABLE);
 
     if (show_check) {
-        // 行尾勾选：白底黑框；选中只画 √，勿实心填充（同每日清单）
+        // Trailing checkbox: white fill, black border; when selected draw only the check, no solid fill (same as daily checklist)
         lv_obj_t* check = lv_obj_create(row);
         lv_obj_remove_style_all(check);
         lv_obj_set_size(check, kCheckSize, kCheckSize);
@@ -357,7 +357,7 @@ void RenderListPageInternal(bool schedule_thumbs) {
     lv_obj_clean(st.chrome.list_body);
     Cloud_DisableScroll(st.chrome.list_body);
 
-    // 拉取中若已有列表：保留行，提示在标题旁；仅空列表时占位
+    // If a list exists while fetching: keep rows, hint next to title; placeholder only for empty list
     if (st.data.waiting_net && st.data.items.empty()) {
         Cloud_ShowMessage(st.chrome.list_body, Lang::Strings::CLOUD_CONNECT_NET);
         SetPageFooterText("");
@@ -430,7 +430,7 @@ void RequestCheckMarksPaint() {
     if (s_cloud_check_paint.paint == nullptr) {
         s_cloud_check_paint.paint = PatchVisibleRowCheckMarks;
     }
-    // 点间隙手指会抬起：勿立刻上屏，停手后再一次刷全部 √
+    // Finger lifts on gap taps: don't push to screen immediately; refresh all checks once after taps stop
     ScreenPaintCoalesceRequestDebounced(&s_cloud_check_paint, 280000);
 }
 

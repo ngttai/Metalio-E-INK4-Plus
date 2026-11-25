@@ -1,11 +1,11 @@
 #pragma once
 
 namespace Lang {
-/** @brief 按书籍语言获取目录首页文案，不改变界面语言 */
+/** @brief Get the TOC first-page string by book language, without changing the UI language */
 const char* BookHomeLabel(bool chinese);
 }
 
-// 阅读器补充文案；声明随源码维护，不依赖本地生成的语言头。
+// Supplementary reader strings; declarations maintained with the source, not dependent on the locally generated language header.
 namespace Lang::Strings {
 extern const char* BOOK_OPEN_FAILED_IO;
 extern const char* BOOK_OPEN_FAILED_DATA;

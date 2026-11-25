@@ -1,7 +1,7 @@
 #pragma once
 // Read after a stopped scan; no ISR logging is needed for stream diagnosis.
 void epd_lcd_get_stream_stats(int* max_eof_gap_us,int* max_eof_work_us);
-/** @brief 获取已停止扫描的最近一相 LCD 扫描耗时，单位为微秒。 */
+/** @brief Get the LCD scan duration of the most recent stopped phase, in microseconds. */
 int epd_lcd_get_scan_time_us(void);
 
 #include <driver/gpio.h>
@@ -9,7 +9,7 @@ int epd_lcd_get_scan_time_us(void);
 #include <stddef.h>
 #include <stdint.h>
 
-/** @brief 获取最近一次 SPV 下降沿的软件时间戳，单位为微秒；仅在扫描停止后读取。 */
+/** @brief Get the software timestamp of the most recent SPV falling edge, in microseconds; read only after scanning has stopped. */
 int64_t epd_lcd_get_spv_start_us(void);
 
 /**
@@ -55,11 +55,11 @@ void epd_lcd_line_source_cb(line_cb_func_t, void* payload);
 void epd_lcd_start_frame();
 void epd_lcd_prime_white_border(bool enable);
 int epd_lcd_white_border_pixels(void);
-/** @brief 获取驱动实际配置的扫描行数，须在 LCD 初始化后调用。 */
+/** @brief Get the number of scan lines actually configured by the driver; call after LCD init. */
 int epd_lcd_get_display_lines(void);
 /**
- * @brief 在任务上下文中停止当前帧并等待旧中断处理结束，不调用完成回调
- * @note 返回后才可更改回调或复用扫描缓冲。
+ * @brief Stop the current frame from task context and wait for old interrupt handling to finish, without calling the completion callback
+ * @note Only after it returns may the callback be changed or scan buffers reused.
  */
 void epd_lcd_abort_frame();
 /**

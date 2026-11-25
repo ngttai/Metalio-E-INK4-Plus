@@ -146,7 +146,7 @@ static int StrictAc(stbi__jpeg *j, short data[64], stbi__huffman *hac, stbi__int
       } else data[index] = value;
    };
    const auto refine = [&](unsigned index, short bit) {
-      // 显著性模式仍消费已有非零系数的修正位，不保存符号及幅值。
+      // Significance mode still consumes refinement bits of existing nonzero coefficients, without storing sign or magnitude.
       if (StrictBit(j)) {
          if constexpr (!Mask) {
             short* value = &data[index];
@@ -213,7 +213,7 @@ static int StrictAc(stbi__jpeg *j, short data[64], stbi__huffman *hac, stbi__int
       if (j->eob_run) {
          --j->eob_run;
          if constexpr (Mask) {
-            // 该分支不会新增非零系数；所有已有系数的修正位连续出现且均不保留。
+            // This branch adds no new nonzero coefficients; refinement bits of all existing coefficients appear consecutively and none are kept.
             unsigned remaining = __builtin_popcountll(*significance & spectral_mask);
             while (remaining != 0) {
                const unsigned count = std::min(remaining, 16u);

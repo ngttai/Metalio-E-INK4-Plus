@@ -32,19 +32,19 @@ constexpr size_t kMaxResponseBytes = 32 * 1024;
 std::mutex s_nvs_mutex;
 using Json = std::unique_ptr<cJSON, decltype(&cJSON_Delete)>;
 
-/** @brief HTTP 的解析结果；不保存或打印设备凭证。 */
+/** @brief Parsed HTTP result; device credentials are never stored or printed. */
 struct JsonReply {
-    bool ok = false; // HTTP 及业务码是否均成功
-    int code = -1; // 业务或 HTTP 状态码
-    Json root{nullptr, cJSON_Delete}; // 拥有解析结果的根对象
-    std::string error; // 可直接显示的错误说明
+    bool ok = false; // Whether both HTTP and business codes succeeded
+    int code = -1; // Business or HTTP status code
+    Json root{nullptr, cJSON_Delete}; // Root object owning the parsed result
+    std::string error; // Error message ready for display
 };
 
 /**
- * @brief 从 JSON 对象安全读取字符串，缺少字段时返回空串。
- * @param object JSON 对象，可为空。
- * @param key 字段名。
- * @return 字符串字段的副本。
+ * @brief Safely read a string from a JSON object; returns an empty string if the field is missing.
+ * @param object JSON object, may be null.
+ * @param key Field name.
+ * @return Copy of the string field.
  */
 std::string StringField(const cJSON* object, const char* key) {
     const cJSON* value = cJSON_GetObjectItemCaseSensitive(object, key);
@@ -52,13 +52,13 @@ std::string StringField(const cJSON* object, const char* key) {
 }
 
 /**
- * @brief 读取受限的正整数字段，防止异常服务响应造成忙轮询。
- * @param object JSON 对象。
- * @param key 字段名。
- * @param fallback 字段缺失时的默认值。
- * @param minimum 最小允许值。
- * @param maximum 最大允许值。
- * @return 范围内的整数。
+ * @brief Read a bounded positive integer field, preventing abnormal service responses from causing busy polling.
+ * @param object JSON object.
+ * @param key Field name.
+ * @param fallback Default value when the field is missing.
+ * @param minimum Minimum allowed value.
+ * @param maximum Maximum allowed value.
+ * @return Integer within range.
  */
 int IntField(const cJSON* object, const char* key, int fallback, int minimum, int maximum) {
     const cJSON* value = cJSON_GetObjectItemCaseSensitive(object, key);
@@ -67,10 +67,10 @@ int IntField(const cJSON* object, const char* key, int fallback, int minimum, in
 }
 
 /**
- * @brief 读取 NVS 字符串，缺失或读取失败时返回空串，避免存储故障触发设备重启。
- * @param handle 已打开的 NVS 句柄。
- * @param key 字段名。
- * @return 字符串副本，不包含末尾空字符。
+ * @brief Read an NVS string; returns an empty string if missing or on read failure, so storage faults do not reboot the device.
+ * @param handle Opened NVS handle.
+ * @param key Field name.
+ * @return String copy, without the trailing null character.
  */
 std::string ReadString(nvs_handle_t handle, const char* key) {
     size_t length = 0;
@@ -82,25 +82,25 @@ std::string ReadString(nvs_handle_t handle, const char* key) {
 }
 
 enum class StorageStage {
-    Queued, // 已投递，尚未开始访问 NVS
-    Running, // 内部栈已开始操作，必须等待确定结果
-    Done, // 结果已发布
-    Cancelled // 排队超时，回调不得再访问 NVS
+    Queued, // Posted, NVS not yet accessed
+    Running, // Internal stack has started the operation; must wait for a definite result
+    Done, // Result published
+    Cancelled // Queue timed out; the callback must not access NVS anymore
 };
 
-/** @brief 拥有操作结果和调度状态，不引用等待方的栈。 */
+/** @brief Owns the operation result and scheduling state; does not reference the waiter's stack. */
 template <typename Result>
 struct StoredResult {
-    std::atomic<StorageStage> stage{StorageStage::Queued}; // 跨任务交接及超时取消
-    Result value{}; // Done 发布后才允许读取
+    std::atomic<StorageStage> stage{StorageStage::Queued}; // Cross-task handoff and timeout cancellation
+    Result value{}; // Readable only after Done is published
 };
 
 /**
- * @brief 将 NVS 操作统一交给内部栈；锁由具体操作在内部栈中获取。
- * @param action 拥有所需数据的操作，禁止捕获调用方的栈引用。
- * @param fallback 排队超时的返回值。
- * @param error 可选调度错误输出。
- * @return 操作结果；排队超过五秒则取消，已开始的写入等待提交结果，不报告未知成功状态。
+ * @brief Hand all NVS operations to the internal stack; locks are taken by each operation inside the internal stack.
+ * @param action Operation owning its required data; must not capture references to the caller's stack.
+ * @param fallback Return value on queue timeout.
+ * @param error Optional scheduling error output.
+ * @return Operation result; cancelled if queued over five seconds; started writes wait for the commit result; unknown success is never reported.
  */
 template <typename Result, typename Action>
 Result OnStorageStack(Action action, Result fallback, std::string* error = nullptr) {
@@ -133,9 +133,9 @@ Result OnStorageStack(Action action, Result fallback, std::string* error = nullp
 }
 
 /**
- * @brief 在内部栈读取设备凭证，不记录凭证内容。
- * @param error 可选存储调度错误输出。
- * @return 已保存的设备凭证，未保存或读取失败时返回空串。
+ * @brief Read the device credential on the internal stack without logging its content.
+ * @param error Optional storage scheduling error output.
+ * @return Saved device credential, or an empty string if not saved or on read failure.
  */
 std::string DeviceToken(std::string* error = nullptr) {
     return OnStorageStack([]() -> std::string {
@@ -149,9 +149,9 @@ std::string DeviceToken(std::string* error = nullptr) {
 }
 
 /**
- * @brief 按UTF-8字节编码查询参数，防止消息编号拼入额外参数。
- * @param value 已验证长度的原始参数。
- * @return 百分号编码后的参数，不记录原值。
+ * @brief Percent-encode a query parameter by UTF-8 bytes, preventing the message ID from injecting extra parameters.
+ * @param value Raw parameter with validated length.
+ * @return Percent-encoded parameter; the original value is not logged.
  */
 std::string EncodeQuery(const std::string& value) {
     constexpr char hex[] = "0123456789ABCDEF";
@@ -166,9 +166,9 @@ std::string EncodeQuery(const std::string& value) {
 }
 
 /**
- * @brief 保存待授权会话与临时令牌，不覆盖仍可使用的已授权设备凭证。
- * @param session Java 创建的会话。
- * @return 是否成功提交；失败时页面不显示二维码。
+ * @brief Save the pending-authorization session and temporary token without overwriting a still-usable authorized device credential.
+ * @param session Session created by Java.
+ * @return Whether the commit succeeded; on failure the page does not show the QR code.
  */
 bool SaveSession(const AuthorizationSession& session) {
     return OnStorageStack([session]() {
@@ -187,9 +187,9 @@ bool SaveSession(const AuthorizationSession& session) {
 }
 
 /**
- * @brief 授权完成或二维码失效后移除待处理标记，保留音频请求所需的设备令牌。
- * @param expected_session 非空时仅清理匹配会话，避免旧任务覆盖新会话。
- * @return 无；清理失败不会丢失设备令牌，下次仍可查询授权状态。
+ * @brief Remove the pending marker after authorization completes or the QR code expires, keeping the device token needed for audio requests.
+ * @param expected_session If non-empty, only clear the matching session so an old task does not overwrite a new one.
+ * @return None; a cleanup failure does not lose the device token, and authorization status can still be queried next time.
  */
 void ClearPendingSession(const std::string& expected_session = {}) {
     OnStorageStack([expected_session]() {
@@ -211,9 +211,9 @@ void ClearPendingSession(const std::string& expected_session = {}) {
 }
 
 /**
- * @brief 会话授权成功后才替换正式设备凭证，刷新二维码不会提前使旧授权失效。
- * @param session 已被 Java 确认为 authorized 的会话。
- * @return 是否成功提交正式令牌；失败时保留待处理会话供下次重试。
+ * @brief Replace the official device credential only after session authorization succeeds; refreshing the QR code does not invalidate the old authorization early.
+ * @param session Session confirmed as authorized by Java.
+ * @return Whether the official token was committed; on failure the pending session is kept for retry.
  */
 bool PromoteSession(const AuthorizationSession& session) {
     return OnStorageStack([session]() {
@@ -228,7 +228,7 @@ bool PromoteSession(const AuthorizationSession& session) {
         }
         error = nvs_set_str(handle, "device_token", session.device_token.c_str());
         if (error == ESP_OK) {
-            // 设备凭证轮换时清掉旧授权的消息游标，不把旧会话标识带入新授权。
+            // On device credential rotation, clear the old authorization's message cursor so the old session ID is not carried into the new authorization.
             nvs_erase_key(handle, "local_msg");
             nvs_erase_key(handle, "session_id");
             nvs_erase_key(handle, "verify_url");
@@ -243,14 +243,14 @@ bool PromoteSession(const AuthorizationSession& session) {
 }
 
 /**
- * @brief 发送 JSON、解析服务响应并回收连接。
- * @param method HTTP 方法。
- * @param path WorkBuddy 独立 Java 服务的接口路径。
- * @param content 请求体。
- * @param token 本机设备令牌，可为空。
- * @param gate 取消门闩。
- * @param timeout_ms 单次请求超时。
- * @return 已解析的标准 Result 响应或用户可读错误。
+ * @brief Send JSON, parse the service response and recycle the connection.
+ * @param method HTTP method.
+ * @param path API path of the standalone WorkBuddy Java service.
+ * @param content Request body.
+ * @param token Local device token, may be empty.
+ * @param gate Cancellation gate.
+ * @param timeout_ms Per-request timeout.
+ * @return Parsed standard Result response or user-readable error.
  */
 JsonReply Request(const char* method, const std::string& path, std::string content,
                   const std::string& token, DownloadGate& gate, int timeout_ms) {
@@ -277,10 +277,10 @@ JsonReply Request(const char* method, const std::string& path, std::string conte
     if (!token.empty()) raw->SetHeader("WorkBuddy-Device-Token", token);
     if (!content.empty()) raw->SetContent(std::move(content));
     if (!gate.BindHttp(raw)) return reply;
-    /** @brief 关闭本次请求，确保解析失败和页面取消时也释放套接字。 */
+    /** @brief Close this request, ensuring the socket is released even on parse failure or page cancellation. */
     struct HttpScope {
-        DownloadGate& gate; // 绑定到本次 HTTP 请求的取消门闩
-        /** @brief 离开请求作用域后关闭连接；无输入输出。 */
+        DownloadGate& gate; // Cancellation gate bound to this HTTP request
+        /** @brief Close the connection on leaving the request scope; no input or output. */
         ~HttpScope() { gate.CloseHttp(); }
     } scope{gate};
     if (!raw->Open(method, endpoint)) {
@@ -310,7 +310,7 @@ JsonReply Request(const char* method, const std::string& path, std::string conte
     if (gate.IsCancelled()) return reply;
     reply.root.reset(cJSON_Parse(body.c_str()));
     const cJSON* code = cJSON_GetObjectItemCaseSensitive(reply.root.get(), "code");
-    // HTTP身份/权限拒绝优先于正文code，避免网关正文覆盖真实的401/403。
+    // HTTP auth/permission rejection takes precedence over the body code, so a gateway body cannot mask a real 401/403.
     reply.code = (status == 401 || status == 403) ? status : (cJSON_IsNumber(code) ? code->valueint : status);
     if (status < 200 || status >= 300 || reply.code != 0) {
         ESP_LOGW(kTag, "Request rejected: HTTP=%d code=%d",
@@ -328,9 +328,9 @@ JsonReply Request(const char* method, const std::string& path, std::string conte
 }
 
 /**
- * @brief 统一解析文字和语音的对话结果，保持设备授权过期及错误提示行为一致。
- * @param reply 已完成读取的 Java 标准 Result 响应。
- * @return 包含原问题和回答的结果；业务失败或回答为空时 ok 为 false。
+ * @brief Parse text and voice conversation results uniformly, keeping device authorization expiry and error messages consistent.
+ * @param reply Fully read Java standard Result response.
+ * @return Result with the original question and answer; ok is false on business failure or empty answer.
  */
 TurnResult ParseTurnReply(const JsonReply& reply) {
     TurnResult result;
@@ -364,13 +364,13 @@ bool EnsureNetworkReady(DownloadGate& gate) {
         if (board.IsNetworkReady()) return true;
         if (esp_timer_get_time() >= deadline) return false;
         if (board.EnsureNetworkReady(200)) return !gate.IsCancelled() && !StandbyScreen::IsActive();
-        // 板级接口可能立即失败，避免失败循环持续占用 CPU。
+        // Board-level interfaces may fail immediately; avoid a failure loop that keeps the CPU busy.
         vTaskDelay(pdMS_TO_TICKS(20));
     }
     return false;
 }
 
-/** @param error 失败原因；@return 带本机凭证的实时会话，失败返回空，不退回旧音频提交路径。 */
+/** @param error Failure reason; @return Realtime session with the local credential, null on failure; does not fall back to the old audio submission path. */
 std::shared_ptr<VoiceStream> VoiceStream::Create(std::string& error) {
     error.clear();
     std::string url = api::WorkBuddyUrl(api::kWorkBuddyAsrStream);
@@ -387,9 +387,9 @@ std::shared_ptr<VoiceStream> VoiceStream::Create(std::string& error) {
 }
 
 /**
- * @brief 使用当前设备凭证查询腾讯电脑助理的真实状态，不凭扫码完成推断在线。
- * @param gate 可取消的请求门闩。
- * @return 严格解析的在线状态；权限不足和凭证失效保持独立错误码。
+ * @brief Query the real status of the Tencent PC assistant with the current device credential, without inferring online from QR scan completion.
+ * @param gate Cancellable request gate.
+ * @return Strictly parsed online status; insufficient permission and invalid credential keep separate error codes.
  */
 LocalAssistantStatus GetLocalStatus(DownloadGate& gate) {
     LocalAssistantStatus result;
@@ -408,9 +408,9 @@ LocalAssistantStatus GetLocalStatus(DownloadGate& gate) {
 }
 
 /**
- * @brief 查询设备自身授权，不再依赖 OTA 激活或小程序设备绑定记录。
- * @param gate 可取消请求门闩。
- * @return 当前用户授权是否可用。
+ * @brief Query the device's own authorization, no longer relying on OTA activation or mini-program device binding records.
+ * @param gate Cancellable request gate.
+ * @return Whether the current user authorization is usable.
  */
 AuthorizationStatus GetAuthorization(DownloadGate& gate) {
     AuthorizationStatus result;
@@ -422,13 +422,13 @@ AuthorizationStatus GetAuthorization(DownloadGate& gate) {
     result.ok = true;
     result.authorized = cJSON_IsTrue(authorized);
     result.status = result.authorized ? "authorized" : "pending";
-    // 旧凭证仍有效时也可能正在重新授权，查询结果不能删除尚未提升的新凭证。
+    // Re-authorization may be in progress even while the old credential is valid; the query result must not delete a new credential not yet promoted.
     return result;
 }
 
 /**
- * @brief 从 NVS 恢复未完成会话，只读取本设备保存的数据。
- * @return 可继续轮询的会话；不存在时 ok 为 false。
+ * @brief Restore an unfinished session from NVS, reading only data saved by this device.
+ * @return Session that can continue polling; ok is false if none exists.
  */
 AuthorizationSession LoadPendingSession() {
     return OnStorageStack([]() {
@@ -449,10 +449,10 @@ AuthorizationSession LoadPendingSession() {
 }
 
 /**
- * @brief 创建扫码或换绑申请；换绑须由Java明确确认能力，防止旧服务仍仅允许原账号。
- * @param gate 可取消请求门闩。
- * @param switch_account 是否请求其他账号通过扫码替换当前绑定。
- * @return 会话和扫码地址，存储失败则拒绝展示二维码。
+ * @brief Create a scan or rebind request; rebinding requires Java to explicitly confirm support, preventing old services that only allow the original account.
+ * @param gate Cancellable request gate.
+ * @param switch_account Whether to request another account to replace the current binding via QR scan.
+ * @return Session and scan URL; the QR code is not shown if storage fails.
  */
 AuthorizationSession CreateAuthorizationSession(DownloadGate& gate, bool switch_account) {
     AuthorizationSession session;
@@ -485,10 +485,10 @@ AuthorizationSession CreateAuthorizationSession(DownloadGate& gate, bool switch_
 }
 
 /**
- * @brief 轮询扫码结果，授权成功后仅保留设备凭证，腾讯令牌始终由 Java 保管。
- * @param session 当前设备创建的会话。
- * @param gate 可取消请求门闩。
- * @return 服务端会话状态。
+ * @brief Poll the scan result; after authorization only the device credential is kept, the Tencent token always stays with Java.
+ * @param session Session created by the current device.
+ * @param gate Cancellable request gate.
+ * @return Server-side session status.
  */
 AuthorizationStatus PollAuthorizationSession(const AuthorizationSession& session, DownloadGate& gate) {
     AuthorizationStatus result;
@@ -520,10 +520,10 @@ AuthorizationStatus PollAuthorizationSession(const AuthorizationSession& session
 }
 
 /**
- * @brief 通过现有文本接口提交识别结果，不创建音频服务。
- * @param text 用户输入的 UTF-8 文本，限制为 2000 字节。
- * @param gate 支持离页取消的 HTTP 所有权容器。
- * @return 问题、回答或错误；不记录文字或设备凭证，不自动重放请求。
+ * @brief Submit the recognition result through the existing text API without creating an audio service.
+ * @param text User-entered UTF-8 text, limited to 2000 bytes.
+ * @param gate HTTP ownership container supporting cancel on page leave.
+ * @return Question, answer or error; text and device credential are not logged, and requests are not replayed automatically.
  */
 TurnResult PostText(const std::string& text, DownloadGate& gate) {
     TurnResult result;
@@ -554,9 +554,9 @@ TurnResult PostText(const std::string& text, DownloadGate& gate) {
 }
 
 /**
- * @brief 读取历史消息并解析角色和全部文本元素，按旧到新排列。
- * @param gate 页面取消门闩。
- * @return 单条消息列表或明确错误，空数组按成功的空查询处理。
+ * @brief Read history messages and parse roles and all text elements, ordered oldest to newest.
+ * @param gate Page cancellation gate.
+ * @return List of individual messages or an explicit error; an empty array is treated as a successful empty query.
  */
 TurnResult GetLocalMessages(DownloadGate& gate) {
     TurnResult result;
@@ -610,18 +610,18 @@ TurnResult GetLocalMessages(DownloadGate& gate) {
         if (found == result.messages.end()) result.messages.push_back(std::move(message));
         else found->text = std::move(message.text);
     }
-    // 历史接口按新到旧返回，聊天区按旧到新排列，最新消息位于末尾。
+    // The history API returns newest to oldest; the chat area is ordered oldest to newest, with the latest message at the end.
     std::reverse(result.messages.begin(), result.messages.end());
     result.ok = true;
     return result;
 }
 
 /**
- * @brief 使用本次受理编号查询新消息，自动读取失败不会重放已发送的指令。
- * @param message_id 不含空字符的受理编号。
- * @param gate 离页或停止等待时取消请求。
- * @param timeout_ms 剩余请求时间，限制为1至35秒。
- * @return waiting表示暂未回复；404明确提示先部署新版Java。
+ * @brief Query new messages with this request's acceptance ID; an automatic read failure does not replay the sent command.
+ * @param message_id Acceptance ID without null characters.
+ * @param gate Cancels the request on page leave or when waiting stops.
+ * @param timeout_ms Remaining request time, limited to 1 to 35 seconds.
+ * @return waiting means no reply yet; 404 explicitly prompts to deploy the new Java version first.
  */
 TurnResult GetLocalReply(const std::string& message_id, DownloadGate& gate, int timeout_ms) {
     TurnResult result;

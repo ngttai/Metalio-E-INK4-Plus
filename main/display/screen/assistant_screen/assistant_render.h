@@ -2,11 +2,11 @@
 
 #include "assistant_screen_priv.h"
 
-/** @brief 盖板长按连翻一步 */
+/** @brief Cover long press: continuous page turn by one step */
 bool Assistant_PageRepeatStep(int page_delta);
-/** @brief 请求异步重绘当前页 */
+/** @brief Request async redraw of the current page */
 void Assistant_RequestRenderCurrentPage();
-/** @brief 刷新页码指示 */
+/** @brief Refresh the page number indicator */
 void Assistant_UpdatePageIndicator();
-/** @brief 立即渲染当前页到 a2ui */
+/** @brief Render the current page to a2ui immediately */
 void Assistant_RenderCurrentPage();

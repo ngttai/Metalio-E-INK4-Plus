@@ -28,25 +28,25 @@
 #include <freertos/task.h>
 
 namespace {
-constexpr int kDesignW = 834; // 参考图宽度
-constexpr int kDesignH = 1357; // 参考图高度
-constexpr uint32_t kRefreshMs = 1000; // 检查时钟及内存缓存的周期
+constexpr int kDesignW = 834; // Reference image width
+constexpr int kDesignH = 1357; // Reference image height
+constexpr uint32_t kRefreshMs = 1000; // Period for checking the clock and memory cache
 
 struct PixelUi {
-    lv_obj_t* root = nullptr; // 当前主题根节点
-    lv_obj_t* time = nullptr; // 时分
-    lv_obj_t* date = nullptr; // 日期与星期
-    lv_obj_t* recent = nullptr; // 最近阅读书名
-    std::string recent_filename; // 已排版的完整文件名，避免每秒重复测宽
-    lv_obj_t* percent = nullptr; // 阅读百分比
-    lv_obj_t* progress = nullptr; // 阅读进度条
-    lv_obj_t* counts[3] = {}; // 今日、完成、未完成计数
-    lv_timer_t* timer = nullptr; // 首页刷新定时器
-    lv_coord_t width = 0; // 可绘宽度
-    lv_coord_t height = 0; // 状态栏下方可绘高度
+    lv_obj_t* root = nullptr; // Current theme root node
+    lv_obj_t* time = nullptr; // Hour:minute
+    lv_obj_t* date = nullptr; // Date and weekday
+    lv_obj_t* recent = nullptr; // Recently read book title
+    std::string recent_filename; // Laid-out full file name, avoiding re-measuring width every second
+    lv_obj_t* percent = nullptr; // Reading percentage
+    lv_obj_t* progress = nullptr; // Reading progress bar
+    lv_obj_t* counts[3] = {}; // Today, completed, uncompleted counts
+    lv_timer_t* timer = nullptr; // Home page refresh timer
+    lv_coord_t width = 0; // Drawable width
+    lv_coord_t height = 0; // Drawable height below the status bar
 };
 PixelUi s;
-uint32_t s_app_child_start = 0; // 应用卡片、阴影和标题签的起始子节点
+uint32_t s_app_child_start = 0; // Starting child node of app cards, shadows and title tags
 
 lv_coord_t X(int value) { return (value * s.width + kDesignW / 2) / kDesignW; }
 lv_coord_t Y(int value) { return (value * s.height + kDesignH / 2) / kDesignH; }
@@ -106,7 +106,7 @@ lv_obj_t* Card(int x, int y, int width, int height, const AppEntry& app) {
 }
 
 void BlackTab(lv_obj_t* card, const char* text, bool centered) {
-    // 标题签跨越卡片边框，使用页面同级节点，避免父卡片裁剪。
+    // Title tags span the card border, so they are page-level sibling nodes to avoid clipping by the parent card.
     auto* tab = Text(s.root, text, 0, 0, TextFont());
     lv_obj_set_style_text_color(tab, lv_color_white(), 0);
     lv_obj_set_style_bg_color(tab, lv_color_black(), 0);

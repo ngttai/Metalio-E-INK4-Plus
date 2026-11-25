@@ -107,7 +107,7 @@ bool BookSession::PrepareNavigation(NavigationKind kind, int value, const std::a
         switch (kind) {
             case NavigationKind::kRefresh: break;
             case NavigationKind::kDelta: {
-                // UI 已将连点合并为有界增量，只读取最终目标页。
+                // UI has merged repeated taps into a bounded delta; only read the final target page.
                 const int direction = value > 0 ? 1 : -1;
                 while (value != 0 && !interrupted()) {
                     const bool moved = direction > 0 ? NextPage() : PrevPage();
@@ -139,7 +139,7 @@ bool BookSession::PrepareNavigation(NavigationKind kind, int value, const std::a
     } catch (const std::bad_alloc&) {
         error_ = BookReadError::kNoMemory;
     }
-    // 仅保留已物化页面；延迟回收游标不能持续占用 SD 的有限文件句柄。
+    // Keep only materialized pages; deferred-reclaim cursors must not keep holding SD's limited file handles.
     const bool closed = CloseSdHandles();
     navigation_cancelled_ = nullptr;
     return prepared && closed;

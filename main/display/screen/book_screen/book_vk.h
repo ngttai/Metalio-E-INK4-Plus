@@ -3,13 +3,13 @@
 #include "screen_common.h"
 #include "vk_key_handler.h"
 
-/** @brief 从书库页请求打开百问 */
+/** @brief Request opening Baiwen from the library page */
 void RequestOpenAssistantFromBook();
-/** @brief 从正文请求打开百问 */
+/** @brief Request opening Baiwen from the body */
 void RequestOpenAssistantFromReader();
-/** @brief 请求退回阅读应用首页 */
+/** @brief Request returning to the reader app home page */
 void RequestBackHome();
-/** @brief 书库页 vk_home 长按进百问的键描述 */
+/** @brief Key descriptor for vk_home long press entering Baiwen on the library page */
 VkKeyScreenDesc BookAiLongPressDesc(ScreenFactory factory);
-/** @brief 盖板长按连翻一步 */
+/** @brief Cover long press: continuous page turn by one step */
 bool BookPageRepeatStep(int page_delta);

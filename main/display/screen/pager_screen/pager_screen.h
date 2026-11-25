@@ -4,6 +4,6 @@
 
 class PagerScreen {
 public:
-    /** @brief 创建独立的翻页器设备管理页面 */
+    /** @brief Create the standalone pager device management page */
     static lv_obj_t* Create();
 };

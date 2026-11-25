@@ -2,13 +2,13 @@
 
 /**
  * @file a2ui_img_cache.h
- * @brief SD 卡上的 A2I1/A2L8 会话图片缓存
+ * @brief Session image cache for A2I1/A2L8 on the SD card
  *
- * 仅负责目录、启动清理和按键读写；显示与 HTTP 下载由 a2ui_image.cc 处理。
- * 目录由 SD_PATH_A2UI_CACHE 定义；无 SD 卡时禁用缓存，有卡时开机清空。
- * 缓存键为解析后图片 URL 的 FNV-1a，与下载时使用的地址一致。
- * 达到容量或文件数上限时清空缓存后再写入，失败不阻止启动和界面运行。
- * 访问通过互斥锁保护，通常由图片下载任务调用。
+ * Only handles the directory, startup cleanup and keyed read/write; display and HTTP download are handled by a2ui_image.cc.
+ * Directory is defined by SD_PATH_A2UI_CACHE; cache is disabled without an SD card and cleared at boot when a card is present.
+ * Cache key is the FNV-1a of the resolved image URL, matching the address used for download.
+ * When capacity or file count limits are reached, the cache is cleared before writing; failures do not block startup or UI.
+ * Access is protected by a mutex, typically called from the image download task.
  */
 
 #include <stddef.h>
@@ -21,31 +21,31 @@
 extern "C" {
 #endif
 
-#define A2UI_IMG_CACHE_BASE_PATH SD_PATH_A2UI_CACHE // 图片会话缓存目录
+#define A2UI_IMG_CACHE_BASE_PATH SD_PATH_A2UI_CACHE // Image session cache directory
 
 /**
- * @brief 初始化缓存目录并清空上次启动的会话文件
- * @return 无 SD 卡时返回 ESP_ERR_NOT_FOUND；重复调用不重复初始化
+ * @brief Initialize the cache directory and clear session files from the previous boot
+ * @return ESP_ERR_NOT_FOUND without an SD card; repeated calls do not re-initialize
  */
 esp_err_t a2ui_img_cache_init(void);
 
-/** @brief 查询图片缓存是否可用 */
+/** @brief Query whether the image cache is available */
 bool a2ui_img_cache_is_ready(void);
 
 /**
- * @brief 按图片地址读取缓存，优先使用 SPIRAM 分配输出缓冲区
- * @note 成功时由调用方通过 heap_caps_free 或 free 释放输出缓冲区
- * @return 未命中时返回 ESP_ERR_NOT_FOUND
+ * @brief Read the cache by image URL, preferring SPIRAM for the output buffer allocation
+ * @note On success the caller frees the output buffer with heap_caps_free or free
+ * @return ESP_ERR_NOT_FOUND on cache miss
  */
 esp_err_t a2ui_img_cache_load(const char *url, uint8_t **out_buf, size_t *out_len);
 
 /**
- * @brief 保存已校验的 A2I1/A2L8 图片数据
- * @note 超出缓存预算时先清空缓存，写入失败不影响界面运行
+ * @brief Save verified A2I1/A2L8 image data
+ * @note When the cache budget is exceeded the cache is cleared first; write failures do not affect the UI
  */
 esp_err_t a2ui_img_cache_store(const char *url, const uint8_t *data, size_t len);
 
-/** @brief 移除指定图片的缓存，供缓存解析失败时重新下载 */
+/** @brief Remove the cache for the given image, so it can be re-downloaded when cache parsing fails */
 void a2ui_img_cache_invalidate(const char *url);
 
 #ifdef __cplusplus

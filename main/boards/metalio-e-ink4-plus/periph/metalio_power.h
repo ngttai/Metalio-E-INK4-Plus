@@ -1,5 +1,5 @@
 /**
- * @brief S31 电源外设：BQ27220 电量计 + CX25601N 充电管理/欠压保护
+ * @brief S31 power peripherals: BQ27220 fuel gauge + CX25601N charge management/undervoltage protection
  */
 #pragma once
 #include <stdbool.h>
@@ -9,14 +9,14 @@ extern "C" {
 #endif
 
 /**
- * @brief 在 EPD 板级 I2C1 就绪后初始化电量计与充电 IC
- * @note 芯片未焊接时跳过，不阻塞启动
+ * @brief Initialize the fuel gauge and charger IC after EPD board I2C1 is ready
+ * @note Skipped if the chips are not populated, does not block startup
  */
 void MetalioPower_Init(void);
 
-/** @brief 获取充电电流档位，单位 mA；默认 1000 */
+/** @brief Get the charge current level in mA; default 1000 */
 int MetalioPower_GetChargeCurrentMa(void);
-/** @brief 设置并保存 500、1000 或 1500mA 充电档位，失败返回 false */
+/** @brief Set and save a 500, 1000 or 1500mA charge level; returns false on failure */
 bool MetalioPower_SetChargeCurrentMa(int ma);
 
 #ifdef __cplusplus

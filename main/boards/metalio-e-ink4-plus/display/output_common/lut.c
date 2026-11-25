@@ -150,8 +150,8 @@ __attribute__((optimize("O3"))) void IRAM_ATTR calc_epd_input_8ppB(
 }
 
 /**
- * @brief 将四个差分像素转换为一个输出字节
- * @note S31 的首像素对应 bits7:6，S3 保留原有反向字节内顺序。
+ * @brief Convert four differential pixels into one output byte
+ * @note On S31 the first pixel maps to bits7:6; S3 keeps the original reversed in-byte order.
  */
 __attribute__((optimize("O3"))) static inline uint8_t lookup_pixels_in_VE_LUT(
     const uint32_t in, const uint8_t* conversion_lut
@@ -187,8 +187,8 @@ void calc_epd_input_1ppB_1k_S3_VE_aligned(
 #endif
 
 /**
- * @brief 通过 1 KB 查找表转换差分行
- * @note S31 使用四段预移位查找表，S3 使用每项四字节的 VE 格式。
+ * @brief Convert a differential row through a 1 KB lookup table
+ * @note S31 uses a four-segment pre-shifted lookup table, S3 uses the VE format with four bytes per entry.
  */
 void IRAM_ATTR calc_epd_input_1ppB_1k_S3_VE(
     const uint32_t* ld, uint8_t* epd_input, const uint8_t* conversion_lut, uint32_t epd_width
@@ -353,7 +353,7 @@ build_1ppB_lut_64k(uint8_t* lut, const EpdWaveformPhases* phases, int frame) {
 }
 
 /**
- * @brief 构建差分查找表，按目标平台匹配转换格式
+ * @brief Build the differential lookup table, matching the conversion format to the target platform
  */
 __attribute__((optimize("O3"))) static void IRAM_ATTR
 build_1ppB_lut_S3_VE_1k(uint8_t* lut, const EpdWaveformPhases* phases, int frame) {
@@ -447,7 +447,7 @@ void IRAM_ATTR epd_apply_line_mask(uint8_t* buf, const uint8_t* mask, int len) {
     }
 }
 
-// 脏行与汇总脏列的交集可能包含未变化像素；灰色和白色同色转换保持不驱动。
+// The intersection of dirty rows and aggregated dirty columns may include unchanged pixels; same-color gray and white transitions stay undriven.
 static void IRAM_ATTR changed_only_phase(
     uint8_t data[16][4], const EpdWaveformPhases* phases, int frame, bool keep_black
 ) {
@@ -462,10 +462,10 @@ static void IRAM_ATTR gl16_changed_phase(
     uint8_t data[16][4], const EpdWaveformPhases* phases, int frame
 ) {
     changed_only_phase(data, phases, frame, false);
-    // 纯黑目标保留原表推黑段，去除推白，避免旧字反白及未遮挡区域被洗浅。
+    // Pure black targets keep the original table's black-push segment and drop white-push, avoiding inverted old text and washed-out unmasked areas.
     for (unsigned packed = 0; packed < 4; ++packed) data[0][packed] &= 0x55;
 
-    // 在原表白→黑的最后四次推黑中补黑，保留末尾保持相，不增加扫描相数。
+    // Add black during the last four black pushes of the original white→black table, keep the trailing hold phase, no extra scan phases.
     if ((phases->luts[frame * 16 * 4 + 3] & 3) != 1) return;
     unsigned remaining = 0;
     for (int phase = frame; phase < phases->phases; ++phase) {
@@ -538,7 +538,7 @@ static void IRAM_ATTR equalize_black_phase(
     uint8_t data[16][4], const EpdWaveformPhases* phases, int frame
 ) {
     changed_only_phase(data, phases, frame, false);
-    // 纯黑目标统一复用当前波形白→黑的推黑段，与旧像素及原遮挡范围无关。
+    // Pure black targets uniformly reuse the current waveform's white→black push segment, independent of old pixels and the original mask range.
     const unsigned action = phases->luts[frame * 16 * 4 + 3] & 3;
     memset(data[0], action == 1 ? 0x55 : 0, sizeof(data[0]));
 }

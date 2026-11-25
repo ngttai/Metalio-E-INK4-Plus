@@ -16,7 +16,7 @@
 
 
 Ml307AtModem::Ml307AtModem(std::shared_ptr<AtUart> at_uart) : AtModem(at_uart) {
-    // 子类特定的初始化在这里
+    // Subclass-specific initialization goes here
     // Reset HTTP instances
     ResetConnections();
 }

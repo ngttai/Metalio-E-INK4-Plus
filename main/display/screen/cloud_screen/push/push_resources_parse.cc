@@ -77,7 +77,7 @@ std::string SanitizeBasename(const std::string& raw) {
     return file;
 }
 
-// TTF/OTF 落 fonts_ttf；其余（含 .ef）落 fonts。
+// TTF/OTF go to fonts_ttf; others (including .ef) go to fonts.
 bool IsTtfOrOtfBasename(const std::string& file) {
     const size_t n = file.size();
     if (n < 5) {
@@ -280,7 +280,7 @@ std::string CloudPushResource::LocalPath() const {
         if (file.empty()) {
             file = resource_id.empty() ? "font.ef" : ("font-" + resource_id + ".ef");
         }
-        // .ttf/.otf → fonts_ttf（供阅读设置「导入 TTF」）；.ef 等 → fonts
+        // .ttf/.otf -> fonts_ttf (for reading settings "Import TTF"); .ef etc. -> fonts
         if (!SdIsValidFileName(file.c_str())) return {};
         const char* dir = IsTtfOrOtfBasename(file) ? SD_PATH_FONT_SRC : SD_PATH_FONTS;
         std::string path = dir;
@@ -303,7 +303,7 @@ bool CloudPushResource::IsDownloaded() const {
 }
 
 namespace {
-// 网络输入只保留一个块；资源对象逐条交给现有 cJSON 校验。
+// Keep only one chunk of network input; resource objects are passed one by one to the existing cJSON validation.
 class HttpJsonStream {
 public:
     using Ch = char;
@@ -325,7 +325,7 @@ public:
     }
     size_t Tell() const { return offset_; }
     bool AtEnd() { return Peek() == '\0' && ended_ && position_ == size_; }
-    bool failed = false; // 网络读取错误
+    bool failed = false; // Network read error
 private:
     Http* http_;
     char buffer_[1024]{};
@@ -371,10 +371,10 @@ public:
         Space(stream);
         return stream.AtEnd() && !stream.failed;
     }
-    bool root_object = false; // 顶层响应类型
-    bool has_code = false; // code 必须为数值
+    bool root_object = false; // Top-level response type
+    bool has_code = false; // code must be numeric
     double code = -1;
-    bool valid_data = true; // 缺省或 null 表示没有任务
+    bool valid_data = true; // Missing or null means no tasks
     std::string message;
 private:
     using Json = std::unique_ptr<cJSON, decltype(&cJSON_Delete)>;
@@ -382,7 +382,7 @@ private:
         while (stream.Peek() == ' ' || stream.Peek() == '\t' || stream.Peek() == '\r' || stream.Peek() == '\n')
             stream.Take();
     }
-    // 只识别一个 JSON 值的边界，语法、转义及嵌套由 cJSON 统一校验。
+    // Only detect the boundary of one JSON value; syntax, escapes and nesting are validated by cJSON.
     static Json Value(HttpJsonStream& stream) {
         Space(stream);
         std::string raw;

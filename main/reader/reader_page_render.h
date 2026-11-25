@@ -15,7 +15,7 @@ inline void DisableObjScroll(lv_obj_t* obj) {
 }
 
 inline lv_coord_t ParaIndentPadPx(const lv_font_t* font, int indent_chars = 2) {
-    // 与 TxtParaIndentWidth / 分页 indent_w 一致：优先「一」字宽
+    // Consistent with TxtParaIndentWidth / pagination indent_w: prefer the width of the "yi" (U+4E00) glyph
     lv_coord_t em = 0;
     if (font != nullptr) {
         em = static_cast<lv_coord_t>(lv_font_get_glyph_width(font, 0x4E00u, 0));
@@ -32,7 +32,7 @@ inline lv_coord_t ParaIndentPadPx(const lv_font_t* font, int indent_chars = 2) {
     return em * indent_chars;
 }
 
-/** @brief 按压缩后的行宽及段首缩进计算整页正文的居中栏宽。 */
+/** @brief Compute the centered column width of the page body from compressed line widths and paragraph indent. */
 inline lv_coord_t PageTextColumnWidth(const Page& page, const lv_font_t* font, lv_coord_t max_width, const TextStyle& style = {}) {
     if (!font || max_width <= 0) return max_width;
     int width = 0;
@@ -55,7 +55,7 @@ inline lv_coord_t PageTextColumnWidth(const Page& page, const lv_font_t* font, l
     return width > 0 ? std::min<int>(max_width, width) : max_width;
 }
 
-/** @brief 标签回退逐字绘制，复用位图路径的像素分配。 */
+/** @brief Label fallback draws glyph by glyph, reusing the bitmap path's pixel allocation. */
 inline void DrawSpacedTextLabel(lv_event_t* event, bool justify) {
     auto* label = static_cast<lv_obj_t*>(lv_event_get_target(event));
     const auto* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
@@ -105,7 +105,7 @@ inline bool IsCompactTextLabel(lv_obj_t* label) {
     return false;
 }
 
-/** @brief 按共享自适应行布局创建正文控件，段距只计入当前项一次。 */
+/** @brief Create body widgets using the shared adaptive line layout; paragraph spacing is counted only once for the current item. */
 inline lv_obj_t* CreatePageTextLabel(lv_obj_t* col, const PageItem& item, lv_coord_t max_w,
                                      const lv_font_t* book_font, const TextLineLayout& layout,
                                      int& row_index, lv_coord_t para_gap,

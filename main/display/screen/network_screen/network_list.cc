@@ -105,7 +105,7 @@ void Network_PostRebuildList() {
     if (!Network_State().screen_active) {
         return;
     }
-    // 列表重建使用普通 UI 队列，与状态更新按入队顺序执行。
+    // List rebuild uses the normal UI queue, executed in enqueue order with status updates.
     if (!ScreenLvAsync(Network_AsyncRebuildList)) {
         ESP_LOGW(TAG, "Network_PostRebuildList async failed");
     }
@@ -234,7 +234,7 @@ static void RebuildTransferLists() {
     for (int group = 0; group < 2; ++group) {
         box_h[group] = std::max<lv_coord_t>(UiSy(64), counts[group] * row_h + 2 * (box_pad + box_border));
     }
-    // 为标题和刷新按钮预留空间，只有各自边框内的条目参与滚动。
+    // Reserve space for the title and refresh button; only entries inside their respective frames scroll.
     if (box_h[0] + box_h[1] > available) {
         const lv_coord_t saved_h = std::min<lv_coord_t>(box_h[0], available / 2);
         box_h[1] = std::min<lv_coord_t>(box_h[1], available - saved_h);
@@ -356,7 +356,7 @@ void Network_RebuildNearbyPage() {
         lv_obj_t* hint = lv_label_create(Network_State().ui.list);
         lv_label_set_text(hint, Lang::Strings::NETWORK_SCANNING);
         lv_obj_set_style_text_font(hint, fontpack_lv_font_ui(), 0);
-        // 页码保持占位高度，避免底栏变矮后列表区虚高、末行压住刷新
+        // Keep the page number's placeholder height, so a shorter bottom bar doesn't inflate the list area and let the last row cover Refresh
         if (Network_State().ui.page_lbl != nullptr) {
             lv_label_set_text(Network_State().ui.page_lbl, "1 / 1");
         }

@@ -5,29 +5,29 @@
 
 struct AppAudioRecorder;
 
-/** @brief 创建应用私有单录音槽，后台探测已保存录音 */
+/** @brief Create the app private single recording slot; probe for a saved recording in the background */
 std::shared_ptr<AppAudioRecorder> AppRecordCreate(const std::string& storage_key);
 
-/** @brief 查询当前硬件支持的录音格式及输入参数 */
+/** @brief Query recording formats and input parameters supported by the current hardware */
 int AppRecordCaps(xz_app_audio_caps_t* result);
 
-/** @brief 接纳一次新录音，写临时文件，停止成功后覆盖上一条 */
+/** @brief Accept a new recording, write to a temporary file, and replace the previous one after a successful stop */
 int AppRecordStart(const std::shared_ptr<AppAudioRecorder>& recorder);
 
-/** @brief 暂停或继续写入，暂停时继续排空输入，保留麦克风归属 */
+/** @brief Pause or resume writing; input keeps draining while paused and microphone ownership is kept */
 int AppRecordPause(const std::shared_ptr<AppAudioRecorder>& recorder, bool paused);
 
-/** @brief 请求停止录音并异步保存 */
+/** @brief Request recording stop and save asynchronously */
 int AppRecordStop(const std::shared_ptr<AppAudioRecorder>& recorder);
 
-/** @brief 获取状态、有效录音时长与已保存文件路径 */
+/** @brief Get state, valid recording duration and saved file path */
 int AppRecordStatus(const std::shared_ptr<AppAudioRecorder>& recorder, xz_app_record_status_t* result);
 
-/** @brief 查询是否仍在准备、录制或保存 */
+/** @brief Query whether still preparing, recording or saving */
 bool AppRecordBusy(const std::shared_ptr<AppAudioRecorder>& recorder);
 
-/** @brief 更新前台状态；失去前台时结束并保存当前录音 */
+/** @brief Update foreground state; on losing foreground, finish and save the current recording */
 void AppRecordForeground(const std::shared_ptr<AppAudioRecorder>& recorder, bool foreground);
 
-/** @brief 关闭宿主会话，后台保存并归还资源，不引用 ELF 内存 */
+/** @brief Close the host session, save and return resources in the background, without referencing ELF memory */
 void AppRecordClose(const std::shared_ptr<AppAudioRecorder>& recorder);

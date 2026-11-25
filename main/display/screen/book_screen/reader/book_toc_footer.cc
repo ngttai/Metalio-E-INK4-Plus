@@ -201,7 +201,7 @@ void RenderTocList() {
     SetReadStatusVisible(true);
     SetReadStatusCenterTitle(nullptr);
     lv_obj_clean(st.reader.content);
-    // 顶栏盖住正文：书头下移，并与顶栏留一缝，避免封面顶死
+    // Top bar covers the body: move the book header down with a gap from the top bar so the cover is not jammed against it
     const lv_coord_t top_pad =
         (st.reader.status_h > 0 ? st.reader.status_h : kReadPadTop) + kTocBelowStatus;
     ApplyOverlayListContentPads(top_pad);
@@ -226,7 +226,7 @@ void RenderTocList() {
         lv_obj_set_style_pad_column(st.reader.content, 0, 0);
     }
     Book_DisableScroll(st.reader.content);
-    // 目录页不挂正文触摸（不退出/不翻页）；章行自带点击
+    // TOC page has no body touch (no exit/no page turn); chapter rows handle their own clicks
     DetachReadBodyInput(st.reader.content);
     lv_obj_clear_flag(st.reader.content, LV_OBJ_FLAG_CLICKABLE);
 
@@ -234,7 +234,7 @@ void RenderTocList() {
     const bool toc_has_page = (info.format == reader::BookFormat::kTxt);
     const int toc_n = st.reader.session->TocCount();
 
-    // 书头：封面 + 书名/作者（白底黑字，顶栏仍用现有状态栏）
+    // Book header: cover + title/author (black on white; top bar still uses the existing status bar)
     lv_obj_t* head = lv_obj_create(st.reader.content);
     lv_obj_remove_style_all(head);
     lv_obj_set_width(head, head_w);
@@ -264,7 +264,7 @@ void RenderTocList() {
 
     const int toc_inner_w = CoverFrameInner(kTocCoverW);
     const int toc_inner_h = CoverFrameInner(kTocCoverH);
-    // 详情已删时复用 detail_cover；否则旁路秒读，无则占位并后台抽内嵌回写 .a2l8。
+    // Reuse detail_cover if detail was deleted; otherwise read the sidecar instantly, or show a placeholder and extract the embedded cover in background, writing back .a2l8.
     if (st.detail.detail_scr == nullptr || !lv_obj_is_valid(st.detail.detail_scr)) {
         if (st.detail.detail_cover.empty() || st.detail.detail_cover.width + 8 < toc_inner_w ||
             st.detail.detail_cover.height + 8 < toc_inner_h) {
@@ -303,7 +303,7 @@ void RenderTocList() {
         lv_obj_set_style_pad_row(meta, 8, 0);
     } else {
         lv_obj_set_flex_grow(meta, 1);
-        lv_obj_set_height(meta, kTocCoverH); // 与封面同高，便于作者贴底
+        lv_obj_set_height(meta, kTocCoverH); // Same height as the cover so the author can sit at the bottom
         lv_obj_set_style_layout(meta, LV_LAYOUT_NONE, 0);
     }
     std::string book_title = st.reader.session->Title();
@@ -319,7 +319,7 @@ void RenderTocList() {
     const lv_coord_t title_top = land ? 0 : 40;
     const lv_coord_t author_bottom = 12;
     const lv_coord_t meta_gap = 8;
-    // 竖屏为作者预留独立区域，书名仅使用可容纳完整行的高度。
+    // Portrait reserves a separate area for the author; title uses only the height that fits complete lines.
     const lv_coord_t title_lines = land ? 2 : std::min<lv_coord_t>(
         3, std::max<lv_coord_t>(0, kTocCoverH - title_top - author_bottom - author_lh - meta_gap) / title_lh);
     lv_obj_t* title_lbl = lv_label_create(meta);
@@ -360,7 +360,7 @@ void RenderTocList() {
     const lv_coord_t usable =
         land ? (body_h - top_pad) : (body_h - top_pad - kTocCoverH - kTocHeadListGap);
     st.reader.toc_page_size = std::max(1, static_cast<int>(usable / std::max<lv_coord_t>(1, kTocRowH)));
-    // 进入目录时 toc_list_page==-1：按当前章定位（须在算出 page_size 之后）
+    // On entering TOC toc_list_page==-1: locate by current chapter (must be after page_size is computed)
     if (st.reader.toc_list_page < 0) {
         const int cur0 = st.reader.session->CurrentTocIndex();
         st.reader.toc_list_page =
@@ -439,7 +439,7 @@ void RenderTocList() {
         lv_obj_remove_style_all(row);
         lv_obj_set_size(row, list_w, row_h);
         lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
-        // 当前章：上下横线加粗；上一行若紧挨当前章则不画底线，避免叠细线
+        // Current chapter: thicker top and bottom lines; if the previous row is adjacent to it, skip its bottom line to avoid stacked thin lines
         if (is_cur) {
             lv_obj_set_style_border_width(row, kTocLineCur, 0);
             lv_obj_set_style_border_side(

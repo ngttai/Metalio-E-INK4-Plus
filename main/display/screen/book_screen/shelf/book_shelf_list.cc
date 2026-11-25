@@ -51,7 +51,7 @@ std::string ShelfParentDir(const std::string& dir) {
     if (parent.empty() || parent.size() < std::strlen(reader::kDefaultBooksDir)) {
         return reader::kDefaultBooksDir;
     }
-    // 不允许越出书库根
+    // Must not go above the library root
     if (parent.rfind(reader::kDefaultBooksDir, 0) != 0) {
         return reader::kDefaultBooksDir;
     }
@@ -105,7 +105,7 @@ void UpdateShelfTitleLabel() {
     const std::string title = ShelfDirIsRoot() ? Lang::Strings::BOOK_SHELF_TITLE :
         "~" + st.shelf.shelf_dir.substr(std::strlen(reader::kDefaultBooksDir));
     const char* raw = title.c_str();
-    // 留给右侧封面|列表切换：两钮 + 竖线 + 间距
+    // Reserved for the right-side cover|list toggle: two buttons + divider + spacing
     const lv_coord_t toggle_w = kShelfViewBtnW * 2 + 1 + 12;
     const lv_coord_t max_w = Book_ContentWidth() - toggle_w;
     const lv_coord_t budget = max_w > 40 ? max_w : 40;
@@ -227,7 +227,7 @@ bool EnsureShelfDirectoryPage() {
         }
     }
     const bool ready = !st.shelf.directory_loading && st.shelf.loaded_page == st.shelf.list_page;
-    // 等待目录时仍保留旧控件，只有目标页就绪后才能消费翻页重刷请求。
+    // Keep old widgets while waiting for the directory; consume the page-turn refresh request only after the target page is ready.
     if (ready && !st.shelf.directory_failed && st.shelf.list_scr == lv_screen_active() &&
         st.shelf.screen_change_pending.exchange(false)) {
         EpdCancelPageTurn();
@@ -244,7 +244,7 @@ void ReloadShelfDirListing() {
     UpdateShelfTitleLabel();
 }
 
-// 扫盘 + 刷列表：须在 LVGL/异步任务跑，禁止 touch_feed 同步调用。
+// Scan disk + refresh list: must run in LVGL/async task; never call synchronously from touch_feed.
 void ShelfReloadAndRenderAsync(void* /*user_data*/) {
     ESP_LOGD(TAG, "shelf directory page refresh");
     ReloadShelfDirListing();
@@ -427,7 +427,7 @@ void RenderBookshelfListPage() {
         lv_obj_set_user_data(row, reinterpret_cast<void*>(static_cast<intptr_t>(i)));
 
         if (st.shelf.shelf_multi) {
-            // 勾选框在文件名前，避免与进文件夹冲突
+            // Checkbox goes before the file name to avoid conflicting with entering the folder
             lv_obj_t* check = lv_obj_create(row);
             lv_obj_remove_style_all(check);
             lv_obj_set_size(check, kShelfCheckSize, kShelfCheckSize);
@@ -447,7 +447,7 @@ void RenderBookshelfListPage() {
                 lv_obj_clear_flag(mark, LV_OBJ_FLAG_CLICKABLE);
             }
         } else if (is_folder) {
-            // 文件夹：顶标签 + 主体，避免「空框」观感
+            // Folder: top tab + body, to avoid looking like an "empty box"
             lv_obj_t* ico = lv_obj_create(row);
             lv_obj_remove_style_all(ico);
             lv_obj_set_size(ico, kShelfListIconW, 18);
@@ -471,7 +471,7 @@ void RenderBookshelfListPage() {
             lv_obj_align(body, LV_ALIGN_BOTTOM_MID, 0, 0);
             lv_obj_clear_flag(body, LV_OBJ_FLAG_CLICKABLE);
         } else {
-            // 书籍：折角页 + 两行字线
+            // Book: dog-eared page + two text lines
             lv_obj_t* ico = lv_obj_create(row);
             lv_obj_remove_style_all(ico);
             lv_obj_set_size(ico, kShelfListIconW, 18);
@@ -512,7 +512,7 @@ void RenderBookshelfListPage() {
             tail_txt = "";
             lv_label_set_text(tail, tail_txt);
             EnqueueListCoverFill(ent.book, 0, 0, row, nullptr);
-            // I1 阈值=16：0x444444 会变白；397 阈值=127 时灰色仍可见
+            // I1 threshold=16: 0x444444 turns white; with 397 threshold=127 gray stays visible
             lv_obj_set_style_text_color(tail, lv_color_black(), 0);
         }
         const lv_coord_t tail_w = Book_MeasureTextWidth(item_font, tail_txt);

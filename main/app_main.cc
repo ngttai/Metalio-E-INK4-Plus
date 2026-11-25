@@ -1,6 +1,6 @@
 /**
- * @brief Metalio-E-Ink4-Plus：NVS → Application::Start（网络/激活/OTA/MainEventLoop）
- * @note 显示 Tick 在 LvAdapterEpdiy::Init 后由 lv_epdiy_tick 任务跑，保证开机联网/激活期间顶栏能刷
+ * @brief Metalio-E-Ink4-Plus: NVS -> Application::Start (network/activation/OTA/MainEventLoop)
+ * @note Display Tick runs in the lv_epdiy_tick task after LvAdapterEpdiy::Init, so the status bar can refresh during boot networking/activation
  */
 #include "application.h"
 #include "ntp_server.h"
@@ -16,7 +16,7 @@
 #define TAG "eink4p_main"
 
 extern "C" void app_main(void) {
-    // SDK 调频配置会随屏幕刷新频繁打印，默认仅保留该模块的告警和错误。
+    // SDK frequency-scaling config logs frequently with screen refreshes; keep only warnings and errors for that module by default.
     esp_log_level_set("pm", ESP_LOG_WARN);
     power_hw_log_sleep_reset();
     epd_board_metalio_eink4_plus_boot_release_holds();
@@ -35,5 +35,5 @@ extern "C" void app_main(void) {
     BlePageTurner::Init(PagerKey_Receive);
     Application::GetInstance().Start();
 
-    // 运行期由消息调度与显示任务接管；返回后 SDK 回收启动任务的栈。
+    // At runtime the message dispatcher and display task take over; after return the SDK reclaims the startup task stack.
 }

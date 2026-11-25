@@ -24,14 +24,14 @@
 
 
 static constexpr const char* TAG = "OtaConfirmDlg";
-static constexpr uint32_t kShowTimeoutMs = 120000;  // 等用户操作，最长 2 分钟
+static constexpr uint32_t kShowTimeoutMs = 120000;  // Wait for user action, at most 2 minutes
 static constexpr size_t kVerCap = 48;
 static constexpr size_t kMsgCap = 160;
 static constexpr lv_coord_t kBorderW = UiSx(2);
 static constexpr lv_coord_t kRadius = UiSx(8);
 static constexpr lv_coord_t kBtnH = UiSy(44);
 static constexpr lv_coord_t kCardMargin = UiSx(80);
-static constexpr lv_coord_t kCardMinH = UiSy(144); // 短文案弹窗的最小高度
+static constexpr lv_coord_t kCardMinH = UiSy(144); // Minimum height of a short-text dialog
 static constexpr lv_coord_t kCardPad = UiSx(20);
 static constexpr lv_coord_t kCardRowGap = UiSy(20);
 static constexpr lv_coord_t kBtnRowExtra = UiSy(4);
@@ -325,7 +325,7 @@ static void AsyncBuild(void* p) {
     }
     if (s_choice_done != nullptr &&
         (!still || !s_ui_alive.load(std::memory_order_acquire))) {
-        // 建页失败：通知调用方重试，不伪造用户选择
+        // Page creation failed: tell the caller to retry, do not fake a user choice
         s_sync.choice = OtaConfirmDialog::Choice::Failed;
         s_input_locked.store(false, std::memory_order_release);
         xSemaphoreGive(s_choice_done);
@@ -358,7 +358,7 @@ bool BeginShow(const char* current_version, const char* new_version, OtaConfirmD
         s_async_cb = std::make_unique<OtaConfirmDialog::ChoiceCallback>(std::move(cb));
     }
 
-    // About 在 LVGL 回调内直接建页，不能等待同一任务的异步结果。
+    // About builds the page directly in the LVGL callback, so it cannot wait for an async result of the same task.
     if (!blocking) {
         BuildUi(s_sync.current, s_sync.next, mode);
         if (!s_ui_alive.load(std::memory_order_acquire)) {
@@ -425,7 +425,7 @@ void OtaConfirmDialog::Dismiss() {
         }
     };
 
-    // EPDiy 使用递归锁，LVGL 回调内可重入；其他任务也必须持锁拆 UI。
+    // EPDiy uses a recursive lock, reentrant inside LVGL callbacks; other tasks must also hold the lock to tear down UI.
     auto* adapter = LvAdapterEpdiy::Instance();
     if (adapter != nullptr && adapter->IsReady()) {
         if (adapter->LockUi(-1)) {

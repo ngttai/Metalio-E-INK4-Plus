@@ -7,7 +7,7 @@
 #include <cstring>
 #include <lvgl.h>
 
-/** @brief 检查字体及其回退链是否包含文本所需字形 */
+/** @brief Check whether the font and its fallback chain contain the glyphs needed by the text */
 static inline bool ScreenFontHasText(const lv_font_t* font, const char* text) {
     const auto* bytes = reinterpret_cast<const uint8_t*>(text);
     size_t remaining = std::strlen(text);
@@ -24,7 +24,7 @@ static inline bool ScreenFontHasText(const lv_font_t* font, const char* text) {
     return true;
 }
 
-/** @brief 按可用宽高选择字库字号并完整换行显示文案 */
+/** @brief Choose the font size by available width and height and show the text fully wrapped */
 static inline void ScreenFitLabel(lv_obj_t* label, int32_t width, int32_t height,
                                   const lv_font_t* preferred = nullptr) {
     width = std::max<int32_t>(1, width);
@@ -51,7 +51,7 @@ static inline void ScreenFitLabel(lv_obj_t* label, int32_t width, int32_t height
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
 }
 
-/** @brief 在按钮尺寸确定后适配其文案 */
+/** @brief Fit the button text after its size is determined */
 static inline void ScreenFitButtonLabelOnSize(lv_event_t* event) {
     auto* button = static_cast<lv_obj_t*>(lv_event_get_target(event));
     auto* label = static_cast<lv_obj_t*>(lv_event_get_user_data(event));

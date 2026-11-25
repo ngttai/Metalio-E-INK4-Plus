@@ -6,9 +6,9 @@ namespace reader {
 namespace {
 
 struct Gb18030Range {
-    uint16_t first; // 起始编码索引
-    uint16_t last; // 结束编码索引，含边界
-    uint16_t unicode; // 起始 Unicode 码点
+    uint16_t first; // Start encoding index
+    uint16_t last; // End encoding index, inclusive
+    uint16_t unicode; // Start Unicode code point
 };
 
 #include "gb18030_tables.inc"

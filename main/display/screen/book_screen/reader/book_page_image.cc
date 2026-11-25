@@ -49,10 +49,10 @@ struct PageImageWorkerArg {
     std::string book_path;
     reader::BookFormat format = reader::BookFormat::kTxt;
     std::vector<PageImageWorkItem> items;
-    reader::BookSession* session = nullptr; // busy 结束前由阅读生命周期保证存活
-    int chapter = 0, radius = 0; // 原始文档章索引及单侧预取上限
+    reader::BookSession* session = nullptr; // Kept alive by the reading lifecycle until busy ends
+    int chapter = 0, radius = 0; // Raw document chapter index and one-sided prefetch limit
     int frame_w = 0, frame_h = 0;
-    std::string anchor_href; // 当前漫画页资源
+    std::string anchor_href; // Current comic page resource
 
 };
 void AttachPageImageToSlot(lv_obj_t* slot, reader::RasterImage* heap_img, bool center) {
@@ -104,7 +104,7 @@ void AsyncPageImageDone(void* user_data) {
             cache_copy.BindDsc();
             st.reader.session->SetCachedPageImage(msg->href, msg->max_w, msg->max_h, std::move(cache_copy));
         } catch (const std::bad_alloc&) {
-            // 缓存分配失败仍显示已解码的当前页。
+            // Even if cache allocation fails, still show the decoded current page.
         }
     }
     AttachPageImageToSlot(msg->slot, msg->image, true);
@@ -180,7 +180,7 @@ std::vector<PageImageWorkItem> ImageNeighbors(const PageImageWorkerArg& ctx,
             else for (auto it = images.rbegin(); it != images.rend(); ++it) before.push_back(std::move(*it));
         }
     }
-    // 先照顾下一页和上一页，再向两侧扩展；已命中的窗口一起更新使用顺序。
+    // Serve the next and previous pages first, then expand outward; already-hit windows also update their usage order.
     for (int i = 0; i < ctx.radius; ++i) {
         if (size_t(i) < after.size()) result.push_back({std::move(after[i]), ctx.frame_w, ctx.frame_h, nullptr});
         if (size_t(i) < before.size()) result.push_back({std::move(before[i]), ctx.frame_w, ctx.frame_h, nullptr});
@@ -196,7 +196,7 @@ void PageImageWorker(void* arg) {
 
     {
         sd_access::Permit permit;
-        // 独立读取书籍资源，原图缓存仅在 LVGL 回调更新，避免重绘时并发读写。
+        // Read book resources independently; the original image cache is updated only in LVGL callbacks, avoiding concurrent read/write during redraw.
         std::unique_ptr<reader::EpubDocument> epub_doc;
         std::unique_ptr<reader::EbookDocument> ebook_doc;
         if (ctx->format == reader::BookFormat::kEpub && !ctx->book_path.empty()) {

@@ -1,12 +1,12 @@
 /*
  * UART UHCI DMA Controller
  * 
- * 自定义 UHCI DMA 控制器，提供启动/停止 DMA 接收的功能，
- * 以支持低功耗模式下释放 PM 锁。
+ * Custom UHCI DMA controller that can start/stop DMA reception,
+ * so the PM lock can be released in low-power mode.
  * 
- * 使用 GDMA owner 机制实现动态缓冲区管理：
- * - 每个缓冲区接收满时触发回调
- * - 用户返还缓冲区后自动加回 DMA 链表
+ * Uses the GDMA owner mechanism for dynamic buffer management:
+ * - A callback fires whenever a buffer is full
+ * - Buffers returned by the user are automatically re-added to the DMA chain
  */
 
 #pragma once
@@ -29,98 +29,98 @@ struct uhci_dev_t;
 class UartUhci {
 public:
     // RX buffer descriptor for buffer pool mode
-    // 缓冲区池模式的 RX 缓冲区描述符
+    // RX buffer descriptor for buffer pool mode
     struct RxBuffer {
-        uint8_t* data;          // Pointer to buffer data / 缓冲区数据指针
-        size_t capacity;        // Buffer capacity / 缓冲区容量
-        size_t size;            // Actual received data size / 实际接收数据大小
-        uint32_t index;         // Buffer index in pool / 缓冲区在池中的索引
+        uint8_t* data;          // Pointer to buffer data
+        size_t capacity;        // Buffer capacity
+        size_t size;            // Actual received data size
+        uint32_t index;         // Buffer index in pool
     };
 
     // RX event data passed to callback
-    // 传递给回调的 RX 事件数据
+    // RX event data passed to the callback
     struct RxEventData {
-        RxBuffer* buffer;       // Buffer containing received data / 包含接收数据的缓冲区
-        size_t recv_size;       // Number of bytes received / 接收字节数
+        RxBuffer* buffer;       // Buffer containing received data
+        size_t recv_size;       // Number of bytes received
     };
 
     // Callback types (return true to yield, called from ISR context)
-    // 回调类型（返回 true 表示需要调度，在 ISR 上下文中调用）
+    // Callback type (return true if a yield is needed; called in ISR context)
     // Note: These are function pointers, not std::function, for ISR safety
     using RxCallback = bool(*)(const RxEventData& data, void* user_data);
     
     // Overflow callback - called when DMA stops due to buffer exhaustion
-    // 溢出回调 - 当 DMA 因缓冲区耗尽而停止时调用
+    // Overflow callback - called when DMA stops because buffers are exhausted
     using OverflowCallback = bool(*)(void* user_data);
 
     // Buffer pool configuration
-    // 缓冲区池配置
+    // Buffer pool configuration
     struct BufferPoolConfig {
-        size_t buffer_count;        // Number of buffers in pool / 池中缓冲区数量
-        size_t buffer_size;         // Size of each buffer / 每个缓冲区大小
+        size_t buffer_count;        // Number of buffers in pool
+        size_t buffer_size;         // Size of each buffer
     };
 
     // Configuration structure
-    // 配置结构
+    // Configuration structure
     struct Config {
-        uart_port_t uart_port;          // UART port number / UART 端口号
-        size_t dma_burst_size;          // DMA burst size (0 to disable, or power of 2) / DMA 突发大小
-        BufferPoolConfig rx_pool;       // RX buffer pool config / RX 缓冲区池配置
+        uart_port_t uart_port;          // UART port number
+        size_t dma_burst_size;          // DMA burst size (0 to disable, or power of 2)
+        BufferPoolConfig rx_pool;       // RX buffer pool config
     };
 
     UartUhci();
     ~UartUhci();
 
     // Initialize the UHCI controller
-    // 初始化 UHCI 控制器
+    // Initialize the UHCI controller
     esp_err_t Init(const Config& config);
 
     // Deinitialize and release resources
-    // 反初始化并释放资源
+    // Deinitialize and release resources
     void Deinit();
 
     // Register callbacks (must be called before StartReceive)
-    // 注册回调（必须在 StartReceive 之前调用）
+    // Register callback (must be called before StartReceive)
     void SetRxCallback(RxCallback callback, void* user_data);
     
     // Register overflow callback (called when DMA stops due to buffer exhaustion)
-    // 注册溢出回调（当 DMA 因缓冲区耗尽而停止时调用）
+    // Register overflow callback (called when DMA stops because buffers are exhausted)
     void SetOverflowCallback(OverflowCallback callback, void* user_data);
 
     // Start continuous DMA receive using buffer pool
     // Acquires PM lock to prevent light sleep
     // Buffers are delivered via RxCallback, caller must return them via ReturnBuffer
-    // 使用缓冲区池启动持续 DMA 接收
-    // 获取 PM 锁以阻止 light sleep
-    // 缓冲区通过 RxCallback 传递，调用者必须通过 ReturnBuffer 归还
+    // Start continuous DMA reception using the buffer pool
+    // Acquires the PM lock to prevent light sleep
+    // Buffers are delivered via RxCallback; the caller must return them via ReturnBuffer
     esp_err_t StartReceive();
 
     // Stop DMA receive and release PM lock
-    // 停止 DMA 接收并释放 PM 锁
+    // Stop DMA reception and release the PM lock
     esp_err_t StopReceive();
 
     // Return a buffer back to the pool after processing
     // Must be called for each buffer received via RxCallback
-    // 处理完成后将缓冲区归还到池中
-    // 必须对每个通过 RxCallback 收到的缓冲区调用
+    // Return a buffer to the pool after processing
+    // Must be called for every buffer received via RxCallback
     void ReturnBuffer(RxBuffer* buffer);
 
     // Check if RX is currently running
-    // 检查 RX 是否正在运行
+    // Check whether RX is running
     bool IsReceiving() const { return rx_running_.load(); }
 
     // Check and clear buffer overflow flag (DMA stopped due to buffer exhaustion)
-    // 检查并清除缓冲区溢出标志（DMA 因缓冲区耗尽而停止）
+    // Check and clear the buffer overflow flag (DMA stopped because buffers were exhausted)
     bool CheckAndClearOverflow() {
         return buffer_overflow_.exchange(false);
     }
     
     // Check if overflow occurred (without clearing)
-    // 检查是否发生溢出（不清除）
+    // Check whether an overflow occurred (without clearing)
     bool HasOverflow() const { return buffer_overflow_.load(); }
 
     // Transmit data (blocking until FIFO is written)
-    // 通过 FIFO 发送数据（同步阻塞）
+    // Send data through the FIFO (synchronous, blocking)
     esp_err_t Transmit(const uint8_t* buffer, size_t size);
 
 private:

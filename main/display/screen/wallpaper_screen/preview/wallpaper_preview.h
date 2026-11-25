@@ -2,13 +2,13 @@
 
 #include <lvgl.h>
 
-/** @brief 清除预览图 */
+/** @brief Clear preview image */
 void ClearPreviewImage();
-/** @brief 调度加载预览 */
+/** @brief Schedule preview loading */
 void ScheduleLoadPreview(int index);
-/** @brief 打开壁纸预览 */
+/** @brief Open wallpaper preview */
 void OpenPreview(int index);
-/** @brief 关闭壁纸预览 */
+/** @brief Close wallpaper preview */
 void ClosePreview();
-/** @brief 构建预览页主体 */
+/** @brief Build preview page body */
 void BuildPreviewBody(lv_obj_t* scr, lv_coord_t status_h);

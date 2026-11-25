@@ -2,11 +2,11 @@
 
 #include "lvgl.h"
 
-/** @brief 构建设置→蓝牙 Tab 内容 */
+/** @brief Build Settings -> Bluetooth tab content */
 void SettingsBluetoothTab_Build(lv_obj_t* page);
-/** @brief 重置蓝牙 Tab UI 状态 */
+/** @brief Reset the Bluetooth tab UI state */
 void SettingsBluetoothTab_Reset();
-/** @brief 蓝牙 Tab 激活（开始轮询/刷新） */
+/** @brief Bluetooth tab activated (start polling/refresh) */
 void SettingsBluetoothTab_OnActivated();
-/** @brief 蓝牙 Tab 停用（停止轮询） */
+/** @brief Bluetooth tab deactivated (stop polling) */
 void SettingsBluetoothTab_OnDeactivated();

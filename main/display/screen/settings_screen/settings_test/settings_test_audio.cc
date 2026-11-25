@@ -52,7 +52,7 @@ lv_timer_t* s_playback_timer = nullptr;
 lv_timer_t* s_confirm_timer = nullptr;
 
 std::atomic<bool> s_audio_ready{false};
-std::atomic<bool> s_audio_init_pending{false}; // 录音测试初始化消息在途标记
+std::atomic<bool> s_audio_init_pending{false}; // In-flight flag for the recording test init message
 
 void UpdateButtonUi();
 void KickAudioInitIfNeeded();
@@ -242,7 +242,7 @@ void DisableWakeWordIfNeeded() {
     s_wake_disabled = true;
 }
 
-// PowerPolicy 仅在 Speaking / AudioTesting 时开 PA；自检只走 EnableAudioTesting，需同步 DeviceState。
+// PowerPolicy only enables the PA in Speaking / AudioTesting; self-test only goes through EnableAudioTesting, so DeviceState must be synced.
 void EnterAudioTestingState() {
     if (s_holding_testing_state) {
         return;
@@ -330,7 +330,7 @@ void StartRecording() {
 
     auto& as = Application::GetInstance().GetAudioService();
     if (!as.IsStarted() || !MetalioAudio_ModeReady()) {
-        // 等 AudioInitTask；手指仍按住则就绪后补开录
+        // Wait for AudioInitTask; if the finger is still held, start recording once ready
         ESP_LOGI(kTag, "audio not ready, defer record while held=%d", s_press_held ? 1 : 0);
         KickAudioInitIfNeeded();
         return;
@@ -395,7 +395,7 @@ void AsyncOnAudioReady(void* /*p*/) {
         return;
     }
     UpdateButtonUi();
-    // 进页预热后仍可能首按撞上未就绪：手指未抬则补开录
+    // Even after warm-up on page entry, the first press may hit not-ready: if the finger is not lifted, start recording afterward
     if (s_press_held && s_audio_ready.load()) {
         StartRecording();
     }
@@ -457,7 +457,7 @@ void SettingsTestAudio_BuildRow(lv_obj_t* parent, lv_obj_t* root_scr) {
 
     lv_obj_t* title_lbl = lv_label_create(row);
     lv_label_set_text(title_lbl, Lang::Strings::SETTINGS_TEST_AUDIO_TITLE);
-    lv_obj_set_width(title_lbl, UiSx(88)); // 容纳英文 Audio
+    lv_obj_set_width(title_lbl, UiSx(88)); // Fits English "Audio"
     lv_obj_set_height(title_lbl, lv_font_get_line_height(fontpack_lv_font_ui()));
     lv_label_set_long_mode(title_lbl, LV_LABEL_LONG_CLIP);
     lv_obj_set_style_text_font(title_lbl, fontpack_lv_font_ui(), 0);
@@ -477,7 +477,7 @@ void SettingsTestAudio_BuildRow(lv_obj_t* parent, lv_obj_t* root_scr) {
 
     s_record_btn = lv_obj_create(row);
     lv_obj_remove_style_all(s_record_btn);
-    lv_obj_set_size(s_record_btn, UiSx(152), UiSy(40)); // 容纳英文 Hold to talk
+    lv_obj_set_size(s_record_btn, UiSx(152), UiSy(40)); // Fits English "Hold to talk"
     lv_obj_set_style_bg_color(s_record_btn, lv_color_white(), 0);
     lv_obj_set_style_bg_opa(s_record_btn, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(s_record_btn, lv_color_black(), 0);

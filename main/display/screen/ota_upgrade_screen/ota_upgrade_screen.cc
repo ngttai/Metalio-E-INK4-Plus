@@ -23,13 +23,13 @@ static constexpr const char* TAG = "OtaUpgradeUi";
 
 static constexpr lv_coord_t kBarH = UiSy(28);
 static constexpr lv_coord_t kPanelMargin = UiSx(80);
-static constexpr lv_coord_t kPanelPad = UiSx(20); // 内容与面板边界的间距
+static constexpr lv_coord_t kPanelPad = UiSx(20); // Spacing between content and panel edge
 static constexpr lv_coord_t kPanelRowGap = UiSy(12);
 static constexpr lv_coord_t kBarRadius = UiSx(6);
 static constexpr lv_coord_t kBarIndRadius = UiSx(3);
 static constexpr lv_coord_t kBarBorderW = UiSx(2);
 static constexpr lv_coord_t kBarPad = UiSx(3);
-// 局部刷新约每 2 秒更新，开始和完成时立即刷新。
+// Partial refresh updates about every 2 seconds; refresh immediately at start and completion.
 static constexpr int64_t kProgUiIntervalUs = 2 * 1000 * 1000;
 static constexpr uint32_t kShowTimeoutMs = 5000;
 static constexpr uint32_t kDismissTimeoutMs = 3000;
@@ -50,14 +50,14 @@ static std::atomic<int> s_pending_percent{-1};
 static std::atomic<bool> s_prog_queued{false};
 static std::atomic<int64_t> s_last_prog_ui_us{0};
 
-/** Show/Dismiss 分信号量：超时后迟到的 Show Give 不会误唤醒 Dismiss */
+/** Separate semaphores for Show/Dismiss: a late Show Give after timeout will not wrongly wake Dismiss */
 struct OtaUpgradeSyncSlot {
     bool ok = false;
     uint32_t gen = 0;
     char current[kVerCap] = {};
     char next[kVerCap] = {};
 };
-// Show/Dismiss 用分离信号量，避免超时后的旧唤醒打断当前流程。
+// Show/Dismiss use separate semaphores so a stale wakeup after timeout does not interrupt the current flow.
 static OtaUpgradeSyncSlot s_sync{};
 static SemaphoreHandle_t s_show_done = nullptr;
 static SemaphoreHandle_t s_dismiss_done = nullptr;
@@ -141,7 +141,7 @@ static void BuildUi(const char* current_ver, const char* new_ver) {
     ScreenFrontlightHide();
     TeardownUi();
 
-    // 待机若冻结 EPD flush，进度无法上屏
+    // If standby freezes the EPD flush, progress cannot reach the screen
     if (StandbyScreen::IsActive()) {
         StandbyScreen::ExitEpdSleep();
     }
@@ -196,7 +196,7 @@ static void BuildUi(const char* current_ver, const char* new_ver) {
     lv_obj_set_style_text_align(cur_lbl, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_clear_flag(cur_lbl, LV_OBJ_FLAG_CLICKABLE);
 
-    // new_ver 为空：SD 本地升级，不展示「最新版本」
+    // new_ver empty: local SD upgrade, do not show "latest version"
     if (new_ver != nullptr && new_ver[0] != '\0') {
         lv_obj_t* new_lbl = lv_label_create(panel);
         std::snprintf(line, sizeof(line), Lang::Strings::OTA_NEW_VER_FMT, new_ver);
@@ -276,7 +276,7 @@ static void AsyncShow(void* p) {
     if (slot == nullptr) {
         return;
     }
-    // 过期 Show（已被更新 gen / 已 Dismiss）直接跳过建页
+    // Stale Show (superseded gen / already dismissed): skip page creation
     if (slot->gen == s_gen.load(std::memory_order_acquire) &&
         s_input_locked.load(std::memory_order_acquire)) {
         BuildUi(slot->current, slot->next);
@@ -309,7 +309,7 @@ static void AsyncApplyProgress(void* /*p*/) {
     }
     ApplyPercentLocked(percent);
 
-    // 已在 LVGL 任务：禁止再取 adapter lock（可能非递归死锁）
+    // Already in the LVGL task: do not take the adapter lock again (possible non-recursive deadlock)
     const int again = s_pending_percent.load(std::memory_order_acquire);
     if (again >= 0 && !s_prog_queued.exchange(true, std::memory_order_acq_rel)) {
         if (lv_async_call(AsyncApplyProgress, nullptr) != LV_RESULT_OK) {
@@ -344,7 +344,7 @@ static bool WaitSem(SemaphoreHandle_t sem, uint32_t timeout_ms) {
 
 
 bool OtaUpgradeScreen::Show(const char* current_version, const char* new_version) {
-    // 先锁键，再建 UI：即使建页失败也不应让用户乱点
+    // Lock keys first, then build UI: even if page creation fails the user should not be able to press around
     s_input_locked.store(true, std::memory_order_release);
     const uint32_t gen = s_gen.fetch_add(1, std::memory_order_acq_rel) + 1;
     s_pending_percent.store(0, std::memory_order_release);
@@ -359,7 +359,7 @@ bool OtaUpgradeScreen::Show(const char* current_version, const char* new_version
     s_sync.ok = false;
     s_sync.gen = gen;
     CopyCapped(s_sync.current, sizeof(s_sync.current), current_version);
-    // 空串保留为空：SD 升级不展示「最新版本」行（勿落成 "—"）
+    // Keep an empty string empty: SD upgrade does not show the "latest version" row (do not fall back to "—")
     if (new_version == nullptr || new_version[0] == '\0') {
         s_sync.next[0] = '\0';
     } else {
@@ -442,7 +442,7 @@ void OtaUpgradeScreen::Dismiss() {
     }
 
     WaitSem(s_dismiss_done, kDismissTimeoutMs);
-    // 无论 UI 是否拆干净，都必须放行按键，避免永久锁死
+    // Keys must be released whether or not the UI was fully torn down, to avoid a permanent lock
     s_input_locked.store(false, std::memory_order_release);
     ESP_LOGI(TAG, "dismissed");
 }

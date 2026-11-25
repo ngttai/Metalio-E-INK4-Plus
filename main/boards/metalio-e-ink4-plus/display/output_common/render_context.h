@@ -29,8 +29,8 @@ typedef struct {
     volatile int lines_consumed;
     int lines_total;
 
-    int current_frame; // 正在供数的波形相位。
-    int scan_frame; // 当前扫描的相位，供数可提前进入下一相。
+    int current_frame; // Waveform phase currently being fed.
+    int scan_frame; // Phase currently being scanned; feeding may move ahead to the next phase.
     /// number of frames in the current update cycle
     int cycle_frames;
     // First streaming fault; written without logging/allocation in the ISR.
@@ -39,9 +39,9 @@ typedef struct {
 
     TaskHandle_t feed_tasks[NUM_RENDER_THREADS];
     SemaphoreHandle_t feed_done_smphr[NUM_RENDER_THREADS];
-    SemaphoreHandle_t feed_space[NUM_RENDER_THREADS]; // 队列满时阻塞供数，避免占住更新任务所在内核。
-    atomic_bool feed_waiting[NUM_RENDER_THREADS]; // 满队列等待已发布，供 ISR 选择性唤醒。
-    SemaphoreHandle_t prefill_done; // 每相两份预填完成信号。
+    SemaphoreHandle_t feed_space[NUM_RENDER_THREADS]; // Block feeding when the queue is full, to avoid hogging the core running the update task.
+    atomic_bool feed_waiting[NUM_RENDER_THREADS]; // Full-queue wait has been published, for selective wakeup from the ISR.
+    SemaphoreHandle_t prefill_done; // Two prefill-done signals per phase.
     SemaphoreHandle_t frame_done;
     // Set by the update owner; feeders must acknowledge through feed_done
     // before any per-update buffer can be released or reused.
@@ -75,14 +75,14 @@ typedef struct {
     /// LUT building function. Must not be NULL
     lut_build_func_t lut_build_func;
 
-    /// 每线程一条短环形行队列（流式预填）
+    /// One short ring line queue per thread (streaming prefill)
     LineQueue_t line_queues[NUM_RENDER_THREADS];
     uint8_t* line_threads;
-    uint8_t* line_ready; // 已提交行的相位序号加一；后续相同样证明前相已提交。
+    uint8_t* line_ready; // Phase sequence number of submitted lines plus one; subsequent phases likewise prove the previous phase was submitted.
 
     // Output line mask
     uint8_t* line_mask;
-    bool line_mask_active; // 存在列更新限制时才应用输出掩码。
+    bool line_mask_active; // Apply the output mask only when a column update limit exists.
 
     /// track line skipping when working in old i2s mode
     int skipping;
@@ -92,7 +92,7 @@ typedef struct {
 } RenderContext_t;
 
 /**
- * @brief 根据渲染上下文计算行跨度、数据起点、纵向范围和像素打包参数
+ * @brief Compute line stride, data start, vertical range and pixel packing parameters from the render context
  */
 void get_buffer_params(
     RenderContext_t* ctx,
@@ -104,14 +104,14 @@ void get_buffer_params(
 );
 
 /**
- * @brief 准备下一相的查找表和供数状态
- * @note LCD 扫描计数由扫描任务单独维护，允许扫描与下一相供数重叠。
+ * @brief Prepare the lookup table and feed state for the next phase
+ * @note The LCD scan count is maintained separately by the scan task, allowing scanning to overlap with feeding the next phase.
  */
 void prepare_context_for_next_frame(RenderContext_t* ctx);
 
 /**
- * @brief 将列更新标记展开为每像素两位的输出掩码
- * @note 列更新标记为空时生成全 FF 掩码，不限制输出。
+ * @brief Expand column update flags into a 2-bits-per-pixel output mask
+ * @note When column update flags are empty, an all-FF mask is generated and output is not limited.
  */
 void __attribute__((noinline)) epd_populate_line_mask(
     uint8_t* line_mask, const uint8_t* dirty_columns, int mask_len

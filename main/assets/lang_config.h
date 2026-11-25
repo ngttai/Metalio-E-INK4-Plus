@@ -5,21 +5,21 @@
 #endif
 
 namespace Lang {
-/** 当前 UI 语言码（zh-CN / en-US），可热切换 */
+/** Current UI language code (zh-CN / en-US), hot-switchable */
 extern const char* CODE;
 
 /**
- * @brief 切换 UI 语言并重绑 Strings 指针
- * @param code "zh-CN" 或 "en-US"；其它值回退 en-US
- * @param persist true 时异步写入 NVS ui/language
- * @return 语言实际发生变化时为 true
+ * @brief Switch the UI language and rebind the Strings pointer
+ * @param code "zh-CN" or "en-US"; other values fall back to en-US
+ * @param persist when true, asynchronously write NVS ui/language
+ * @return true if the language actually changed
  */
 bool SetLanguage(const char* code, bool persist = true);
 
-/** @brief 当前语言码，同 CODE */
+/** @brief Current language code, same as CODE */
 const char* Current();
 
-/** @brief 从 NVS 加载语言；无记录则用 LANG_DEFAULT_CODE */
+/** @brief Load language from NVS; use LANG_DEFAULT_CODE if no record */
 void InitFromNvs();
 
 namespace Strings {

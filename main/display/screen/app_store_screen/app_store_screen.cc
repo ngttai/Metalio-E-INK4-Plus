@@ -26,82 +26,82 @@ using AppStore::Item;
 enum class Operation { Scan, Refresh, PageFetch, Detail, CheckUpdate, Install, Update, Remove };
 enum class Filter { All, Uninstalled, Installed, Downloading };
 struct Result {
-    std::atomic<bool> done{false}; // 工作结果发布屏障
-    std::atomic<bool> cancelled{false}; // 离页取消后续网络操作
-    AppStore::Progress progress; // 后台发布下载进度
-    bool ok = false; // 操作结果
-    bool fetched = false; // 服务器清单是否有效
-    bool scanned = false; // 本机清单是否有效
-    AppStore::CatalogPage pagination; // 本次获取的页及目录快照
-    Item candidate; // 更新或详情响应
-    bool latest = false; // 已安装版本无需更新
-    std::vector<Item> catalog; // 网络清单快照
-    std::vector<Item> installed; // 本机清单快照
-    std::string error; // 操作失败说明
+    std::atomic<bool> done{false}; // Worker result publish barrier
+    std::atomic<bool> cancelled{false}; // Cancel subsequent network operations after leaving the page
+    AppStore::Progress progress; // Download progress published from the background
+    bool ok = false; // Operation result
+    bool fetched = false; // Whether the server manifest is valid
+    bool scanned = false; // Whether the local manifest is valid
+    AppStore::CatalogPage pagination; // Page and catalog snapshot fetched this time
+    Item candidate; // Update or detail response
+    bool latest = false; // Installed version needs no update
+    std::vector<Item> catalog; // Network manifest snapshot
+    std::vector<Item> installed; // Local manifest snapshot
+    std::string error; // Operation failure description
 };
 struct Work {
-    Operation operation; // 工作类型
-    std::string server; // 服务器基址快照
-    AppStore::CatalogPage pagination; // 请求页快照
-    Item item; // 操作目标快照
-    std::shared_ptr<Result> result; // 页面与工作任务共享结果
+    Operation operation; // Work type
+    std::string server; // Server base URL snapshot
+    AppStore::CatalogPage pagination; // Requested page snapshot
+    Item item; // Operation target snapshot
+    std::shared_ptr<Result> result; // Result shared by the page and the worker task
 };
 struct Page {
-    std::optional<PowerNeedHold> network_hold; // 前台页面软保网，离页或待机时释放
-    std::optional<PowerNeedHold> install_hold; // 安装队列存续期间禁止待机
-    std::vector<Item> queue; // 按用户选择顺序串行安装，最多为目录应用数
-    Item installing; // 当前操作目标，与详情选择独立
-    uint32_t progress_tick = 0; // 墨水屏进度刷新限频
-    unsigned progress_percent = 101; // 最近显示的百分比
-    bool progress_verifying = false; // 最近显示的校验阶段
-    bool active = false; // 当前页面已加载
-    bool standby = false; // 待机暂停轮询和网络请求
-    bool reload_on_wake = false; // 有在途操作时，唤醒后重新读取实际安装状态
-    lv_obj_t* root = nullptr; // 页面根对象
-    lv_obj_t* list_frame = nullptr; // 列表外框
-    lv_obj_t* count = nullptr; // 当前筛选及应用数量
-    lv_obj_t* list = nullptr; // 横向应用行列表
-    lv_obj_t* title = nullptr; // 商店标题
-    lv_obj_t* detail_title = nullptr; // 详情标题
-    lv_obj_t* refresh_button = nullptr; // 刷新入口
-    lv_obj_t* notice = nullptr; // 仅覆盖标题区域的通知
-    lv_obj_t* filter_button = nullptr; // 工具栏左侧筛选入口
-    lv_obj_t* filter_overlay = nullptr; // 点击外部关闭的悬浮筛选层
-    lv_obj_t* filters = nullptr; // 带边框的筛选面板
-    lv_obj_t* choices[4] = {}; // 筛选选项按钮
-    lv_obj_t* status = nullptr; // 仅显示空状态
-    lv_obj_t* detail = nullptr; // 应用详情页面层
-    bool detail_expanded[2] = {true, true}; // 应用描述与更新说明分别保存展开状态
-    lv_obj_t* detail_buttons[3] = {}; // 详情底部操作按钮
-    lv_obj_t* confirmation = nullptr; // 删除确认框
-    lv_timer_t* timer = nullptr; // 工作结果轮询
-    Filter filter = Filter::All; // 当前生效条件
-    Operation pending_operation = Operation::Scan; // 当前工作类型
-    bool list_dirty = false; // 下载筛选成员变化后延后到轮询重建，保留事件中的控件
-    bool expanded = false; // 筛选是否展开
-    bool empty = true; // 当前筛选没有应用
-    uint32_t retry_tick = 0; // 跨页面请求收尾后的有限频率重试
-    bool loading = false; // 本地扫描与远端获取组成的一轮刷新
-    Operation next_load = Operation::Scan; // 等待启动的加载阶段
-    bool catalog_failed = false; // 最近一次目录请求失败
-    bool catalog_stale = false; // 队列处理完后刷新不可用版本所在的目录
-    bool notice_sticky = false; // 进度通知保留到阶段结束
-    uint32_t notice_tick = 0; // 结果通知开始时间
-    Item update_candidate; // 已检查并等待用户确认的版本快照
-    Item selected; // 详情或操作目标快照
-    std::string server; // 已配置的商店 API 基址
-    std::string scan_error; // 本轮本地扫描错误，保留到加载结果提示
-    AppStore::CatalogPage pagination; // 当前在线页，列表仅保留单页
-    size_t local_page = 1; // 本地筛选页
-    std::vector<Item> catalog; // UI 线程持有的服务器应用
-    std::vector<Item> installed; // UI 线程持有的已安装应用
-    std::shared_ptr<Result> pending; // 在途操作
+    std::optional<PowerNeedHold> network_hold; // Soft network keep-alive for the foreground page; released on leaving the page or standby
+    std::optional<PowerNeedHold> install_hold; // Standby is blocked while the install queue exists
+    std::vector<Item> queue; // Install serially in user-selected order, at most the number of catalog apps
+    Item installing; // Current operation target, independent of the detail selection
+    uint32_t progress_tick = 0; // E-ink progress refresh rate limiting
+    unsigned progress_percent = 101; // Most recently shown percentage
+    bool progress_verifying = false; // Most recently shown verification stage
+    bool active = false; // Current page loaded
+    bool standby = false; // Standby pauses polling and network requests
+    bool reload_on_wake = false; // With an operation in flight, re-read the actual install state after wake
+    lv_obj_t* root = nullptr; // Page root object
+    lv_obj_t* list_frame = nullptr; // List outer frame
+    lv_obj_t* count = nullptr; // Current filter and app count
+    lv_obj_t* list = nullptr; // Horizontal app row list
+    lv_obj_t* title = nullptr; // Store title
+    lv_obj_t* detail_title = nullptr; // Detail title
+    lv_obj_t* refresh_button = nullptr; // Refresh entry
+    lv_obj_t* notice = nullptr; // Notification covering only the title area
+    lv_obj_t* filter_button = nullptr; // Filter entry on the left of the toolbar
+    lv_obj_t* filter_overlay = nullptr; // Floating filter layer, closed by tapping outside
+    lv_obj_t* filters = nullptr; // Bordered filter panel
+    lv_obj_t* choices[4] = {}; // Filter option buttons
+    lv_obj_t* status = nullptr; // Show the empty state only
+    lv_obj_t* detail = nullptr; // App detail page layer
+    bool detail_expanded[2] = {true, true}; // App description and release notes keep their expanded state separately
+    lv_obj_t* detail_buttons[3] = {}; // Detail bottom action button
+    lv_obj_t* confirmation = nullptr; // Delete confirmation dialog
+    lv_timer_t* timer = nullptr; // Worker result polling
+    Filter filter = Filter::All; // Currently active condition
+    Operation pending_operation = Operation::Scan; // Current work type
+    bool list_dirty = false; // When the download filter membership changes, defer rebuilding to the poll, keeping the widget from the event
+    bool expanded = false; // Whether the filter is expanded
+    bool empty = true; // No apps under the current filter
+    uint32_t retry_tick = 0; // Rate-limited retry after a cross-page request finishes
+    bool loading = false; // One refresh round consisting of local scan and remote fetch
+    Operation next_load = Operation::Scan; // Load stage waiting to start
+    bool catalog_failed = false; // Most recent catalog request failed
+    bool catalog_stale = false; // After the queue is processed, refresh the catalog containing unavailable versions
+    bool notice_sticky = false; // Progress notification is kept until the stage ends
+    uint32_t notice_tick = 0; // Result notification start time
+    Item update_candidate; // Version snapshot checked and awaiting user confirmation
+    Item selected; // Detail or operation target snapshot
+    std::string server; // Configured store API base URL
+    std::string scan_error; // Local scan error of this round, kept until the load result prompt
+    AppStore::CatalogPage pagination; // Current online page; the list keeps a single page only
+    size_t local_page = 1; // Local filter page
+    std::vector<Item> catalog; // Server apps held by the UI thread
+    std::vector<Item> installed; // Installed apps held by the UI thread
+    std::shared_ptr<Result> pending; // In-flight operation
 };
 struct Row {
-    Page* page; // 所属页面，仅在 UI 线程访问
-    Item item; // 行内应用快照
-    bool installed; // 操作按钮是否打开应用
-    lv_obj_t* action = nullptr; // 安装、打开或取消按钮
+    Page* page; // Owning page, accessed only on the UI thread
+    Item item; // App snapshot for the row
+    bool installed; // Whether the action button opens the app
+    lv_obj_t* action = nullptr; // Install, open or cancel button
 };
 std::atomic<bool> s_busy{false};
 Page* s_current = nullptr;
@@ -415,7 +415,7 @@ bool Start(Page* page, Operation operation, const Item& item = {}, size_t number
         (operation == Operation::Refresh || operation == Operation::PageFetch) ? Lang::Strings::STORE_FETCHING :
         operation == Operation::CheckUpdate ? Lang::Strings::STORE_CHECKING :
         operation == Operation::Remove ? Lang::Strings::STORE_REMOVING : Lang::Strings::STORE_INSTALLING;
-    // 事件回调内保留被点击按钮，只更新通知与可用状态。
+    // Keep the clicked button inside the event callback; only update the notification and enabled state.
     if (operation == Operation::Install || operation == Operation::Update) {
         page->notice_sticky = false;
         lv_obj_add_flag(page->notice, LV_OBJ_FLAG_HIDDEN);
@@ -663,7 +663,7 @@ void Details(Page* page) {
     const int content_width = LV_HOR_RES - 74;
     lv_obj_set_size(shell, LV_HOR_RES - 40, shell_height);
     Frame(shell, 1, 2);
-    // 外框统一接收纵向拖动，底部操作区浮动固定，不参与内容滚动。
+    // The outer frame receives all vertical drags; the bottom action area floats fixed and does not scroll with content.
     lv_obj_add_flag(shell, static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE));
     lv_obj_set_scroll_dir(shell, LV_DIR_VER);
     lv_obj_remove_flag(shell, static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_SCROLL_ELASTIC | LV_OBJ_FLAG_SCROLL_MOMENTUM));

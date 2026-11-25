@@ -246,7 +246,7 @@ IngestResult Assistant_IngestA2uiMessage(cJSON* msg, FlowList& out) {
     } else if (cJSON_GetArraySize(comps) > 0) {
         WalkToFlow(const_cast<cJSON*>(comps), cJSON_GetArrayItem(comps, 0), out);
     }
-    // 本地照片旧记录使用 Column，新记录使用 Row，统一归入单个图片行块。
+    // Old local photo records use Column, new records use Row; both are grouped into a single image row block.
     if (out.size() == before + 2 && out[before].kind == FlowKind::RichText &&
         out[before].spans.size() == 1 && out[before].spans[0].bold &&
         out.back().kind == FlowKind::Image &&

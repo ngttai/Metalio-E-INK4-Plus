@@ -11,11 +11,11 @@
 #include <mutex>
 
 /**
- * @brief 简易 UART 单例（BT AT；对齐 397 SimpleUart，适配 IDF 6.1）
+ * @brief Simple UART singleton (BT AT; aligned with 397 SimpleUart, adapted for IDF 6.1)
  */
 class SimpleUart {
 public:
-    /** @brief 获取蓝牙串口实例 */
+    /** @brief Get the Bluetooth UART instance */
     static SimpleUart& getInstance() {
         static SimpleUart instance;
         return instance;
@@ -24,7 +24,7 @@ public:
     SimpleUart(const SimpleUart&) = delete;
     SimpleUart& operator=(const SimpleUart&) = delete;
 
-    /** @brief 初始化串口驱动和接收任务，失败时释放已申请资源 */
+    /** @brief Initialize the UART driver and RX task; release acquired resources on failure */
     bool begin(int txPin, int rxPin, int baudRate, uart_port_t uartNum = UART_NUM_1) {
         if (m_initialized) {
             return false;
@@ -66,19 +66,19 @@ public:
         return true;
     }
 
-    /** @brief 设置可替换的页面数据回调，传入空回调可取消 */
+    /** @brief Set the replaceable page data callback; pass an empty callback to cancel */
     void registerCallback(std::function<void(const std::vector<uint8_t>&)> callback) {
         std::lock_guard<std::mutex> lock(m_callbackMutex);
         m_callback = callback;
     }
 
-    /** @brief 设置独立于页面回调的协议应答观察者，由串口接收任务调用 */
+    /** @brief Set the protocol response observer independent of the page callback, called by the UART RX task */
     void registerObserver(std::function<void(const std::vector<uint8_t>&)> observer) {
         std::lock_guard<std::mutex> lock(m_callbackMutex);
         m_observer = observer;
     }
 
-    /** @brief 发送指定字节数的数据，返回是否完整写入串口 */
+    /** @brief Send the given number of bytes, returns whether fully written to the UART */
     bool sendData(const uint8_t* data, size_t length) {
         std::lock_guard<std::recursive_timed_mutex> lock(m_commandMutex);
         if (!m_initialized) {
@@ -88,12 +88,12 @@ public:
                static_cast<int>(length);
     }
 
-    /** @brief 发送字符串内容 */
+    /** @brief Send string content */
     bool sendString(const std::string& data) {
         return sendData(reinterpret_cast<const uint8_t*>(data.c_str()), data.length());
     }
 
-    /** @brief 发送以空字符结尾的字符串 */
+    /** @brief Send a null-terminated string */
     bool sendString(const char* data) {
         if (data == nullptr) {
             return false;
@@ -101,10 +101,10 @@ public:
         return sendData(reinterpret_cast<const uint8_t*>(data), strlen(data));
     }
 
-    /** @brief 查询串口驱动和接收任务是否已初始化 */
+    /** @brief Query whether the UART driver and RX task are initialized */
     bool isInitialized() const { return m_initialized; }
 
-    /** @brief 获取多指令事务与共享电源复位使用的串口互斥锁 */
+    /** @brief Get the UART mutex used by multi-command transactions and shared power reset */
     std::recursive_timed_mutex& commandMutex() { return m_commandMutex; }
 
 private:
@@ -151,8 +151,8 @@ private:
     bool m_initialized = false;
     TaskHandle_t m_rxTaskHandle = nullptr;
     QueueHandle_t m_uartQueue = nullptr;
-    std::function<void(const std::vector<uint8_t>&)> m_callback; // 页面可替换的数据回调
-    std::function<void(const std::vector<uint8_t>&)> m_observer; // 持续处理协议应答的观察者
-    std::mutex m_callbackMutex; // 保护回调注册与接收任务快照
-    std::recursive_timed_mutex m_commandMutex; // 保证存储事务期间不插入其他命令或复位
+    std::function<void(const std::vector<uint8_t>&)> m_callback; // Page-replaceable data callback
+    std::function<void(const std::vector<uint8_t>&)> m_observer; // Observer that continuously handles protocol responses
+    std::mutex m_callbackMutex; // Protects callback registration and RX task snapshot
+    std::recursive_timed_mutex m_commandMutex; // Ensures no other command or reset is inserted during a storage transaction
 };

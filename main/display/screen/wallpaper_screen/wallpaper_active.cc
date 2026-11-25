@@ -31,7 +31,7 @@ static char s_names[static_cast<size_t>(WallpaperActiveSlot::Count)][kNameMax + 
 static std::atomic<bool> s_cache_ready{false};
 static std::atomic<bool> s_hydrate_busy{false};
 static std::atomic<bool> s_standby_selected{false};
-static std::atomic<bool> s_overlay[static_cast<size_t>(WallpaperActiveSlot::Count)]{}; // 与文件槽一一对应
+static std::atomic<bool> s_overlay[static_cast<size_t>(WallpaperActiveSlot::Count)]{}; // One-to-one with file slots
 
 struct WallpaperActiveHydrateWork {
     Wallpaper_HydrateDoneFn done = nullptr;
@@ -66,7 +66,7 @@ static std::string AbsPathForName(const std::string& name) {
     return path;
 }
 
-// 仅允许壁纸根目录内的单段文件名。
+// Only allow single-segment file names inside the wallpaper root directory.
 static bool IsSafeWallpaperBasename(const char* name) {
     return SdIsValidFileName(name);
 }
@@ -114,7 +114,7 @@ static void PersistSlotToNvs(WallpaperActiveSlot slot, const char* name) {
     }
 }
 
-// 读取 NVS 值并做合法性校验；非法值返回空并要求清理。
+// Read NVS value and validate it; invalid values return empty and require cleanup.
 static std::string ReadSlotNameFromNvs(Settings& settings, WallpaperActiveSlot slot, bool* should_erase) {
     if (should_erase != nullptr) {
         *should_erase = false;
@@ -133,7 +133,7 @@ static std::string ReadSlotNameFromNvs(Settings& settings, WallpaperActiveSlot s
 }
 
 static void LoadAllFromNvsIntoCache() {
-    // 先灌入所有槽；若 SD 未挂载则延迟标记缓存已就绪。
+    // Hydrate all slots first; if SD is not mounted, defer marking the cache ready.
     bool defer_ready = false;
     for (uint8_t s = 0; s < static_cast<uint8_t>(WallpaperActiveSlot::Count); ++s) {
         const WallpaperActiveSlot slot = static_cast<WallpaperActiveSlot>(s);
@@ -162,7 +162,7 @@ static void LoadAllFromNvsIntoCache() {
             PersistSlotToNvs(slot, nullptr);
             SetSlotCache(slot, "");
         } else {
-            // 尚未挂载不等于没有选择；保留配置供待机入口判断，稍后再验证文件。
+            // Not mounted yet does not mean nothing is selected; keep the config for the standby entry check and verify the file later.
             SetSlotCache(slot, name.c_str());
             defer_ready = true;
             ESP_LOGW(kLogTag, "hydrate SD unmounted slot=%s action=keep", SlotTag(slot));
@@ -222,7 +222,7 @@ static std::string GetSlotFilename(WallpaperActiveSlot slot) {
     if (name[0] == '\0') {
         return {};
     }
-    // 文件可能已被删；此处只返回空，不直接清理 NVS。
+    // File may have been deleted; only return empty here, do not clear NVS directly.
     const std::string path = AbsPathForName(name);
     if (!FileExistsRegular(path.c_str())) {
         return {};
@@ -250,7 +250,7 @@ static bool SetSlotFromFile(WallpaperActiveSlot slot, const char* path_or_name, 
         return false;
     }
 
-    // 若尚未 hydrate，先灌入所有槽再更新当前槽，避免覆盖其他槽状态。
+    // If not hydrated yet, hydrate all slots before updating the current slot to avoid overwriting other slots' state.
     if (!s_cache_ready.load(std::memory_order_acquire)) {
         LoadAllFromNvsIntoCache();
     }
@@ -281,7 +281,7 @@ static void ClearSlotIfMatches(WallpaperActiveSlot slot, const char* filename, b
     if (s_cache_ready.load(std::memory_order_acquire)) {
         match = (std::strcmp(s_names[static_cast<size_t>(slot)], filename) == 0);
     }
-    // 再对一下 NVS 原文，避免只清缓存漏清 NVS
+    // Check the raw NVS value again to avoid clearing only the cache and missing NVS
     {
         Settings settings(kNvsNs, false);
         if (settings.GetString(NvsKeyFor(slot), "") == filename) {
@@ -306,7 +306,7 @@ static bool TryResolveSlotPath(WallpaperActiveSlot slot, char* out_path, size_t 
     }
     out_path[0] = '\0';
 
-    // 解码任务使用 PSRAM 栈，不能回读可能关闭缓存的 NVS；SD 未就绪时也保留已灌入的选择。
+    // Decode task uses a PSRAM stack and must not read NVS, which may disable cache; keep hydrated selections when SD is not ready.
     const std::string name = s_names[static_cast<size_t>(slot)];
     if (name.empty() || !IsSafeWallpaperBasename(name.c_str())) {
         return false;
@@ -392,13 +392,13 @@ void Wallpaper_ClearStandbyWallpaper() {
 }
 
 void Wallpaper_ClearActiveIfMatches(const char* filename) {
-    // 删除文件后，同步清理所有指向它的启用项。
+    // After deleting a file, also clear all enabled entries pointing to it.
     const bool was_ready = s_cache_ready.load(std::memory_order_acquire);
     bool any = false;
     ClearSlotIfMatches(WallpaperActiveSlot::Shutdown, filename, &any);
     ClearSlotIfMatches(WallpaperActiveSlot::Standby, filename, &any);
     ClearSlotIfMatches(WallpaperActiveSlot::Reading, filename, &any);
-    // 未 hydrate 时不要标记 ready，以免把另一槽状态覆盖为空。
+    // Do not mark ready when not hydrated, to avoid overwriting the other slot's state with empty.
     if (any && was_ready) {
         MarkCacheReady();
     }

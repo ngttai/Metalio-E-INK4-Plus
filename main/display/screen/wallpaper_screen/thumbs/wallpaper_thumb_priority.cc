@@ -9,11 +9,11 @@
 #include <esp_timer.h>
 
 namespace {
-constexpr uint32_t kReadLimit = 4096; // 单文件实际读取量上限
-constexpr uint32_t kPositionLimit = 1024 * 1024; // 允许跳过元数据的文件偏移上限
-constexpr unsigned kMarkerLimit = 64; // JPEG 头标记数量上限
-constexpr int64_t kProbeTimeUs = 20000; // 限制新增文件操作，已读取的缓存仍可解析
-constexpr uint64_t kMinimumCost = 4096; // 避免极小文件忽略固定访问成本
+constexpr uint32_t kReadLimit = 4096; // Max actual read size per file
+constexpr uint32_t kPositionLimit = 1024 * 1024; // Max file offset allowed for skipping metadata
+constexpr unsigned kMarkerLimit = 64; // Max number of JPEG header markers
+constexpr int64_t kProbeTimeUs = 20000; // Limit new file operations; already-read cache can still be parsed
+constexpr uint64_t kMinimumCost = 4096; // Avoid ignoring fixed access cost for very small files
 
 uint64_t Add(uint64_t a, uint64_t b) {
     return b > UINT64_MAX - a ? UINT64_MAX : a + b;
@@ -58,15 +58,15 @@ public:
     }
 private:
     bool Expired() const { return esp_timer_get_time() - started_ >= kProbeTimeUs; }
-    FILE* file_; // 由调用方关闭的探测文件
-    size_t bytes_; // 列表收集时的文件长度
-    bool (*cancelled_)(void*); // 页面生命周期与批次取消条件
-    void* user_; // 取消回调上下文
-    int64_t started_; // 包含打开文件时间的探测起点
-    uint8_t buffer_[512]{}; // 无堆分配的小型读取缓存
-    uint32_t first_ = UINT32_MAX; // 缓存对应的文件偏移
-    size_t count_ = 0; // 缓存有效长度
-    uint32_t read_ = 0; // 本次实际读取量
+    FILE* file_; // Probe file closed by the caller
+    size_t bytes_; // File length collected during listing
+    bool (*cancelled_)(void*); // Page lifecycle and batch cancel condition
+    void* user_; // Cancel callback context
+    int64_t started_; // Probe start time, including file open time
+    uint8_t buffer_[512]{}; // Small read cache without heap allocation
+    uint32_t first_ = UINT32_MAX; // File offset of the cache
+    size_t count_ = 0; // Valid cache length
+    uint32_t read_ = 0; // Actual bytes read this time
 };
 
 bool EstimatePng(const uint8_t* head, uint64_t bytes, uint64_t& cost) {

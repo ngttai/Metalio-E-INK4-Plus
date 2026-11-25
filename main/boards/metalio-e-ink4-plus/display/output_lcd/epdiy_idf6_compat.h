@@ -1,6 +1,6 @@
 /**
- * @brief EPDiy 在 ESP-IDF 6.x 上的最小 RMT legacy 兼容
- * @note 补齐已移除的 rmt_item32_t / rmt_mem_t 等类型，便于沿用现有 LL 路径。
+ * @brief Minimal RMT legacy compatibility for EPDiy on ESP-IDF 6.x
+ * @note Restores removed types such as rmt_item32_t / rmt_mem_t so the existing LL path can be reused.
  */
 #pragma once
 
@@ -8,15 +8,15 @@
 #include <soc/soc_caps.h>
 
 #if !__has_include(<driver/rmt_types_legacy.h>)
-/** RMT 符号项（legacy 布局，与硬件内存字一致） */
+/** RMT symbol item (legacy layout, matches the hardware memory word) */
 typedef union {
     struct {
-        uint32_t duration0 : 15; // 第一段时长
-        uint32_t level0 : 1;     // 第一段电平
-        uint32_t duration1 : 15; // 第二段时长
-        uint32_t level1 : 1;     // 第二段电平
+        uint32_t duration0 : 15; // First segment duration
+        uint32_t level0 : 1;     // First segment level
+        uint32_t duration1 : 15; // Second segment duration
+        uint32_t level1 : 1;     // Second segment level
     };
-    uint32_t val; // 整字访问
+    uint32_t val; // Whole-word access
 } rmt_item32_t;
 
 #ifndef RMT_CHANNEL_1
@@ -31,7 +31,7 @@ typedef union {
 #define SOC_RMT_CHANNELS_PER_GROUP 8
 #endif
 
-/** RMT 通道内存镜像（对应外设 RMTMEM 链接符号） */
+/** RMT channel memory image (maps to the peripheral RMTMEM linker symbol) */
 typedef struct {
     struct {
         volatile rmt_item32_t data32[SOC_RMT_MEM_WORDS_PER_CHANNEL];

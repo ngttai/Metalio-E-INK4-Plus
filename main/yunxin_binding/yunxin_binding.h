@@ -5,14 +5,14 @@
 
 class YunxinBinding {
 public:
-    /** @brief 当前板型和云服务是否使用国际版扫码绑定 */
+    /** @brief Whether the current board and cloud service use international QR binding */
     static bool Enabled();
-    /** @brief 当前国际版网易设备是否仍需完成扫码绑定 */
+    /** @brief Whether the current international NetEase device still needs to complete QR binding */
     static bool NeedsBinding();
-    /** @brief 在页面内容区创建绑定面板；已绑定时返回空，随父容器销毁，须在 UI 线程调用 */
+    /** @brief Create the binding panel in the page content area; returns null if already bound; destroyed with the parent; must be called on the UI thread */
     static lv_obj_t* CreatePanel(lv_obj_t* parent, void (*on_bound)() = nullptr);
-    /** @brief 是否已到下一次查询时间 */
+    /** @brief Whether the next query time has been reached */
     static bool IsDue();
-    /** @brief 查询绑定状态并更新二维码；仅由串行网络任务调用，成功时写入 active */
+    /** @brief Query binding status and update the QR code; called only by the serial network task; writes active on success */
     static esp_err_t Check(bool& active);
 };

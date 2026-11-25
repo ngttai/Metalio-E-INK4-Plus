@@ -1,26 +1,26 @@
 #pragma once
 
-// 统一保护 VFS/FatFS 访问与 SD 生命周期，覆盖第三方解码器和标准文件接口。
+// Uniformly guard VFS/FatFS access and the SD lifecycle, covering third-party decoders and standard file APIs.
 namespace sd_access {
-/** @brief 暂停普通新访问，允许已有句柄与受控待机任务收尾 */
+/** @brief Pause new ordinary access, letting existing handles and controlled standby tasks finish */
 void Quiesce();
-/** @brief 解除待机访问限制，不改变挂载或介质切换状态 */
+/** @brief Lift the standby access restriction without changing mount or media switch state */
 void Resume();
-/** @brief 查询待机访问限制 */
+/** @brief Query the standby access restriction */
 bool IsQuiescing();
-/** @brief 查询是否没有在途操作、事务及打开的文件或目录 */
+/** @brief Query whether there are no in-flight operations, transactions, or open files or directories */
 bool IsIdle();
-/** @brief 返回待完成的访问计数 */
+/** @brief Return the pending access count */
 unsigned Pending();
 
-/** @brief 更新本机文件系统可用状态，不改变待机访问限制 */
+/** @brief Update local filesystem availability without changing the standby access restriction */
 void SetMounted(bool mounted);
-/** @brief 获取介质挂载代次，用于作废跨挂载缓存 */
+/** @brief Get the media mount generation, used to invalidate cross-mount caches */
 unsigned MountGeneration();
 
 /**
- * @brief 串行化挂载、卸载与介质切换；等待在途访问，超时则不执行变更
- * @note 同任务允许嵌套；持有 Transaction 时拒绝升级，避免等待自身。
+ * @brief Serialize mount, unmount and media switching; wait for in-flight access, skip the change on timeout
+ * @note Nesting allowed within the same task; upgrade refused while holding a Transaction to avoid waiting on itself.
  */
 class Transition {
 public:
@@ -30,12 +30,12 @@ public:
     Transition(const Transition&) = delete;
     Transition& operator=(const Transition&) = delete;
 private:
-    bool acquired_ = false; // 已持有本次变更权限
+    bool acquired_ = false; // This change permit is already held
 };
 
 /**
- * @brief 允许受控待机任务在暂停访问后完成图片解码
- * @note 不绕过挂载状态及介质切换保护，已有句柄仍可收尾。
+ * @brief Allow controlled standby tasks to finish image decoding after access is paused
+ * @note Does not bypass mount state or media switch protection; existing handles can still finish.
  */
 class Permit {
 public:
@@ -44,13 +44,13 @@ public:
     Permit(const Permit&) = delete;
     Permit& operator=(const Permit&) = delete;
 private:
-    bool acquired_ = false; // 已登记当前任务的临时权限
+    bool acquired_ = false; // Temporary permit registered for the current task
 };
 
-/** @brief 预留可跨任务交接的异步 SD 访问权限。 */
+/** @brief Reserve an asynchronous SD access permit that can be handed over across tasks. */
 class DeferredTransaction {
 public:
-    /** @brief 预留异步事务，计入卸卡等待；可由另一任务接管。 */
+    /** @brief Reserve an async transaction, counted in the unmount wait; can be taken over by another task. */
     DeferredTransaction();
     ~DeferredTransaction();
     explicit operator bool() const { return admitted_; }
@@ -58,20 +58,20 @@ public:
     DeferredTransaction& operator=(const DeferredTransaction&) = delete;
 private:
     friend class Transaction;
-    bool admitted_ = false; // 尚未被执行任务接管的预留
+    bool admitted_ = false; // Reservation not yet taken over by the executing task
 };
 
-/** @brief 保护多文件事务的完整生命周期，覆盖关闭文件后的重命名与清理。 */
+/** @brief Guard the full lifecycle of a multi-file transaction, including rename and cleanup after files are closed. */
 class Transaction {
 public:
     Transaction();
-    /** @brief 接管已预留事务，允许在待机或卸卡等待期间完成已接纳的写入。 */
+    /** @brief Take over a reserved transaction, allowing admitted writes to finish during standby or unmount wait. */
     explicit Transaction(DeferredTransaction& deferred);
     ~Transaction();
     explicit operator bool() const { return admitted_; }
     Transaction(const Transaction&) = delete;
     Transaction& operator=(const Transaction&) = delete;
 private:
-    bool admitted_; // 本事务已通过访问许可检查
+    bool admitted_; // This transaction has passed the access permit check
 };
 }

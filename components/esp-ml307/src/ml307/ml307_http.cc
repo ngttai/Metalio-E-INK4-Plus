@@ -20,7 +20,7 @@ Ml307Http::Ml307Http(std::shared_ptr<AtUart> at_uart) : at_uart_(at_uart) {
                     if (arguments.size() >= 5) {
                         ParseResponseHeaders(at_uart_->DecodeHex(arguments[4].string_value));
                     } else {
-                        // FIXME: <header> 被分包发送
+                        // FIXME: <header> is sent in fragments
                         ESP_LOGE(TAG, "Missing header");
                     }
                     xEventGroupSetBits(event_group_handle_, ML307_HTTP_EVENT_HEADERS_RECEIVED);
@@ -30,14 +30,14 @@ Ml307Http::Ml307Http(std::shared_ptr<AtUart> at_uart) : at_uart_(at_uart) {
                     if (arguments.size() >= 6) {
                         at_uart_->DecodeHexAppend(decoded_data, arguments[5].string_value.c_str(), arguments[5].string_value.length());
                     } else {
-                        // FIXME: <data> 被分包发送
+                        // FIXME: <data> is sent in fragments
                         ESP_LOGE(TAG, "Missing content");
                     }
 
                     std::lock_guard<std::mutex> lock(mutex_);
                     body_.append(decoded_data);
 
-                    // chunked传输时，EOF由cur_len == 0判断，非 chunked传输时，EOF由content_len判断
+                    // For chunked transfer EOF is determined by cur_len == 0; for non-chunked transfer by content_len
                     if (!eof_) {
                         if (response_chunked_) {
                             eof_ = arguments[4].int_value == 0;
@@ -52,7 +52,7 @@ Ml307Http::Ml307Http(std::shared_ptr<AtUart> at_uart) : at_uart_(at_uart) {
                         Close();
                         return;
                     }
-                    cv_.notify_one();  // 使用条件变量通知
+                    cv_.notify_one();  // Notify via condition variable
                 } else if (type == "err") {
                     error_code_ = arguments[2].int_value;
                     xEventGroupSetBits(event_group_handle_, ML307_HTTP_EVENT_ERROR);
@@ -80,7 +80,7 @@ int Ml307Http::Read(char* buffer, size_t buffer_size) {
         return 0;
     }
     
-    // 使用条件变量等待数据
+    // Wait for data via condition variable
     auto timeout = std::chrono::milliseconds(timeout_ms_);
     bool received = cv_.wait_for(lock, timeout, [this] { 
         return !body_.empty() || eof_; 
@@ -102,7 +102,7 @@ int Ml307Http::Read(char* buffer, size_t buffer_size) {
 }
 
 int Ml307Http::Write(const char* buffer, size_t buffer_size) {
-    if (buffer_size == 0) { // FIXME: 模组好像不支持发送空数据
+    if (buffer_size == 0) { // FIXME: the module does not seem to support sending empty data
         std::string command = "AT+MHTTPCONTENT=" + std::to_string(http_id_) + ",0,2,\"0D0A\"";
         at_uart_->SendCommand(command);
         return 0;
@@ -159,7 +159,7 @@ void Ml307Http::ParseResponseHeaders(const std::string& headers) {
         std::string key = line.substr(0, colon);
         std::string value = colon == std::string::npos ? "" : line.substr(colon + 1);
     
-        // 去除前后空格
+        // Trim leading and trailing whitespace
         key.erase(0, key.find_first_not_of(" \t"));
         key.erase(key.find_last_not_of(" \t") + 1);
         value.erase(0, value.find_first_not_of(" \t"));
@@ -167,7 +167,7 @@ void Ml307Http::ParseResponseHeaders(const std::string& headers) {
         
         response_headers_[key] = value;
 
-        // 检查是否为chunked传输编码
+        // Check for chunked transfer encoding
         if (key == "Transfer-Encoding" && value.find("chunked") != std::string::npos) {
             response_chunked_ = true;
             ESP_LOGI(TAG, "Found chunked transfer encoding");
@@ -179,10 +179,10 @@ bool Ml307Http::Open(const std::string& method, const std::string& url) {
     method_ = method;
     url_ = url;
     
-    // 判断是否为需要发送内容的HTTP方法
+    // Determine whether the HTTP method needs to send content
     bool method_supports_content = (method_ == "POST" || method_ == "PUT");
     
-    // 解析URL
+    // Parse URL
     size_t protocol_end = url.find("://");
     if (protocol_end != std::string::npos) {
         protocol_ = url.substr(0, protocol_end);
@@ -196,12 +196,12 @@ bool Ml307Http::Open(const std::string& method, const std::string& url) {
             path_ = "/";
         }
     } else {
-        // URL格式不正确
+        // Invalid URL format
         ESP_LOGE(TAG, "Invalid URL format");
         return false;
     }
 
-    // 创建HTTP连接
+    // Create HTTP connection
     std::string command = "AT+MHTTPCREATE=\"" + protocol_ + "://" + host_ + "\"";
     if (!at_uart_->SendCommand(command)) {
         ESP_LOGE(TAG, "Failed to create HTTP connection");

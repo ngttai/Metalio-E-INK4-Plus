@@ -21,13 +21,13 @@ std::mutex s_mu;
 bool s_quiescing = false;
 unsigned s_pending = 0;
 bool s_mounted = false;
-unsigned s_mount_generation = 0; // 每次更新挂载状态时作废旧介质缓存
+unsigned s_mount_generation = 0; // Invalidate old media caches on every mount state update
 TaskHandle_t s_transition_owner = nullptr;
 unsigned s_transition_depth = 0;
 struct PermitSlot {
-    TaskHandle_t task = nullptr; // 持有权限的任务
-    unsigned depth = 0; // 临时权限与事务的总嵌套层数
-    unsigned transactions = 0; // 已接纳事务层数，允许在暂停访问后收尾
+    TaskHandle_t task = nullptr; // Task holding the permit
+    unsigned depth = 0; // Total nesting depth of temporary permits and transactions
+    unsigned transactions = 0; // Number of admitted transaction levels, allowed to finish after access is paused
 };
 PermitSlot s_permits[8];
 
@@ -38,7 +38,7 @@ bool Admit() {
     if (!s_transition_owner && s_mounted && !s_quiescing) permitted = true;
     for (const auto& slot : s_permits) {
         if (slot.task != task || slot.depth == 0) continue;
-        // 普通 Permit 不能绕过卸载；已接纳事务可完成后续 rename/cleanup。
+        // A plain Permit cannot bypass unmount; admitted transactions may complete the following rename/cleanup.
         permitted |= s_transition_owner ? slot.transactions != 0 : s_mounted;
     }
     if (permitted) ++s_pending;
@@ -207,7 +207,7 @@ Transaction::~Transaction() {
 }
 }
 
-// 链接包装器在 FIL/FF_DIR 的完整生命周期内保留访问计数，防止卸载使句柄失效。
+// Link wrappers keep the access count for the full FIL/FF_DIR lifetime, so unmount cannot invalidate handles.
 extern "C" {
 FRESULT __real_f_open(FIL*, const TCHAR*, BYTE);
 FRESULT __real_f_close(FIL*);
@@ -261,9 +261,9 @@ bool IsSdPath(const char* path) {
 }
 }
 
-// 在 VFS 查找上下文之前接纳，计数覆盖 FatFS 返回后的上下文访问。
+// Admit before the VFS context lookup, so the count covers context access after FatFS returns.
 extern "C" {
-// 对 SD 路径在 VFS 上下文查找前申请完整操作权限。
+// Request full operation permission for SD paths before the VFS context lookup.
 #define SD_VFS_PATH(name, params, path, args) \
     int __real_##name params; \
     int __wrap_##name params { \

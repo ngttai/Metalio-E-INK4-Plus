@@ -2,13 +2,13 @@
 
 #include "lvgl.h"
 
-// 壁纸管理界面：显示 SD 卡图片、预览并设置关机、待机壁纸及阅读背景。
+// Wallpaper manager screen: shows SD card images, previews them and sets power-off/standby wallpapers and reading background.
 class WallpaperScreen {
 public:
-    /** @brief 创建壁纸管理页 */
+    /** @brief Create the wallpaper manager page */
     static lv_obj_t* Create();
-    /** @brief 从阅读设置打开壁纸页，退出时返回来源设置页。 */
+    /** @brief Open the wallpaper page from reading settings; return to the source settings page on exit. */
     static lv_obj_t* CreateForReading();
-    /** @brief 待机时取消后台解码，唤醒后恢复当前页面加载 */
+    /** @brief Cancel background decoding on standby and resume current page loading after wake */
     static void SetDecodePaused(bool paused);
 };

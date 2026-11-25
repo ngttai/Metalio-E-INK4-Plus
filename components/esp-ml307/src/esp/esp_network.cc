@@ -27,7 +27,7 @@ std::unique_ptr<Udp> EspNetwork::CreateUdp(int /*connect_id*/) {
 }
 
 std::unique_ptr<Mqtt> EspNetwork::CreateMqtt(int /*connect_id*/) {
-    // S31：未链 mqtt 组件；百问走 WebSocket
+    // S31: mqtt component not linked; Baiwen uses WebSocket
     return nullptr;
 }
 

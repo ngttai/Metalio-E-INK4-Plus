@@ -3,49 +3,49 @@
 #include "lvgl.h"
 #include <string>
 
-// 百问 AI 页面：管理会话内容、PPT 状态和按键语义。
+// Baiwen AI page: manages session content, PPT state and key semantics.
 class AssistantScreen {
 public:
-    /** @brief 创建百问页 */
+    /** @brief Create the Baiwen page */
     static lv_obj_t* Create();
 
-    /** @brief 当前服务的应用名称；首页使用 compact 英文缩写 */
+    /** @brief Name of the currently served app; the home screen uses the compact English abbreviation */
     static const char* DisplayName(bool compact = false);
 
-    /** @brief 当前页面是否在前台；后台消息会被忽略 */
+    /** @brief Whether the current page is in the foreground; background messages are ignored */
     static bool IsActive();
 
-    /** @brief 在 LVGL 线程暂停或恢复前台保网和语音连接；唤醒不自动开始录音 */
+    /** @brief Pause or resume foreground network keep-alive and the voice connection on the LVGL thread; wake does not start recording automatically */
     static void SetStandby(bool standby);
 
-    /** @brief PTT 是否仍保持按下；用于统一监听和松手判定 */
+    /** @brief Whether PTT is still held; used for unified listen and release decisions */
     static bool IsPttHeld();
 
-    /** @brief 状态栏是否显示录音波形 */
+    /** @brief Whether the status bar shows the recording waveform */
     static bool IsPttWaveVisible();
 
-    /** @brief 同步当前 PTT/监听状态到状态栏 */
+    /** @brief Sync the current PTT/listen state to the status bar */
     static void SyncPttOverlay();
-    /** @brief 在 LVGL 任务中为本轮录音固定待发送照片 */
+    /** @brief Pin the pending photo for this recording round on the LVGL task */
     static bool BeginPhotoListening(uint32_t turn);
-    /** @brief 松手后上传本轮照片，再通知语音任务结束录音 */
+    /** @brief After release, upload this round's photo, then notify the voice task to end recording */
     static bool EndPhotoListening(uint32_t turn);
-    /** @brief 将单图提问的连接结果交给页面上传流程 */
+    /** @brief Hand the single-image question connection result to the page upload flow */
     static bool UploadPhotoQuestion(uint32_t turn, bool ready);
-    /** @brief 显示图片提问错误，并恢复当前照片供重试 */
+    /** @brief Show the image question error and restore the current photo for retry */
     static void PhotoQuestionError(const std::string& image_id, bool reupload, bool disabled);
-    /** @brief 图片回答结束后释放重试用原图 */
+    /** @brief Free the original image kept for retry after the image answer ends */
     static void FinishPhotoQuestion();
 
-    /** @brief 异步打开页面；已在前台则忽略 */
+    /** @brief Open the page asynchronously; ignored if already in the foreground */
     static void RequestOpen();
 
-    /** @brief 向会话流追加消息；须在持 LVGL 锁时调用 */
+    /** @brief Append a message to the session flow; must be called while holding the LVGL lock */
     static void AddMessage(const char* role, const char* content);
     static void FinishYunxinSpeech();
     static void AddYunxinSpeech(const char* text);
     static void FlushYunxinSpeech();
 
-    /** @brief 设置情绪表情（当前可为空操作） */
+    /** @brief Set the emotion expression (may currently be a no-op) */
     static void SetEmotion(const char* emotion);
 };

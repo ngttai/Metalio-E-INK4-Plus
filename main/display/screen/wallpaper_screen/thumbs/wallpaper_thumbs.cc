@@ -22,20 +22,20 @@
 namespace {
 
 struct ThumbWorkItem {
-    int index = -1; // 文件列表索引
-    char path[SD_FILE_PATH_CAPACITY] = {}; // 图片文件路径
-    int64_t mtime = 0; // 文件版本
-    size_t bytes = 0; // 列表收集的文件长度
-    uint64_t cost = 0; // 仅影响后台处理顺序的预计成本
+    int index = -1; // File list index
+    char path[SD_FILE_PATH_CAPACITY] = {}; // Image file path
+    int64_t mtime = 0; // File version
+    size_t bytes = 0; // File length collected during listing
+    uint64_t cost = 0; // Estimated cost, only affects background processing order
 };
 
 struct ThumbFillWork {
-    uint32_t seq = 0; // 缩略图任务批次，用于取消旧任务
+    uint32_t seq = 0; // Thumbnail task batch, used to cancel old tasks
     uint32_t epoch = 0;
-    uint32_t generation = 0; // 页面生命周期代数
-    int decode_w = 0; // 解码目标宽度
-    int decode_h = 0; // 解码目标高度
-    std::vector<ThumbWorkItem> items; // 当前批次待解码项目
+    uint32_t generation = 0; // Page lifecycle generation
+    int decode_w = 0; // Decode target width
+    int decode_h = 0; // Decode target height
+    std::vector<ThumbWorkItem> items; // Items pending decode in the current batch
 };
 
 std::atomic<uint32_t> s_thumb_seq{0};
@@ -43,11 +43,11 @@ std::atomic<ThumbFillWork*> s_thumb_posted{nullptr};
 
 struct ThumbOneMsg {
     uint32_t epoch = 0;
-    uint32_t generation = 0; // 页面生命周期代数
-    int index = -1; // 文件列表索引
-    char path[SD_FILE_PATH_CAPACITY] = {}; // 图片文件路径
-    reader::RasterImage* img = nullptr; // 交由 UI 接收的解码结果
-    reader::ImageDecodeError error = reader::ImageDecodeError::kNone; // 本次缩略图解码错误
+    uint32_t generation = 0; // Page lifecycle generation
+    int index = -1; // File list index
+    char path[SD_FILE_PATH_CAPACITY] = {}; // Image file path
+    reader::RasterImage* img = nullptr; // Decode result handed to the UI
+    reader::ImageDecodeError error = reader::ImageDecodeError::kNone; // Thumbnail decode error for this run
 };
 
 void ApplyThumbOne(void* p) {
@@ -70,7 +70,7 @@ void ApplyThumbOne(void* p) {
         delete msg;
         return;
     }
-    // 在途结果也遵守当前页及相邻页的缓存范围。
+    // In-flight results also respect the cache range of the current and adjacent pages.
     Wallpaper_State().list.thumbs[static_cast<size_t>(msg->index)].reset(msg->img);
     Wallpaper_State().list.files[static_cast<size_t>(msg->index)].thumb_error = msg->error;
     msg->img = nullptr;
@@ -82,8 +82,8 @@ void ApplyThumbOne(void* p) {
 
 void RunThumbWork(ThumbFillWork* work) {
     struct CancelContext {
-        ThumbFillWork* work; // 缩略图批次
-        WallpaperDecodeToken token; // 页面解码生命周期
+        ThumbFillWork* work; // Thumbnail batch
+        WallpaperDecodeToken token; // Page decode lifecycle
     };
     CancelContext cancel{work, {work->epoch, work->generation}};
     auto cancelled = [](void* p) {
@@ -158,7 +158,7 @@ void ThumbFillTask(void* /*arg*/) {
 }
 
 bool StartThumbTask() {
-    // 栈放 SPIRAM：内部 DRAM 常仅数十 KB，连续块不足时会创建失败
+    // Stack in SPIRAM: internal DRAM is often only tens of KB, creation fails when contiguous blocks are insufficient
     constexpr uint32_t kThumbStack = 12 * 1024;
     if (xTaskCreatePinnedToCoreWithCaps(ThumbFillTask, "wp_thumb", kThumbStack, nullptr, 4,
                                         &Wallpaper_State().workers.thumb_task, 0,

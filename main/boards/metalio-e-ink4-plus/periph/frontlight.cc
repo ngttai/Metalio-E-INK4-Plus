@@ -1,6 +1,6 @@
 /**
  * @file frontlight.cc
- * @brief 前光单例：双路冷/暖，PWM 或 GPIO 驱动，亮度梯度
+ * @brief Frontlight singleton: dual cool/warm channels, PWM or GPIO drive, brightness ramp
  */
 
 #include "frontlight.h"
@@ -20,8 +20,8 @@
 #define FL_CH_WARM      LEDC_CHANNEL_1
 #define FL_LEDC_RES     LEDC_TIMER_10_BIT
 #define FL_DUTY_MAX     1023
-#define FL_OUTPUT_MAX_PERCENT 10 // 界面亮度 100 对应满量程 PWM 输出的 10%。
-#define FL_STEP_US      (5 * 1000) // 与参考 Backlight 一致：每 5ms 步进 1
+#define FL_OUTPUT_MAX_PERCENT 10 // UI brightness 100 maps to 10% of full-scale PWM output.
+#define FL_STEP_US      (5 * 1000) // Same as reference Backlight: step 1 every 5ms
 
 Frontlight& Frontlight::GetInstance() {
     static Frontlight instance;
@@ -148,7 +148,7 @@ void Frontlight::RestoreBrightness() {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (!initialized_) return;
     PrepareBrightnessRestore();
-    // 恢复逻辑亮度时不走渐变，物理输出仍受启动延后标志控制。
+    // Restoring logical brightness skips the ramp; physical output is still gated by the startup defer flag.
     if (transition_timer_ != nullptr) {
         esp_timer_stop(transition_timer_);
     }
@@ -223,7 +223,7 @@ void Frontlight::ForceAllLow() {
     if (transition_timer_ != nullptr) {
         esp_timer_stop(transition_timer_);
     }
-    // 只把占空比/电平拉到 0，不拆 LEDC 矩阵；否则退出待机 Restore 无法再亮
+    // Only pull duty/level to 0, do not detach the LEDC matrix; otherwise Restore after leaving standby cannot light up again
     brightness_ = 0;
     target_brightness_ = 0;
     ApplyOutput(0);

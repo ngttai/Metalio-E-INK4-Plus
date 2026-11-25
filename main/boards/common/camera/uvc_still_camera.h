@@ -6,10 +6,10 @@
 #include "usb_uvc_still.h"
 
 /**
- * USB UVC 静拍 → Camera 抽象，供 MCP self.camera.take_photo / 百问 BOOT 双击。
- * Capture：OTG+MUX → 会话 → 抓 JPEG → 立刻安全释放 USB（JPEG 留内存）。
- * Explain：仅 vision HTTP（字段与 Esp32Camera 一致），不再触碰 Host/MUX。
- * CaptureStillJpeg：Capture 后移交 JPEG 所有权（调用方 free），供本地 A2UI 插图。
+ * USB UVC still capture -> Camera abstraction, for MCP self.camera.take_photo / Ask AI BOOT double-click.
+ * Capture: OTG+MUX -> session -> grab JPEG -> immediately release USB safely (JPEG kept in memory).
+ * Explain: vision HTTP only (fields same as Esp32Camera), no longer touches Host/MUX.
+ * CaptureStillJpeg: after Capture, transfers JPEG ownership (caller frees), for local A2UI illustrations.
  */
 class UvcStillCamera : public Camera {
 public:

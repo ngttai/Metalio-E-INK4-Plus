@@ -1,10 +1,10 @@
 #pragma once
 
-/** @brief 显示全局快捷控制面板，OTA 升级及待机期间忽略；须在 LVGL 上下文调用 */
+/** @brief Show the global quick control panel; ignored during OTA upgrade and standby; must be called in the LVGL context */
 void ScreenFrontlightShow();
-/** @brief 关闭全局快捷控制面板；须在 LVGL 上下文调用 */
+/** @brief Close the global quick control panel; must be called in the LVGL context */
 void ScreenFrontlightHide();
-/** @brief 查询全局快捷控制面板是否显示；须在 LVGL 上下文调用 */
+/** @brief Query whether the global quick control panel is shown; must be called in the LVGL context */
 bool ScreenFrontlightIsVisible();
-/** @brief 判断触点是否由竖向调节滑条处理，避免与上滑收起手势冲突；须在 LVGL 上下文调用 */
+/** @brief Check whether a touch point is handled by a vertical adjustment slider, to avoid conflict with the swipe-up dismiss gesture; must be called in the LVGL context */
 bool ScreenFrontlightOwnsDrag(int x, int y);

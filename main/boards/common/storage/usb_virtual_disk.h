@@ -2,9 +2,9 @@
 
 #include <functional>
 
-// ESP32-S3 / P4 / S31：将 SD 卡以 TinyUSB MSC 挂到电脑（虚拟 U 盘）。
-// S3：启用时占用 USB OTG FS PHY（与 USJ 互斥）。S31：HS UTMI，与 USJ 分离。
-// 未启用 CONFIG_TINYUSB_MSC_ENABLED 时提供空实现，UI 仅提示不可用。
+// ESP32-S3 / P4 / S31: expose the SD card to a PC via TinyUSB MSC (virtual USB disk).
+// S3: occupies the USB OTG FS PHY when enabled (mutually exclusive with USJ). S31: HS UTMI, separate from USJ.
+// Provide an empty implementation when CONFIG_TINYUSB_MSC_ENABLED is off; the UI only shows it as unavailable.
 class UsbVirtualDisk {
 public:
     enum class UiHint {
@@ -29,7 +29,7 @@ public:
     UsbVirtualDisk(const UsbVirtualDisk&) = delete;
     UsbVirtualDisk& operator=(const UsbVirtualDisk&) = delete;
 
-    /** @brief 初始化请求队列并保持 USJ；业务请求到来时才创建工作任务。 */
+    /** @brief Initialize the request queue and keep USJ; the worker task is created only when a business request arrives. */
     void Init();
 
     bool IsSupported() const;
@@ -38,16 +38,16 @@ public:
     bool IsSdExportedToHost() const;
     UiHint GetUiHint() const;
 
-    // 按钮切换：启用 / 停用虚拟 U 盘（异步；忙时可再点以改期望态）。
+    // Button toggle: enable / disable the virtual USB disk (async; while busy, tap again to change the desired state).
     void Toggle();
 
-    // 若当前已启用（或正在切换），异步停用；离开设置页时调用。
+    // If currently enabled (or switching), disable asynchronously; called when leaving the settings page.
     void DisableIfActive();
 
-    // UI 注册；worker 完成后在 LVGL 线程外调用，UI 侧用 lv_async_call 刷新。
+    // UI registration; called outside the LVGL thread after the worker completes, UI side refreshes via lv_async_call.
     void SetUiNotify(UiNotifyFn fn);
 
-    // 中文提示文案。
+    // Chinese prompt text.
     static const char* HintText(UiHint hint);
 
 private:

@@ -100,7 +100,7 @@ bool Bluetooth_query_version() {
 
 bool Bluetooth_send_hid_shortcut(const char* shortcut) {
     const bool releasing = strcmp(shortcut, "ALT,UP") == 0 || strcmp(shortcut, "RELEASE") == 0;
-    // 释放指令不得被模式切换或复位的忙标记拦截。
+    // Release commands must not be blocked by the busy flag of mode switch or reset.
     if (!releasing) {
         if (Bluetooth_mode_cmd_busy.load(std::memory_order_acquire)) return false;
         if (Bluetooth_active_mode != BtMode::kMode5) {
@@ -113,7 +113,7 @@ bool Bluetooth_send_hid_shortcut(const char* shortcut) {
         Bluetooth_post_status(Lang::Strings::BT_UART_NOT_INIT);
         return false;
     }
-    // 仅由固定按钮传入键名及按下、释放动作。
+    // Only fixed buttons pass in the key name and press/release action.
     const std::string command = std::string("AT+SHORTCUT=") + shortcut + "\r";
     Bluetooth_post_status(Lang::Strings::BT_HID_WAITING);
     if (!uart.sendString(command)) {
@@ -131,8 +131,8 @@ bool Bluetooth_query_name() {
 
 namespace {
 struct RenameArgs {
-    char name[64]; // 待设置名称，包含结束符。
-    BtMode mode; // 模块重启后恢复的模式。
+    char name[64]; // Name to set, including the terminator.
+    BtMode mode; // Mode restored after the module restarts.
 };
 
 void RenameTask(void* param) {
@@ -197,7 +197,7 @@ void Bluetooth_handle_response_line(const std::string& raw_line) {
         return;
     }
 
-    // 校准记录不进入页面日志或状态提示。
+    // Calibration records do not go into the page log or status prompts.
     if (line.rfind("AT+WDATA=", 0) == 0 || line.rfind("AT+RDATA=", 0) == 0 ||
         line.rfind("AT+FLUSHDATA=", 0) == 0) return;
     ESP_LOGI(TAG, "RX: %s", line.c_str());
@@ -218,7 +218,7 @@ void Bluetooth_handle_response_line(const std::string& raw_line) {
     constexpr const char* kNamePrefix = "AT+LOCAL_NAME=";
     if (line.rfind(kNamePrefix, 0) == 0) {
         const std::string name = line.substr(strlen(kNamePrefix));
-        // 改名响应可能回显整个设置命令；重启后的查询结果才是名称。
+        // The rename response may echo the whole set command; only the query result after restart is the name.
         if (!name.empty() && name.size() <= 63 && name.rfind("AT+SLBN=", 0) != 0 &&
             name.find_first_of("\r\n") == std::string::npos) {
             Bluetooth_post_name(name.c_str());

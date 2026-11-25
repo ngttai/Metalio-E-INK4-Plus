@@ -123,9 +123,9 @@ void debug_tps_error(void) {
     uint8_t status = tps_read_register(I2C_NUM_1, TPS_REG_INT1);
     ESP_LOGE("TPS_HARDWARE", "TPS INT1 Reg(0x07): 0x%02X", status);
 
-    if (status & (1 << 7)) ESP_LOGE("TPS", "VCOM 短路/过流故障");
-    if (status & (1 << 6)) ESP_LOGE("TPS", "VNEG (-15V) 短路/过流故障");
-    if (status & (1 << 5)) ESP_LOGE("TPS", "VPOS (+15V) 短路/过流故障");
-    if (status & (1 << 4)) ESP_LOGE("TPS", "VGL (-20V) 短路/过流故障");
-    if (status & (1 << 3)) ESP_LOGE("TPS", "VGH (+22V) 短路/过流故障");
+    if (status & (1 << 7)) ESP_LOGE("TPS", "VCOM short/overcurrent fault");
+    if (status & (1 << 6)) ESP_LOGE("TPS", "VNEG (-15V) short/overcurrent fault");
+    if (status & (1 << 5)) ESP_LOGE("TPS", "VPOS (+15V) short/overcurrent fault");
+    if (status & (1 << 4)) ESP_LOGE("TPS", "VGL (-20V) short/overcurrent fault");
+    if (status & (1 << 3)) ESP_LOGE("TPS", "VGH (+22V) short/overcurrent fault");
 }

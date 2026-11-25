@@ -29,27 +29,27 @@
 namespace {
 constexpr int kThumbnailWidth = UiSx(140);
 constexpr int kThumbnailHeight = UiSy(108);
-std::atomic<uint32_t> s_generation{0}; // 页面和待机代号，阻止迟到回调。
+std::atomic<uint32_t> s_generation{0}; // Page and standby generation, blocks late callbacks.
 enum class PhotoOperation {
-    Idle, // 无照片任务。
-    Capture, // 正在拍摄或解码。
-    Upload, // 正在准备会话、上传或提交提问。
+    Idle, // No photo task.
+    Capture, // Capturing or decoding.
+    Upload, // Preparing the session, uploading or submitting the question.
 };
-std::atomic<PhotoOperation> s_operation{PhotoOperation::Idle}; // 后台照片任务占用状态。
-std::atomic<uint32_t> s_next_image_id{0}; // 每次拍照递增，不跨重启保存。
+std::atomic<PhotoOperation> s_operation{PhotoOperation::Idle}; // Background photo task busy state.
+std::atomic<uint32_t> s_next_image_id{0}; // Incremented on each capture, not persisted across reboots.
 lv_obj_t* s_screen = nullptr;
 lv_obj_t* s_tray = nullptr;
 lv_obj_t* s_preview = nullptr;
 lv_obj_t* s_thumbnail = nullptr;
 
 struct Photo {
-    uint8_t* jpeg = nullptr; // 原始 JPEG，后续附件上传使用。
-    size_t length = 0; // JPEG 字节数。
-    std::string image_id; // 本地生成、由上传响应确认的图片标识。
-    int64_t uploaded_at = 0; // 最近上传完成时间，使用单调时钟。
-    bool history_added = false; // 防止提问重试重复加入聊天记录。
-    reader::RasterImage image; // 适屏大图。
-    reader::RasterImage thumbnail; // 附件缩略图。
+    uint8_t* jpeg = nullptr; // Original JPEG, used for later attachment upload.
+    size_t length = 0; // JPEG byte count.
+    std::string image_id; // Image ID generated locally and confirmed by the upload response.
+    int64_t uploaded_at = 0; // Time of the last completed upload, using the monotonic clock.
+    bool history_added = false; // Prevents question retries from being added to the chat log twice.
+    reader::RasterImage image; // Screen-fit large image.
+    reader::RasterImage thumbnail; // Attachment thumbnail.
     ~Photo() {
         std::free(jpeg);
     }
@@ -57,7 +57,7 @@ struct Photo {
 std::shared_ptr<Photo> s_pending;
 std::shared_ptr<Photo> s_recording_photo;
 std::shared_ptr<Photo> s_submitted_photo;
-uint32_t s_recording_turn = 0; // 仅 LVGL 任务访问。
+uint32_t s_recording_turn = 0; // Accessed only by the LVGL task.
 void ClearPending() {
     if (!s_pending) return;
     lv_image_cache_drop(&s_pending->image.dsc);
@@ -65,20 +65,20 @@ void ClearPending() {
     s_pending.reset();
 }
 struct CaptureJob {
-    Camera* camera = nullptr; // 板级缓存摄像头，生命周期覆盖后台任务。
-    uint32_t generation = 0; // 拍摄所属页面代号。
-    std::shared_ptr<Photo> photo; // 后台创建所有权，UI 接收时不再分配控制块。
+    Camera* camera = nullptr; // Board-level cached camera, lifetime covers the background task.
+    uint32_t generation = 0; // Page generation that owns the capture.
+    std::shared_ptr<Photo> photo; // Ownership created in the background; the UI no longer allocates a control block on receive.
 };
 
 struct UploadJob {
-    std::shared_ptr<Photo> photo; // 保持原图存活，离页清理不会释放上传中的数据。
-    uint32_t generation = 0; // 请求所属页面代号。
-    std::string image_id; // 已验证的上传结果。
-    int64_t uploaded_at = 0; // 本次 HTTP 上传完成时间；缓存重试保持为零。
-    std::string history_url; // 本机会话图片缓存键。
-    uint32_t turn = 0; // 语音任务分配的提问轮次。
-    bool recorded = false; // 照片关联录音时，上传后发送 stop。
-    Application::ImageQuestionResult result = Application::ImageQuestionResult::Failed; // 提问提交结果。
+    std::shared_ptr<Photo> photo; // Keeps the original image alive; leaving the page will not free data being uploaded.
+    uint32_t generation = 0; // Page generation that owns the request.
+    std::string image_id; // Verified upload result.
+    int64_t uploaded_at = 0; // Completion time of this HTTP upload; stays zero for cached retries.
+    std::string history_url; // Local session image cache key.
+    uint32_t turn = 0; // Question round assigned by the voice task.
+    bool recorded = false; // When the photo is attached to a recording, send stop after upload.
+    Application::ImageQuestionResult result = Application::ImageQuestionResult::Failed; // Question submission result.
 };
 
 bool AppendUploadedPhoto(UploadJob& job) try {
@@ -411,7 +411,7 @@ void ApplyCapture(void* argument) {
         return;
     }
     AssistantPhoto_ClosePreview();
-    // 先解除控件引用，再销毁旧照片及其图像缓存。
+    // Detach widget references first, then destroy the old photo and its image cache.
     lv_image_set_src(s_thumbnail, nullptr);
     ClearPending();
     s_pending = std::move(job->photo);
@@ -652,7 +652,7 @@ void AssistantPhoto_EndListening(uint32_t turn) {
     if (photo && s_operation.load() == PhotoOperation::Idle) {
         StartUpload(photo, turn, true);
     } else if (photo) {
-        // 松手与点击发送相邻发生时，由后来的单图发送接管，避免重复上传。
+        // When release and tap-to-send happen back to back, the later single-image send takes over to avoid duplicate upload.
         Application::GetInstance().CompleteBaiwenQuestion(turn, false, "");
     } else if (!Application::GetInstance().CompleteBaiwenQuestion(turn, true, "")) {
         ScreenShowToast(Lang::Strings::ASSISTANT_PHOTO_QUESTION_FAILED);

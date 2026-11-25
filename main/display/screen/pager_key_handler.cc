@@ -17,10 +17,10 @@ namespace {
 using Action = BlePageTurner::Action;
 using Phase = BlePageTurner::KeyPhase;
 struct Event {
-    Action action; // 已学习或默认的翻页、待机动作
-    Phase phase; // 蓝牙侧识别的按键阶段
-    uint32_t epoch; // 投递时的页面代次
-    uint32_t generation; // 蓝牙输入代次，取消时作废积压事件
+    Action action; // Learned or default page-turn and standby actions
+    Phase phase; // Key phase recognized on the Bluetooth side
+    uint32_t epoch; // Page generation at post time
+    uint32_t generation; // Bluetooth input generation; invalidates backlogged events on cancel
 };
 struct Mailbox {
     StaticQueue_t storage{};

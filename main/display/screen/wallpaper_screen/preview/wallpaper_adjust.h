@@ -4,45 +4,45 @@
 
 #include "reader_types.h"
 
-/** @brief 复位预览方向/镜像状态 */
+/** @brief Reset preview rotation/mirror state */
 void ResetOrientState();
-/** @brief 调整是否有未保存改动 */
+/** @brief Whether the adjustment has unsaved changes */
 bool AdjustDirty();
-/** @brief 若对边都有明显白边（旧版 90° 烤进去的留白），裁到墨迹包围盒，便于再次旋转铺满 */
-/** @brief 若对边都有明显白边则裁到墨迹包围盒 */
+/** @brief If opposite edges both have obvious white margins (padding baked in by the old 90 deg rotation), crop to the ink bounding box so it fills again after re-rotation */
+/** @brief Crop to the ink bounding box if opposite edges both have obvious white margins */
 void TrimBakedLetterbox(reader::RasterImage& img);
-/** @brief 按旋转/镜像变换壁纸栅格 */
+/** @brief Transform the wallpaper raster by rotation/mirror */
 void ApplyWallpaperOrient(const reader::RasterImage& src, uint8_t rot_cw, bool mirror_h,
                           reader::RasterImage& out);
-/** @brief 把栅格绑定到预览 Image */
+/** @brief Bind the raster to the preview Image */
 void BindPreviewRasterToImg();
-/** @brief 按当前变换刷新预览 */
+/** @brief Refresh the preview with the current transform */
 void RefreshPreviewFromBase();
-/** @brief 刷新调整模式按钮态 */
+/** @brief Refresh adjust-mode button states */
 void UpdateAdjustUi();
-/** @brief 退出调整模式 */
+/** @brief Exit adjust mode */
 void ExitAdjustMode(bool restore_preview);
-/** @brief 进入调整模式 */
+/** @brief Enter adjust mode */
 void EnterAdjustMode();
-/** @brief 点击「调整」 */
+/** @brief "Adjust" clicked */
 void OnAdjustClicked(lv_event_t* e);
-/** @brief 调整取消 */
+/** @brief Cancel adjustment */
 void OnAdjustCancelClicked(lv_event_t* e);
-/** @brief 逆时针旋转 */
+/** @brief Rotate counterclockwise */
 void OnRotateLeftClicked(lv_event_t* e);
-/** @brief 顺时针旋转 */
+/** @brief Rotate clockwise */
 void OnRotateRightClicked(lv_event_t* e);
-/** @brief 水平镜像 */
+/** @brief Mirror horizontally */
 void OnMirrorHClicked(lv_event_t* e);
-/** @brief 另存为 */
+/** @brief Save as */
 void OnSaveAsClicked(lv_event_t* e);
-/** @brief 覆盖原图 */
+/** @brief Overwrite original image */
 void OnOverwriteClicked(lv_event_t* e);
-/** @brief 取消保存对话框 */
+/** @brief Cancel save dialog */
 void OnSaveCancelClicked(lv_event_t* e);
-/** @brief 显示覆盖确认框 */
+/** @brief Show overwrite confirmation dialog */
 void ShowOverwriteDialog();
-/** @brief 保存（覆盖或另存入口） */
+/** @brief Save (overwrite or save-as entry) */
 void OnSaveClicked(lv_event_t* e);
-/** @brief 调度把变换烤回文件 */
+/** @brief Schedule baking the transform back into the file */
 void ScheduleSaveTransform(bool save_as);

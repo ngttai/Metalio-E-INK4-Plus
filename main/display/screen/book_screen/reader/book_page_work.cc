@@ -26,14 +26,14 @@ std::atomic<ReaderPageResult*> completed{nullptr};
 std::atomic<bool> cancelled{false};
 
 struct Work {
-    std::unique_ptr<ReaderPageResult> result; // 完成后转交 UI 的结果
-    const lv_font_t* font = nullptr; // 工作期间保持存活的正文字体
-    int width = 0, height = 0, underline = 0; // 分页视口和下划线模式
-    int background = 0, text_left = 0, text_top = 0; // 背景模式与正文屏幕坐标
-    int screen_width = 0, screen_height = 0; // 整页背景尺寸
-    reader::TextStyle style; // 布局快照及本次绘制的装饰参数
-    std::shared_ptr<reader::RasterImage> background_image; // 页面准备期间保持背景存活
-    bool antialias = false, vertical = false, rtl = false; // 抗锯齿、竖排和列方向
+    std::unique_ptr<ReaderPageResult> result; // Result handed to the UI on completion
+    const lv_font_t* font = nullptr; // Body font kept alive during work
+    int width = 0, height = 0, underline = 0; // Pagination viewport and underline mode
+    int background = 0, text_left = 0, text_top = 0; // Background mode and body screen coordinates
+    int screen_width = 0, screen_height = 0; // Full-page background size
+    reader::TextStyle style; // Layout snapshot and decoration params for this draw
+    std::shared_ptr<reader::RasterImage> background_image; // Keep the background alive during page preparation
+    bool antialias = false, vertical = false, rtl = false; // Anti-aliasing, vertical layout and column direction
 };
 
 void PreparePage(void* data) {
@@ -110,7 +110,7 @@ void PreparePage(void* data) {
         ESP_LOGE(kTag, "page preparation allocation failed");
     }
     result.raster_us = esp_timer_get_time() - started - result.navigation_us;
-    // 单个在途任务的固定交接槽；队列拥塞不会丢失完成通知或遗留 busy。
+    // Fixed handoff slot for the single in-flight task; queue congestion will not lose completion notifications or leave busy set.
     auto* output = work->result.release();
     delete work;
     completed.store(output, std::memory_order_release);

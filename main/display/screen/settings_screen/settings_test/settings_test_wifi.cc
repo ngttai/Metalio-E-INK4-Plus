@@ -31,10 +31,10 @@ constexpr int kScanTimeoutMs = 15000;
 constexpr uint16_t kMaxApRecords = 64;
 
 /**
- * 产测独立扫网会话：
- * - 不读配网/Station 缓存，自己 scan_start + 在 SCAN_DONE handler 内立刻取表
- * - 通过 WifiScanLease 让其它消费者让路（不改它们的连接/配网状态机）
- * - generation 作废离页迟到回调；lease / handler / EventGroup 全路径释放
+ * Standalone factory-test scan session:
+ * - Does not read provisioning/Station cache; calls scan_start itself and fetches the list immediately in the SCAN_DONE handler
+ * - Uses WifiScanLease to make other consumers yield (without changing their connect/provisioning state machines)
+ * - generation invalidates late callbacks after leaving the page; lease / handler / EventGroup released on all paths
  */
 struct ScanSession {
     SemaphoreHandle_t mu = nullptr;
@@ -104,7 +104,7 @@ void OnScanDoneCapture(void* arg, esp_event_base_t base, int32_t id, void* /*dat
         return;
     }
 
-    // 只捕获本会话第一次；避免定时器并发扫的第二次 SCAN_DONE 覆盖
+    // Only capture the first one of this session; avoids a second SCAN_DONE from a concurrent timer scan overwriting it
     if (!session->captured) {
         uint16_t ap_num = 0;
         (void)esp_wifi_scan_get_ap_num(&ap_num);
@@ -192,7 +192,7 @@ bool WifiEnsureForScan() {
     }
     if (!WifiTeardownLocked()) return false;
 
-    // 4G / WiFi 未起：临时拉 STA 只扫，扫完 Teardown 卸栈
+    // 4G / WiFi not up: temporarily bring up STA just to scan, then Teardown the stack afterward
     esp_err_t err = esp_netif_init();
     if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
         ESP_LOGE(kTag, "esp_netif_init: %s", esp_err_to_name(err));
@@ -408,7 +408,7 @@ void OpenWifiPopup() {
         if (lv_event_get_target(e) != SettingsTest_Ui().wifi_mask) {
             return;
         }
-        // 父页面销毁时只失效引用，由 LVGL 继续删除弹窗及其子控件。
+        // When the parent page is destroyed only invalidate references; LVGL continues deleting the dialog and its children.
         SettingsTest_Ui().wifi_mask = nullptr;
         CloseWifiPopup();
     }, LV_EVENT_DELETE, nullptr);
@@ -537,7 +537,7 @@ void DestroyScanSession(ScanSession* session) {
         session->lease_held = false;
     }
     session->records.clear();
-    // StaticSemaphore 随 session 释放；勿 vSemaphoreDelete
+    // StaticSemaphore is freed with the session; do not vSemaphoreDelete
 }
 
 void WifiScanTask(void* /*arg*/) {
@@ -545,7 +545,7 @@ void WifiScanTask(void* /*arg*/) {
     s_worker_generation = my_gen;
     SettingsTest_Ui().wifi_scan_busy = true;
 
-    // 任务末尾 vTaskDelete 不跑 C++ 析构，会话必须堆分配并在删任务前 delete
+    // vTaskDelete at the end of a task does not run C++ destructors; the session must be heap-allocated and deleted before deleting the task
     ScanSession* session = new (std::nothrow) ScanSession();
     if (session == nullptr) {
         PostWifiScanDone(false, 0);
@@ -679,7 +679,7 @@ void ScheduleWifiScan() {
 void InvalidateInFlightScan() {
     ++s_scan_generation;
     (void)esp_wifi_scan_stop();
-    // 进行中的任务在 WaitBits 返回后见 generation 变化会自行 Release/清 busy
+    // An in-progress task, after WaitBits returns, sees the generation change and Releases/clears busy by itself
 }
 
 }  // namespace settings_test_wifi_detail

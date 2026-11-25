@@ -4,37 +4,37 @@
 
 #include "cloud_screen/push/push_resources_library.h"
 
-/** @brief 云列表行长按 */
+/** @brief Cloud list row long press */
 void Cloud_OnRowLongPressed(lv_event_t* e);
-/** @brief 云列表行点击 */
+/** @brief Cloud list row click */
 void Cloud_OnRowClicked(lv_event_t* e);
-/** @brief 云多选取消 */
+/** @brief Cloud multi-select cancel */
 void OnMultiCancel(lv_event_t* e);
-/** @brief 云多选全选 */
+/** @brief Cloud multi-select select all */
 void OnMultiSelectAll(lv_event_t* e);
-/** @brief 云多选保存/下载 */
+/** @brief Cloud multi-select save/download */
 void OnMultiSave(lv_event_t* e);
-/** @brief 云多选删除 */
+/** @brief Cloud multi-select delete */
 void OnMultiDelete(lv_event_t* e);
-/** @brief 按索引找列表行控件 */
+/** @brief Find list row widget by index */
 lv_obj_t* FindListRow(int index);
-/** @brief 按尺寸找行内子控件 */
+/** @brief Find child widget in row by size */
 lv_obj_t* FindRowChildBySize(lv_obj_t* row, lv_coord_t w, lv_coord_t h);
-/** @brief 刷新单行勾选 */
+/** @brief Refresh single row checkmark */
 void PatchRowCheckMark(int index);
-/** @brief 刷新可见行勾选 */
+/** @brief Refresh checkmarks of visible rows */
 void PatchVisibleRowCheckMarks();
-/** @brief 刷新单行缩略图 */
+/** @brief Refresh single row thumbnail */
 void PatchRowThumb(int index);
-/** @brief 创建资源列表行 */
+/** @brief Create resource list row */
 lv_obj_t* CreateResourceRow(lv_obj_t* parent, const reader::CloudPushResource& item, int index);
-/** @brief 渲染列表页（内部） */
+/** @brief Render list page (internal) */
 void RenderListPageInternal(bool schedule_thumbs);
-/** @brief 渲染云列表当前页 */
+/** @brief Render current page of cloud list */
 void RenderListPage();
-/** @brief 请求云列表重绘 */
+/** @brief Request cloud list redraw */
 void RequestCloudRender();
-/** @brief 请求勾选标记重绘 */
+/** @brief Request checkmark redraw */
 void RequestCheckMarksPaint();
-/** @brief 调度封面缩略填充 */
+/** @brief Schedule cover thumbnail fill */
 void ScheduleCoverThumbFill();

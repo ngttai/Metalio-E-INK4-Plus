@@ -8,56 +8,56 @@
 
 namespace workbuddy {
 
-/** @brief 独占一轮实时识别；编码回调仅写有界 Opus 包队列，所有网络操作在工作任务执行。 */
+/** @brief Owns one realtime recognition round; the encoder callback only writes the bounded Opus packet queue, all network operations run in the worker task. */
 class VoiceStream {
 public:
-    /** @brief 创建独立实时语音会话；@param error 配置、凭证或内存错误；@return 使用本机已保存凭证创建的会话，失败返回空。 */
+    /** @brief Create an independent realtime voice session; @param error Config, credential or memory error; @return Session created with the locally saved credential, null on failure. */
     static std::shared_ptr<VoiceStream> Create(std::string& error);
-    /** @brief 释放尚未发送的音频缓冲；@return 无，调用方须先停止录音回调和网络任务。 */
+    /** @brief Release audio buffers not yet sent; @return None; the caller must stop the recording callback and network task first. */
     ~VoiceStream();
     /**
-     * @brief 将完整 Opus 包写入有界发送队列。
-     * @param packet 单个裸 Opus 包。
-     * @param size 包正文的实际字节数。
-     * @param samples 本包对应的原始采样数，仅用于最短录音检查。
-     * @param error 失败原因；正常取消或输入结束时为空，不覆盖网络任务的结果。
-     * @return 成功返回true；false表示应停止采音。
+     * @brief Write a complete Opus packet into the bounded send queue.
+     * @param packet A single raw Opus packet.
+     * @param size Actual byte count of the packet body.
+     * @param samples Raw sample count for this packet, used only for the minimum recording check.
+     * @param error Failure reason; empty on normal cancel or end of input, does not overwrite the network task's result.
+     * @return true on success; false means capture should stop.
      */
     bool PushOpus(const uint8_t* packet, size_t size, size_t samples, const char*& error);
-    /** @brief 停止录音回调后通知网络任务排空缓冲并发送结束帧；@return 无，不执行网络等待。 */
+    /** @brief After stopping the recording callback, tell the network task to drain buffers and send the end frame; @return None, no network wait. */
     void FinishInput();
-    /** @brief 请求网络工作任务取消，不在UI/录音回调中关闭套接字；@return 无。 */
+    /** @brief Request the network worker task to cancel, without closing the socket in UI/recording callbacks; @return None. */
     void Cancel();
     /**
-     * @brief 回收本轮音频缓存，让等待电脑回复和阅读历史不再持有录音内存。
-     * @return 无；只能在Recognize返回且录音回调停止后，或工作任务创建失败时调用；允许重复调用。
+     * @brief Reclaim this round's audio cache so waiting for the PC reply and reading history no longer hold recording memory.
+     * @return None; call only after Recognize returns and the recording callback stops, or when worker task creation fails; safe to call repeatedly.
      */
     void ReleaseAudioBuffer();
     /**
-     * @brief 连接实时 ASR 并发送 Opus 包，最终结果返回后由调用方提交一次电脑指令。
-     * @param gate 页面取消门闩。
-     * @param on_ready 上游就绪后通知Application任务启动麦克风。
-     * @param on_text 最新全文和是否最终确认，回调不得操作LVGL。
-     * @return 最终识别文字或明确错误，断线不会使用临时文字代替最终结果。
+     * @brief Connect to realtime ASR and send Opus packets; after the final result returns, the caller submits one PC command.
+     * @param gate Page cancellation gate.
+     * @param on_ready Notifies the Application task to start the microphone once upstream is ready.
+     * @param on_text Latest full text and whether it is final; the callback must not touch LVGL.
+     * @return Final recognized text or an explicit error; a disconnect never substitutes interim text for the final result.
      */
     TurnResult Recognize(DownloadGate& gate, const std::function<void()>& on_ready,
                          const std::function<void(const std::string&, bool)>& on_text);
 
 private:
-    /** @param url 实时入口；@param token 本设备秘密，仅放在请求头。 */
+    /** @param url Realtime endpoint; @param token This device's secret, placed only in the request header. */
     VoiceStream(std::string url, std::string token);
-    static constexpr size_t kCapacity = 32 * 1024; // PSRAM 中的有界 Opus 包队列容量，字节
-    static constexpr size_t kMaxPacketBytes = 6400; // 服务端允许的单包正文上限，字节
-    std::string url_; // 实时语音服务地址
-    std::string token_; // 当前设备凭证，仅用于请求头
-    uint8_t* ring_ = nullptr; // PSRAM 中的 Opus 包队列与发送暂存区
-    std::mutex mutex_; // 保护音频队列与结束状态
-    size_t read_ = 0; // 环形队列下一次读取位置
-    size_t used_ = 0; // 队列内尚未发送的字节数
-    uint64_t bytes_ = 0; // 本轮累计入队的 Opus 正文字节数
-    uint64_t samples_ = 0; // 本轮已编码采样数，仅用于最短录音检查。
-    bool finished_ = false; // 采集是否结束并允许发送 finish
-    const char* input_error_ = nullptr; // 首次采音写入错误，正常结束与取消不记为错误
-    std::atomic<bool> cancelled_{false}; // 是否停止接受本轮采样
+    static constexpr size_t kCapacity = 32 * 1024; // Capacity of the bounded Opus packet queue in PSRAM, in bytes
+    static constexpr size_t kMaxPacketBytes = 6400; // Server-allowed maximum body size per packet, in bytes
+    std::string url_; // Realtime voice service address
+    std::string token_; // Current device credential, used only in the request header
+    uint8_t* ring_ = nullptr; // Opus packet queue and send staging area in PSRAM
+    std::mutex mutex_; // Protects the audio queue and end state
+    size_t read_ = 0; // Next read position of the ring queue
+    size_t used_ = 0; // Bytes in the queue not yet sent
+    uint64_t bytes_ = 0; // Opus body bytes enqueued this round
+    uint64_t samples_ = 0; // Samples encoded this round, used only for the minimum recording check.
+    bool finished_ = false; // Whether capture has ended and finish may be sent
+    const char* input_error_ = nullptr; // First capture write error; normal end and cancel are not errors
+    std::atomic<bool> cancelled_{false}; // Whether to stop accepting samples this round
 };
 }  // namespace workbuddy

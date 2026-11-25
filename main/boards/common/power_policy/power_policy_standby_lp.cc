@@ -42,7 +42,7 @@ int MeasureKeyHoldMs(int key_index)
     return held_ms;
 }
 
-/** @return true 结束本轮 LP（出待机）；false 继续浅睡 */
+/** @return true ends this LP round (exit standby); false continues light sleep */
 bool RunStandbyBootKeyGesture(int held_ms)
 {
     if (held_ms >= kBootLongPressMs) {
@@ -120,7 +120,7 @@ bool PollStandbyPhysicalKeys()
     return false;
 }
 
-/** @brief 核对共享中断对应的电源键状态，确认按键后才退出待机。 */
+/** @brief Verify the power key state behind the shared interrupt; exit standby only after the key press is confirmed. */
 bool HandleGpioWakeFromLightSleep()
 {
     if (MetalioKeys_TakeShutdownPulse()) {
@@ -161,7 +161,7 @@ bool DelayMsWithStandbyKeyPoll(uint32_t delay_ms)
     return false;
 }
 
-/** 壁纸解码/经典页 flush 必须完成；超时只诊断，不强制卸卡。 */
+/** Wallpaper decode/classic page flush must complete; timeout only diagnoses, does not force card unmount. */
 bool WaitStandbyPaintReady()
 {
     constexpr uint32_t kMinMs = 80;
@@ -208,7 +208,7 @@ bool DrainSdAndBootWork()
         if (PollStandbyPhysicalKeys()) return true;
         vTaskDelay(pdMS_TO_TICKS(20));
     }
-    // 业务任务归还网络和音频后，才允许暂停 CPU 并切断共享外设电源。
+    // Only after business tasks return network and audio may the CPU be paused and shared peripheral power be cut.
     while (Application::GetInstance().HasNetworkAudioWork() || Application::GetInstance().HasLocalPlaybackWork() ||
            PowerPolicy::GetInstance().HasForegroundNetworkWork() || pwr::HasPendingHardwareWork()) {
         if (PollStandbyPhysicalKeys()) return true;
@@ -285,7 +285,7 @@ bool RunLightSleepSlice()
     const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
     if (IsKeyWakeCause(cause)) {
         ESP_LOGI(TAG, "key wake cause=%d", static_cast<int>(cause));
-        // GPIO2 为共享中断，不能仅凭 EXT1 原因合成电源键短按。
+        // GPIO2 is a shared interrupt; a power-key short press cannot be synthesized from the EXT1 cause alone.
         if (HandleGpioWakeFromLightSleep()) {
             return true;
         }

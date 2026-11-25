@@ -18,7 +18,7 @@
 #include <esp_log.h>
 #include <esp_sleep.h>
 
-// UART事件定义
+// UART event definitions
 #define AT_EVENT_DATA_AVAILABLE BIT1
 #define AT_EVENT_COMMAND_DONE   BIT2
 #define AT_EVENT_COMMAND_ERROR  BIT3
@@ -28,10 +28,10 @@
 #define AT_EVENT_RI_PIN_INT     BIT7  // RI pin interrupt event
 #define AT_EVENT_UNKNOWN        BIT8
 
-// 默认配置
+// Default configuration
 #define UART_NUM                UART_NUM_1
 
-// AT命令参数值结构
+// AT command parameter value structure
 struct AtArgumentValue {
     enum class Type { String, Int, Double };
     Type type;
@@ -53,33 +53,33 @@ struct AtArgumentValue {
     }
 };
 
-// 数据接收回调函数类型
+// Data receive callback type
 typedef std::function<void(const std::string& command, const std::vector<AtArgumentValue>& arguments)> UrcCallback;
 
 class AtUart {
 public:
-    // 构造函数
+    // Constructor
     AtUart(gpio_num_t tx_pin, gpio_num_t rx_pin, gpio_num_t dtr_pin = GPIO_NUM_NC, gpio_num_t ri_pin = GPIO_NUM_NC);
     ~AtUart();
 
-    // 初始化和配置
+    // Initialization and configuration
     void Initialize();
     
-    // 波特率管理
+    // Baud rate management
     bool SetBaudRate(int new_baud_rate, int timeout_ms = -1);
     int GetBaudRate() const { return baud_rate_; }
     
-    // 数据发送
+    // Data transmission
     bool SendCommand(const std::string& command, size_t timeout_ms = 1000, bool add_crlf = true);
     bool SendCommandWithData(const std::string& command, size_t timeout_ms = 1000, bool add_crlf = true, const char* data = nullptr, size_t data_length = 0);
     std::string GetResponse() const;
     int GetCmeErrorCode() const { return cme_error_code_; }
     
-    // 回调管理
+    // Callback management
     std::list<UrcCallback>::iterator RegisterUrcCallback(UrcCallback callback);
     void UnregisterUrcCallback(std::list<UrcCallback>::iterator iterator);
     
-    // 控制接口
+    // Control interface
     void SetDtrPin(bool high);
     bool GetDtrPin() const { return dtr_pin_state_; }
     bool IsInitialized() const { return initialized_; }
@@ -91,7 +91,7 @@ public:
     void DecodeHexAppend(std::string& dest, const char* data, size_t length);
 
 private:
-    // 配置参数
+    // Configuration parameters
     gpio_num_t tx_pin_;
     gpio_num_t rx_pin_;
     gpio_num_t dtr_pin_;
@@ -99,7 +99,7 @@ private:
     uart_port_t uart_num_;
     int baud_rate_;
     bool initialized_;
-    bool dtr_pin_state_;  // 记录DTR pin的当前状态
+    bool dtr_pin_state_;  // Current state of the DTR pin
     bool debug_ = false;  // Debug mode flag
     int cme_error_code_ = 0;
     std::string response_;
@@ -111,7 +111,7 @@ private:
     esp_pm_lock_handle_t ri_pm_lock_;  // RI pin PM lock
     bool ri_pm_lock_acquired_;  // Track RI PM lock state
     
-    // FreeRTOS 对象
+    // FreeRTOS objects
     TaskHandle_t event_task_handle_ = nullptr;
     TaskHandle_t receive_task_handle_ = nullptr;
     QueueHandle_t event_queue_handle_;
@@ -119,15 +119,15 @@ private:
     
     std::string rx_buffer_;
     
-    // 回调函数
+    // Callbacks
     std::list<UrcCallback> urc_callbacks_;
     
-    // 内部方法
+    // Internal methods
     void EventTask();
     void ReceiveTask();
     bool ParseResponse();
     bool DetectBaudRate(int timeout_ms = -1);
-    // 处理 URC
+    // Handle URC
     void HandleUrc(const std::string& command, const std::vector<AtArgumentValue>& arguments);
     bool SendData(const char* data, size_t length);
     

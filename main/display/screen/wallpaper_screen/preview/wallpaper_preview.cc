@@ -63,7 +63,7 @@ struct LoadResultMsg {
     uint32_t epoch = 0;
     uint32_t generation = 0;
     bool ok = false;
-    reader::ImageDecodeError error = reader::ImageDecodeError::kFailed; // 解码或预览准备失败原因
+    reader::ImageDecodeError error = reader::ImageDecodeError::kFailed; // Reason for decode or preview preparation failure
     reader::RasterImage* img = nullptr;
 };
 
@@ -190,7 +190,7 @@ void ScheduleLoadPreview(int index) {
     work->generation = Wallpaper_State().decode_generation.load();
     std::snprintf(work->path, sizeof(work->path), "%s",
                   Wallpaper_State().list.files[static_cast<size_t>(index)].path);
-    // 与 thumb 相同：解码栈放 SPIRAM，避免内部 12KB 连续块不足 →「预览启动失败」
+    // Same as thumb: put the decode stack in SPIRAM to avoid insufficient internal 12KB contiguous block -> "preview start failed"
     constexpr uint32_t kPreviewStack = 12 * 1024;
     if (xTaskCreatePinnedToCoreWithCaps(LoadPreviewTask, "wp_preview", kPreviewStack, work, 5,
                                         &Wallpaper_State().workers.load_task, 0,
@@ -245,7 +245,7 @@ void ClosePreview() {
     Wallpaper_State().decode_generation.fetch_add(1);
     Wallpaper_CloseDialog();
     if (Wallpaper_State().workers.save_busy.load()) {
-        ++Wallpaper_State().epoch;  // 作废在途保存
+        ++Wallpaper_State().epoch;  // Invalidate in-flight save
         Wallpaper_State().workers.save_busy.store(false);
         Wallpaper_State().workers.save_task = nullptr;
     }
@@ -260,7 +260,7 @@ void ClosePreview() {
 }
 
 void BuildPreviewBody(lv_obj_t* scr, lv_coord_t status_h) {
-    // ---- 设置页：大预览 + 标题/标签 + 双列开关 + 删除 ----
+    // ---- Settings page: large preview + title/tags + two-column switches + delete ----
     lv_obj_t* preview_body = lv_obj_create(scr);
     lv_obj_remove_style_all(preview_body);
     lv_obj_set_size(preview_body, LV_HOR_RES, Wallpaper_State().list.body_h);
@@ -315,7 +315,7 @@ void BuildPreviewBody(lv_obj_t* scr, lv_coord_t status_h) {
     lv_obj_set_style_text_color(preview_title, lv_color_black(), 0);
     lv_obj_set_style_text_align(preview_title, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_all(preview_title, 0, 0);
-    // 文案已按像素拆成最多两行；CLIP 避免再走 LVGL 整词换行
+    // Text already split into at most two lines by pixels; CLIP avoids LVGL word wrapping again
     lv_label_set_long_mode(preview_title, LV_LABEL_LONG_CLIP);
     lv_label_set_text(preview_title, "");
     Wallpaper_State().ui.preview_title = preview_title;
@@ -341,8 +341,8 @@ void BuildPreviewBody(lv_obj_t* scr, lv_coord_t status_h) {
     Wallpaper_DisableScroll(actions);
     Wallpaper_State().ui.actions_row = actions;
 
-    // 底栏两行高度固定：上行关机/待机/调整 ↔ 左转/右转/镜像；下行阅读背景/删除 ↔ 取消/保存
-    // 叠放子行须写死高度：创建时 get_height(parent) 常为 0，会导致整行不可见
+    // Bottom bar has two fixed-height rows: top row power-off/standby/adjust <-> rotate left/rotate right/mirror; bottom row reading background/delete <-> cancel/save
+    // Stacked child rows must have hard-coded height: get_height(parent) is often 0 at creation, making the whole row invisible
     const lv_coord_t third_w = (Wallpaper_ContentWidth() - 16) / 3;
     auto make_row = [&](lv_obj_t* parent, lv_coord_t row_h, bool hidden) {
         lv_obj_t* row = lv_obj_create(parent);

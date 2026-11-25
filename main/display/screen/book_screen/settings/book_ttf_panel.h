@@ -2,20 +2,20 @@
 
 #include <lvgl.h>
 
-/** @brief 是否为 TTF/OTF 文件名 */
+/** @brief Whether it is a TTF/OTF file name */
 bool IsTtfFileName(const char* name);
-/** @brief TTF 列表总页数 */
+/** @brief Total page count of the TTF list */
 int TtfPageCount();
-/** @brief 扫描 SD 上 TTF/OTF */
+/** @brief Scan TTF/OTF on SD */
 void TtfScanFiles();
-/** @brief 关闭并清理 TTF 面板 */
+/** @brief Close and clean up the TTF panel */
 void TtfPanelClose();
-/** @brief 停止 TTF 轮询并请求取消在途转换 */
+/** @brief Stop TTF polling and request cancel of in-flight conversion */
 void StopTtfPollTimer();
-/** @brief 确保 TTF 面板已创建 */
+/** @brief Ensure the TTF panel is created */
 void TtfEnsurePanel();
-/** @brief 重建 TTF 面板内容 */
+/** @brief Rebuild TTF panel content */
 void TtfRebuildContent();
 
-/** @brief 显示带提示图标的字体转换成功通知，三秒后关闭。 */
+/** @brief Show a font conversion success notice with a hint icon, closed after three seconds. */
 void TtfShowSuccessNotice();

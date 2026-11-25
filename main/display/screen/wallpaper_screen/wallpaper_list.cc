@@ -35,7 +35,7 @@ void RefreshActiveName() {
     Wallpaper_State().standby_name = Wallpaper_GetStandbyFilename();
 }
 
-// 目录顺序保持稳定，启用状态仅通过角标展示。
+// Directory order stays stable; enable state is shown only via badges.
 
 void OnActiveHydrated(void* /*user*/) {
     if (!Wallpaper_State().screen_alive) {
@@ -180,7 +180,7 @@ void Wallpaper_ClampListPage() {
     }
 }
 
-// 先移除还在引用 RasterImage 的 lv_image，再释放像素缓冲。
+// First remove lv_image objects still referencing RasterImage, then free the pixel buffer.
 void DetachRasterUsers() {
     if (Wallpaper_State().ui.preview_img != nullptr) {
         lv_image_set_src(Wallpaper_State().ui.preview_img, nullptr);
@@ -223,7 +223,7 @@ void StripCellThumb(lv_obj_t* cell) {
 void ShowCellStatus(lv_obj_t* cell, const char* text) {
     lv_obj_t* lbl = lv_label_create(cell);
     lv_label_set_text(lbl, text);
-    // 布局前单元格尺寸尚未确定，使用网格宽度计算可用区域，避免负宽裁切。
+    // Cell size is not determined before layout; use the grid width to compute the usable area and avoid negative-width clipping.
     lv_obj_set_width(lbl, FrameInner(Wallpaper_State().list.grid_cell_w, kGridFrameBorder));
     lv_label_set_long_mode(lbl, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_font(lbl, Wallpaper_UiFont(), 0);
@@ -265,7 +265,7 @@ void PaintCellThumb(int index) {
     lv_obj_clear_flag(thumb, LV_OBJ_FLAG_CLICKABLE);
 }
 
-// 网格单元格：封面、启用状态角标和多选勾选框。
+// Grid cell: cover, enable-state badge and multi-select checkbox.
 lv_obj_t* CreateGridCell(lv_obj_t* parent, int index, lv_coord_t cell_w, lv_coord_t cover_h) {
     lv_obj_t* cell = lv_obj_create(parent);
     lv_obj_remove_style_all(cell);
@@ -300,7 +300,7 @@ lv_obj_t* CreateGridCell(lv_obj_t* parent, int index, lv_coord_t cell_w, lv_coor
             lv_obj_set_flex_align(tips, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER,
                                   LV_FLEX_ALIGN_CENTER);
             lv_obj_set_style_pad_column(tips, 4, 0);
-            // 多选勾在右上，角标改左上避免叠盖
+            // Multi-select check is top-right, so the badge moves to top-left to avoid overlap
             lv_obj_align(tips, Wallpaper_State().list.multi ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT, Wallpaper_State().list.multi ? 4 : -4,
                          4);
             lv_obj_clear_flag(tips, LV_OBJ_FLAG_CLICKABLE);
@@ -387,7 +387,7 @@ void RebuildListPageInternal() {
 
     Wallpaper_ClampListPage();
 
-    // 仅保留当前页及相邻页缩略图，缓存占用不随壁纸数量增长。
+    // Keep only thumbnails of the current and adjacent pages; cache usage does not grow with the number of wallpapers.
     const lv_coord_t cell_w = Wallpaper_State().list.grid_cell_w;
     const lv_coord_t cover_h = Wallpaper_State().list.grid_cover_h;
     const int start = 0;
@@ -408,7 +408,7 @@ void RebuildListPageInternal() {
         lv_label_set_text(Wallpaper_State().ui.page_lbl, foot);
     }
     RefreshWpFooterMode();
-    // 页面帧提交后再启动解码，避免缩略图任务延迟页面清屏。
+    // Start decoding after the page frame is submitted, so thumbnail tasks do not delay page clearing.
     EpdAfterNextSubmit(ScheduleThumbFill);
 }
 
@@ -444,7 +444,7 @@ void RequestWallpaperListRebuild(bool screen_change) {
 }
 
 void BuildListBody(lv_obj_t* scr, lv_coord_t status_h) {
-    // ---- 网格（同书架 3×3，均分铺满）----
+    // ---- Grid (3x3 like the bookshelf, evenly filling) ----
     lv_obj_t* list_body = lv_obj_create(scr);
     lv_obj_remove_style_all(list_body);
     lv_obj_set_size(list_body, LV_HOR_RES, Wallpaper_State().list.body_h);

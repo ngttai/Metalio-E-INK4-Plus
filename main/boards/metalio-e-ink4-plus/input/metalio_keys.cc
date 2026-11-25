@@ -1,6 +1,6 @@
 /**
  * @file metalio_keys.cc
- * @brief BOOT=GPIO 中断；音量/电源=TCA INT(GPIO2) 触发后读口
+ * @brief BOOT=GPIO interrupt; volume/power = read port after TCA INT (GPIO2) fires
  */
 
 #include "metalio_keys.h"
@@ -24,7 +24,7 @@ namespace {
 constexpr int64_t kDebounceUs = 30000;
 constexpr int64_t kPowerLongUs = static_cast<int64_t>(POWER_LONG_PRESS_MS) * 1000LL;
 constexpr int kQueueLen = 8;
-constexpr uint32_t kWaitMs = 50; // 兼作 BOOT/长按轮询节拍
+constexpr uint32_t kWaitMs = 50; // Also serves as the BOOT/long-press polling tick
 
 enum KeyId : int {
     kBoot = 0,
@@ -36,7 +36,7 @@ enum KeyId : int {
 
 struct KeySlot {
     const char* label;
-    int io; // <0：GPIO BOOT；≥0：TCA 脚号
+    int io; // <0: GPIO BOOT; ≥0: TCA pin number
     bool idle_high;
     bool prev_down;
     int64_t last_change_us;
@@ -85,7 +85,7 @@ bool refresh_p1() {
         g_p1 = p1;
     }
     uint8_t p0 = 0;
-    const bool p0_ok = epd_board_metalio_eink4_plus_ioexp_read_port(0, &p0); // 清 TCA INT
+    const bool p0_ok = epd_board_metalio_eink4_plus_ioexp_read_port(0, &p0); // Clear TCA INT
     return p1_ok && p0_ok;
 }
 
@@ -188,7 +188,7 @@ extern "C" void MetalioKeys_Init(void) {
     vTaskDelay(pdMS_TO_TICKS(20));
     refresh_p1();
     for (auto& k : g_keys) {
-        // TCA 键硬件空闲为高；勿用「当前按下」当 idle
+        // TCA keys idle high in hardware; do not use "currently pressed" as idle
         k.idle_high = (k.io < 0) ? level_high(k) : true;
         k.prev_down = is_down(k);
         k.last_change_us = esp_timer_get_time();
@@ -215,7 +215,7 @@ extern "C" void MetalioKeys_Init(void) {
 
 extern "C" esp_err_t MetalioKeys_MaskForSleep(void) {
     std::lock_guard<std::mutex> lock(g_sample_mu);
-    // 先停扫描再驱脚：否则输出低会被 PollSideKeys 当成音量键按下，g_ready 变 false 后再「松开」→ 假 +10
+    // Stop scanning before driving pins: otherwise the low output is seen by PollSideKeys as a volume key press, and after g_ready turns false a "release" → bogus +10
     g_ready = false;
     const esp_err_t err = epd_board_metalio_eink4_plus_ioexp_mask_for_sleep();
     if (err != ESP_OK) return err;
@@ -232,14 +232,14 @@ extern "C" esp_err_t MetalioKeys_ResumeAfterSleep(void) {
     g_power_down_us = 0;
     g_power_long_fired = false;
 
-    // 输出→输入后上拉拉高需短暂稳定；稳定前保持 !ready，避免侧键轮询采到假沿
+    // After output→input the pull-up needs a short time to settle; keep !ready until stable so side-key polling does not catch false edges
     vTaskDelay(pdMS_TO_TICKS(20));
     if (!refresh_p1()) return ESP_FAIL;
     for (auto& k : g_keys) {
         k.prev_down = is_down(k);
         k.last_change_us = esp_timer_get_time();
     }
-    // 将后续 SD、串口和显示总线的恢复耗时计入本次电源键长按。
+    // Count the subsequent SD, UART and display bus recovery time toward this power key long press.
     if (g_keys[kPower].prev_down) g_power_down_us = esp_timer_get_time();
     g_ready = true;
     return ESP_OK;
@@ -270,7 +270,7 @@ extern "C" bool MetalioKeys_IsDown(int index) {
     if (index < 0 || index >= kCount || !g_ready) {
         return false;
     }
-    // 待机量时长等路径要现读，勿只信边沿缓存
+    // Paths like standby duration measurement must read live, do not rely only on the edge cache
     if (g_keys[index].io >= 0) {
         refresh_p1();
     }

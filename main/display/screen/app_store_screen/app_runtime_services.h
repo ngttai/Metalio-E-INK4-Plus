@@ -13,41 +13,41 @@ struct AppAudioRecorder;
 
 namespace AppRuntimeServices {
 struct Timer {
-    lv_timer_t* handle = nullptr; // LVGL 托管定时器
-    uint32_t id = 0; // 应用可见的非零标识
-    xz_app_click_t callback = nullptr; // ELF 回调
-    void* context = nullptr; // 应用回调数据
-    bool repeat = false; // 是否重复执行
-    lv_obj_t* root = nullptr; // 用于屏蔽离页后的回调
+    lv_timer_t* handle = nullptr; // LVGL-managed timer
+    uint32_t id = 0; // Non-zero ID visible to the app
+    xz_app_click_t callback = nullptr; // ELF callback
+    void* context = nullptr; // App callback data
+    bool repeat = false; // Whether it repeats
+    lv_obj_t* root = nullptr; // Used to suppress callbacks after leaving the page
 };
 struct State {
-    lv_obj_t* root = nullptr; // 应用内容根容器
-    lv_obj_t* keyboard = nullptr; // 当前托管键盘
-    std::string storage_key; // 已校验的应用名称与 ID 组成的私有数据目录名
-    std::array<Timer, 8> timers {}; // 前台定时器固定上限
-    uint32_t next_id = 0; // 当前运行期间不复用的定时器编号
-    std::optional<PowerNeedHold> awake; // 仅运行期间持有自动待机禁止引用
-    std::optional<PowerNeedHold> vibration_hold; // 单次震动完成前阻止无操作待机
-    uint64_t vibration_until = 0; // 本次应用震动的单调毫秒截止时间
-    lv_timer_t* foreground_timer = nullptr; // 前台计时与传感器订阅管理
-    uint64_t foreground_elapsed = 0; // 前台累计毫秒
-    uint64_t foreground_last = 0; // 上次宿主单调时间
-    bool foreground = false; // 上次检查是否处于前台
-    bool acceleration_requested = false; // 应用采样请求
-    bool acceleration_running = false; // 已应用的驱动订阅状态
-    uint32_t transition_sequence = 0; // 推白请求前已提交的最后一帧
-    bool transition_pending = false; // 等待目标画面物理刷新完成
-    bool open = false; // 是否接受新的服务请求
-    bool closing = false; // 是否正在执行退出回调
-    xz_app_click_t on_exit = nullptr; // 退出时执行一次的回调
-    void* exit_context = nullptr; // 退出回调数据
-    xz_app_back_t on_back = nullptr; // 应用内部返回处理
-    void* back_context = nullptr; // 返回回调数据
-    std::shared_ptr<AppAudioRecorder> recorder; // 按需创建，后台不引用 ELF 内存
-    std::shared_ptr<AppAudioPlayer> audio; // 宿主音频会话，后台不访问 ELF 内存
+    lv_obj_t* root = nullptr; // App content root container
+    lv_obj_t* keyboard = nullptr; // Currently managed keyboard
+    std::string storage_key; // Private data directory name composed of the validated app name and ID
+    std::array<Timer, 8> timers {}; // Fixed upper limit of foreground timers
+    uint32_t next_id = 0; // Timer IDs not reused during the current run
+    std::optional<PowerNeedHold> awake; // Holds the auto-standby inhibit reference only while running
+    std::optional<PowerNeedHold> vibration_hold; // Blocks idle standby until a single vibration finishes
+    uint64_t vibration_until = 0; // Monotonic millisecond deadline of this app vibration
+    lv_timer_t* foreground_timer = nullptr; // Foreground timing and sensor subscription management
+    uint64_t foreground_elapsed = 0; // Accumulated foreground milliseconds
+    uint64_t foreground_last = 0; // Last host monotonic time
+    bool foreground = false; // Whether it was in the foreground at the last check
+    bool acceleration_requested = false; // App sampling request
+    bool acceleration_running = false; // Applied driver subscription state
+    uint32_t transition_sequence = 0; // Last frame submitted before the push-white request
+    bool transition_pending = false; // Wait for the physical refresh of the target frame to complete
+    bool open = false; // Whether new service requests are accepted
+    bool closing = false; // Whether the exit callback is running
+    xz_app_click_t on_exit = nullptr; // Callback run once on exit
+    void* exit_context = nullptr; // Exit callback data
+    xz_app_back_t on_back = nullptr; // App-internal back handling
+    void* back_context = nullptr; // Back callback data
+    std::shared_ptr<AppAudioRecorder> recorder; // Created on demand; does not reference ELF memory in the background
+    std::shared_ptr<AppAudioPlayer> audio; // Host audio session; does not access ELF memory in the background
 };
-/** @brief 绑定运行期基础服务并填充 ABI 尾部接口 */
+/** @brief Bind runtime base services and fill the ABI tail interfaces */
 void Bind(State& state, xz_app_api_t& api, lv_obj_t* root, const AppStore::Item& item);
-/** @brief 停止所有回调并释放托管资源，须在释放 ELF 和界面前调用 */
+/** @brief Stop all callbacks and release managed resources; must be called before freeing the ELF and the UI */
 void Close(State& state);
 }

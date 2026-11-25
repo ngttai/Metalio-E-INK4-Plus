@@ -1415,7 +1415,7 @@ bool SetLanguage(const char* code, bool persist) {
     ApplyLiterals(LiteralsFor(normalized));
     CODE = normalized;
     if (persist) {
-        // LVGL worker 栈在 PSRAM：写 NVS 放到内部 RAM 栈任务
+        // LVGL worker stack is in PSRAM: do the NVS write in a task with an internal RAM stack
         if (xTaskCreate(PersistTask, "lang_nvs", 4096, const_cast<char*>(normalized), 5, nullptr) !=
             pdPASS) {
             ESP_LOGE(TAG, "xTaskCreate(lang_nvs) failed");

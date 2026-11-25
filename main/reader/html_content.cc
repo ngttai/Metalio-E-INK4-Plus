@@ -207,7 +207,7 @@ bool HtmlBlockParser::Emit(bool more) {
 }
 
 bool HtmlBlockParser::Append(char c) {
-    // UTF-8 最多跨分片边界补齐三个字节，异常续字节不能无限扩展缓冲。
+    // UTF-8 completes at most three bytes across a chunk boundary; malformed continuation bytes cannot grow the buffer indefinitely.
     if (text_.size() >= 8195 && (static_cast<uint8_t>(c) & 0xC0) == 0x80) return false;
     if (text_.size() >= 8192 && (static_cast<uint8_t>(c) & 0xC0) != 0x80 && !Emit(true)) return false;
     text_.push_back(c);

@@ -1,6 +1,6 @@
 #pragma once
 #include "lvgl.h"
-/** @brief 构建充电设置页 */
+/** @brief Build the charging settings page */
 void SettingsChargingTab_Build(lv_obj_t* page);
-/** @brief 清除充电设置页控件引用 */
+/** @brief Clear the charging settings page widget references */
 void SettingsChargingTab_Reset();

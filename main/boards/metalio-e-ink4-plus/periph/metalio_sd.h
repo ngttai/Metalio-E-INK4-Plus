@@ -7,28 +7,28 @@ extern "C" {
 #endif
 
 /**
- * @brief 挂载 SD 卡（SDMMC Slot0 4-bit）；可重复调用
- * @return true 挂载成功
+ * @brief Mount the SD card (SDMMC Slot0 4-bit); may be called repeatedly
+ * @return true if mounted successfully
  */
 bool MetalioSd_Init(void);
 
 /**
- * @brief SD 是否已挂载（检测正常）
+ * @brief Whether SD is mounted (detected OK)
  */
 bool MetalioSd_Ok(void);
 
 /**
- * @brief 卸载 SD 并将 CLK/CMD/D0..D3 推挽置低
+ * @brief Unmount SD and drive CLK/CMD/D0..D3 push-pull low
  */
 bool MetalioSd_HoldPinsLow(void);
 
 /**
- * @brief 入睡前锁存 SD 脚低电平（须先 HoldPinsLow）
+ * @brief Latch SD pins low before sleep (HoldPinsLow must be called first)
  */
 void MetalioSd_LatchForSleep(void);
 
 /**
- * @brief 解除 SD 脚 hold（浅睡醒后 remount 前 / 启动时）
+ * @brief Release SD pin hold (after light sleep wake before remount / at startup)
  */
 void MetalioSd_ReleaseHold(void);
 

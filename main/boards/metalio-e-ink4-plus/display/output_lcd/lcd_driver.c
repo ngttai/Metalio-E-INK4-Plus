@@ -55,7 +55,7 @@ int __DECLARE_RCC_ATOMIC_ENV __attribute__((unused));
 #include <hal/dma_types.h>
 #include <hal/gdma_channel.h>
 
-/* S31/P4：LCD 挂 AXI-GDMA；S3：AHB-GDMA。通道与描述符对齐须一致。 */
+/* S31/P4: LCD on AXI-GDMA; S3: AHB-GDMA. Channel and descriptor alignment must match. */
 #if defined(SOC_GDMA_TRIG_PERIPH_LCD0_BUS) && (SOC_GDMA_TRIG_PERIPH_LCD0_BUS == SOC_GDMA_BUS_AXI)
 #define LCD_GDMA_NEW_CHANNEL gdma_new_axi_channel
 #define LCD_GDMA_DESC_ALIGN 8
@@ -110,20 +110,20 @@ static inline int max(int x, int y) {
 
 #define LINE_BATCH 1000
 
-// --- 示波器 / 对照实验：一次只改下面宏，其余不动 ---
-// bounce 按八行供数；末块超出面板高度的部分填无驱动数据。
+// --- Oscilloscope / A/B experiments: change only one macro below at a time, leave the rest ---
+// bounce feeds eight lines at a time; the part of the last block beyond the panel height is filled with no-drive data.
 #ifndef EPD_LCD_PROBE_BOUNCE
 #define EPD_LCD_PROBE_BOUNCE 8
 #endif
-// 与 esp_lcd RGB 一致：always_on=1，数据长度由 DMA / H 时序决定。
+// Same as esp_lcd RGB: always_on=1, data length determined by DMA / H timing.
 #ifndef EPD_LCD_PROBE_ALWAYS_ON
 #define EPD_LCD_PROBE_ALWAYS_ON 1
 #endif
-// 1：CKV 让出 GPIO40，PCLK 改走专用 IOMUX。GPIO16 已确认 20MHz，探针关闭。
+// 1: CKV gives up GPIO40, PCLK uses dedicated IOMUX instead. GPIO16 confirmed at 20MHz, probe disabled.
 #ifndef EPD_LCD_PROBE_PCLK_ON_PAD
 #define EPD_LCD_PROBE_PCLK_ON_PAD 0
 #endif
-// 0：正常画面。1：bounce 填 01 00… 仅用于量 D0 节拍（已确认 1 拍/字节）。
+// 0: normal image. 1: bounce filled with 01 00... only for measuring D0 timing (confirmed 1 clock/byte).
 #ifndef EPD_LCD_PROBE_D0_TOGGLE
 #define EPD_LCD_PROBE_D0_TOGGLE 0
 #endif
@@ -151,9 +151,9 @@ typedef struct {
     void* line_cb_payload;
     void* frame_cb_payload;
 
-    int line_length_us; // 行周期向上取整，供保守延时使用
-    int ckv_period_us; // CKV 周期向上取整，供保守延时使用
-    int ckv_period_ticks; // 精确 CKV 周期；为零时沿用整微秒配置
+    int line_length_us; // Line period rounded up, for conservative delays
+    int ckv_period_us; // CKV period rounded up, for conservative delays
+    int ckv_period_ticks; // Exact CKV period; when zero, use the whole-microsecond setting
     uint32_t ckv_tick_hz;
     int line_cycles;
     int lcd_res_h;
@@ -164,24 +164,24 @@ typedef struct {
     // size of a single bounce buffer
     size_t bb_size;
     size_t batches;
-    size_t bb_eof_count; // EOF 次序选 bounce，勿用 desc 指针比较（AXI 地址可能不一致）
-    size_t lines_fed; // 本帧已喂行数，用于无 VSYNC 时收尾
-    bool frame_finishing; // 防止重复 stop/回调
-    bool bb_behind_cache; // bounce 在 cacheable 区时需 msync
+    size_t bb_eof_count; // Select bounce by EOF order, do not compare desc pointers (AXI addresses may differ)
+    size_t lines_fed; // Lines fed in this frame, used to finish without VSYNC
+    bool frame_finishing; // Prevent duplicate stop/callback
+    bool bb_behind_cache; // bounce needs msync when in a cacheable region
 
-    // EOF 间隔实测（对示波器：应 ≈ line_length_us * BOUNCE）
+    // Measured EOF interval (for the oscilloscope: should be ≈ line_length_us * BOUNCE)
     int64_t eof_last_us;
     int64_t eof_dt_min_us;
     int64_t eof_dt_max_us;
     int64_t eof_dt_sum_us;
     uint32_t eof_dt_n;
-    int64_t eof_work_min_us; // EOF 回调自身耗时，和间隔分开
+    int64_t eof_work_min_us; // Time spent inside the EOF callback itself, separate from the interval
     int64_t eof_work_max_us;
     int64_t eof_work_sum_us;
     uint32_t eof_work_n;
-    int64_t frame_t0_us; // lcd_ll_start 时刻，收尾算一相墙钟
-    int64_t spv_start_us; // 最近一次 SPV 下降沿的软件时间戳
-    int64_t last_frame_us; // 上一相实测时长
+    int64_t frame_t0_us; // Time of lcd_ll_start, used at finish to compute one phase's wall-clock time
+    int64_t spv_start_us; // Software timestamp of the most recent SPV falling edge
+    int64_t last_frame_us; // Measured duration of the previous phase
     int last_h_hsync;
     int last_h_back;
     int last_h_active;
@@ -192,9 +192,9 @@ typedef struct {
     // DMA channel handle
     gdma_channel_handle_t dma_chan;
     #if defined(CONFIG_IDF_TARGET_ESP32S31)
-    axi_dma_dev_t* dma_dev; // 本通道所属的 AXI DMA 寄存器
-    int dma_channel; // AXI DMA 组内通道号
-    int irq_core; // LCD 与 GDMA 中断共用的 CPU 核
+    axi_dma_dev_t* dma_dev; // AXI DMA registers this channel belongs to
+    int dma_channel; // Channel number within the AXI DMA group
+    int irq_core; // CPU core shared by LCD and GDMA interrupts
     #endif
     // DMA descriptors pool
     lcd_dma_desc_t* dma_nodes;
@@ -202,7 +202,7 @@ typedef struct {
     /// The number of bytes in a horizontal display register line.
     int line_bytes;
 
-    int dummy_bytes; // 每行 DMA 数据前的占位字节数，S31 数据阶段不使用占位
+    int dummy_bytes; // Number of placeholder bytes before each line's DMA data; S31 uses no placeholder in the data phase
 
     /// The number of lines of the display
     int display_lines;
@@ -246,7 +246,7 @@ static IRAM_ATTR void clear_dma_pending(void) {
 
 static IRAM_ATTR void lcd_finish_frame_from_isr(bool notify_frame_done) {
     #if defined(CONFIG_IDF_TARGET_ESP32S31)
-    // 两路 IRQ 同核，GDMA 优先级不低于 LCD；已进入的 EOF 必先于完成通知退出。
+    // Both IRQs on the same core, GDMA priority not lower than LCD; an EOF already entered must exit before the completion notification.
     enable_dma_eof(false);
     #endif
     if (lcd.frame_finishing) {
@@ -279,7 +279,7 @@ void epd_lcd_abort_frame(void) {
     #if defined(CONFIG_IDF_TARGET_ESP32S31)
     enable_dma_eof(false);
     lcd_ll_enable_interrupt(lcd.hal.dev, LCD_LL_EVENT_VSYNC_END | LCD_LL_EVENT_TRANS_DONE, false);
-    // 仅取消路径跨核同步，等待已经读取旧状态的 ISR 退出后再复用其缓冲。
+    // Cross-core sync only on the cancel path: wait for ISRs that already read the old state to exit before reusing their buffers.
     ESP_ERROR_CHECK(esp_ipc_call_blocking(lcd.irq_core, abort_frame_on_irq_core, NULL));
     #else
     lcd_finish_frame_from_isr(false);
@@ -303,7 +303,7 @@ static IRAM_ATTR bool fill_bounce_buffer(uint8_t* buffer) {
     bool task_awoken = false;
 
     for (int i = 0; i < BOUNCE_BUF_LINES; i++) {
-        // 占位布局与外设的数据阶段一致，完整保留每行首尾像素。
+        // Placeholder layout matches the peripheral data phase, fully preserving first and last pixels of each line.
         int buffer_offset = i * (lcd.line_bytes + lcd.dummy_bytes) + (lcd.dummy_bytes % 2);
         if (lcd.lines_fed >= (size_t)lcd.display_lines) {
             memset(&buffer[buffer_offset], 0x00, lcd.line_bytes);
@@ -315,7 +315,7 @@ static IRAM_ATTR bool fill_bounce_buffer(uint8_t* buffer) {
             memset(&buffer[buffer_offset], 0x00, lcd.line_bytes);
         }
 #if EPD_LCD_PROBE_D0_TOGGLE
-        // 覆盖为 D0 逐字节翻转；dummy 字节不动。
+        // Override with D0 toggling per byte; dummy bytes untouched.
         uint8_t* line = &buffer[buffer_offset];
         for (int b = 0; b < lcd.line_bytes; b++) {
             line[b] = (b & 1) ? 0x00 : 0x01;
@@ -358,7 +358,7 @@ static void start_ckv_cycles(int cycles) {
  * Convert the 0.1us configuration using the measured RMT source clock.
  */
 static void ckv_rmt_build_signal() {
-    // 门极一行周期必须等于 LCD 一行时间；若偏短会出现「一行数据多次 CKV」→ 格子被拉扁。
+    // Gate line period must equal the LCD line time; if shorter, "multiple CKV per data line" occurs → cells get squashed.
     const int period_us = lcd.ckv_period_us > 0 ? lcd.ckv_period_us : 1;
     const int period=lcd.ckv_period_ticks > 0 ? lcd.ckv_period_ticks :
         (int)(((uint64_t)period_us*lcd.ckv_tick_hz+500000)/1000000);
@@ -381,7 +381,7 @@ static void ckv_rmt_build_signal() {
  */
 static void init_ckv_rmt() {
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
-    // IDF6 / S31：RMT 不在 shared_periph_module 列表，改用 LL 总线时钟
+    // IDF6 / S31: RMT is not in the shared_periph_module list, use the LL bus clock instead
     PERIPH_RCC_ATOMIC() {
         rmt_ll_enable_bus_clock(0, true);
         rmt_ll_reset_register(0);
@@ -419,7 +419,7 @@ static void init_ckv_rmt() {
     }
     rmt_ll_tx_set_channel_clock_div(&RMT, RMT_CKV_CHAN, chan_div);
     lcd.ckv_tick_hz=src_hz/chan_div;
-    // 与厂商一致：2 个 mem block（S31 每通道 48 word，足够）
+    // Same as vendor: 2 mem blocks (S31 has 48 words per channel, enough)
     rmt_ll_tx_set_mem_blocks(&RMT, RMT_CKV_CHAN, 2);
     rmt_ll_tx_fix_idle_level(&RMT, RMT_CKV_CHAN, RMT_IDLE_LEVEL_LOW, true);
     rmt_ll_tx_enable_carrier_modulation(&RMT, RMT_CKV_CHAN, false);
@@ -427,10 +427,10 @@ static void init_ckv_rmt() {
     rmt_ll_tx_enable_loop(&RMT, RMT_CKV_CHAN, true);
 
 #if EPD_LCD_PROBE_PCLK_ON_PAD && defined(CONFIG_IDF_TARGET_ESP32S31)
-    // GPIO40 是 LCD_PCLK 专用脚，也是板级 CKV。诊断时让出 CKV，改走 IOMUX 出像素时钟。
+    // GPIO40 is the dedicated LCD_PCLK pin and also the board CKV. For diagnostics, give up CKV and output the pixel clock via IOMUX.
     const soc_lcd_rgb_iomux_desc_t* iomux = &soc_lcd_rgb_iomux_descs[0];
     esp_err_t mux = gpio_iomux_output(iomux->pclk_pin.gpio_num, iomux->pclk_pin.func);
-    ESP_LOGI(TAG, "PROBE PCLK IOMUX GPIO%d (CKV off) %s — 蓝线看 20MHz",
+    ESP_LOGI(TAG, "PROBE PCLK IOMUX GPIO%d (CKV off) %s - expect 20MHz on the blue probe",
              iomux->pclk_pin.gpio_num, esp_err_to_name(mux));
 #else
     gpio_hal_func_sel(&hal, lcd.config.bus.ckv, PIN_FUNC_GPIO);
@@ -485,7 +485,7 @@ __attribute__((optimize("O3"))) IRAM_ATTR static void lcd_isr(void* args) {
         const size_t completed_batches = lcd.batches + 1;
         lcd.batches = completed_batches;
 
-        // DMA EOF 只表示数据进入 LCD 缓冲；末批须等扫描完成再停机。
+        // DMA EOF only means data entered the LCD buffer; the last batch must wait for scanning to complete before stopping.
         if (completed_batches < (size_t)batches_needed) {
             const int lines_done = (int)completed_batches * LINE_BATCH;
             const int lines_left = lcd.display_lines - lines_done;
@@ -537,12 +537,12 @@ static IRAM_ATTR bool lcd_rgb_panel_eof_handler(
     }
     lcd.eof_last_us = t0;
 
-    // 与 esp_lcd RGB 一致：用 EOF 计数选 buffer，AXI 下 desc 指针不可靠
+    // Same as esp_lcd RGB: select the buffer by EOF count, desc pointers are unreliable under AXI
     int bb = (int)(lcd.bb_eof_count & 1u);
     lcd.bb_eof_count += 1;
-    // 尾部继续补无驱动数据，让 LCD 排空缓冲并完成末行扫描。
+    // Keep padding the tail with no-drive data so the LCD drains its buffer and finishes scanning the last line.
     const bool awoken = fill_bounce_buffer(lcd.bounce_buffer[bb]);
-    // AXI-GDMA：补数后交还 DMA，否则 check_owner 时描述符停在 CPU
+    // AXI-GDMA: hand back to DMA after refilling, otherwise check_owner leaves the descriptor with the CPU
     lcd.dma_nodes[bb].dw0.owner = DMA_DESCRIPTOR_BUFFER_OWNER_DMA;
     const int64_t work = esp_timer_get_time() - t0;
     if (lcd.eof_work_n == 0) {
@@ -615,7 +615,7 @@ static esp_err_t init_dma_trans_link() {
     gdma_apply_strategy(lcd.dma_chan, &dma_strategy);
 
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
-    /* bounce 在内部 SRAM，勿开 ext_mem，避免 AXI 误触 PSRAM 对齐检查 */
+    /* bounce is in internal SRAM, do not enable ext_mem, to avoid AXI tripping the PSRAM alignment check */
     gdma_transfer_config_t trans_cfg = {
         .max_data_burst_size = 64,
         .access_ext_mem = false,
@@ -662,7 +662,7 @@ void deinit_dma_trans_link() {
  */
 static esp_err_t init_bus_gpio() {
 #if defined(CONFIG_IDF_TARGET_ESP32S31)
-    // 板级 D0..D7 = GPIO8..15，与 S31 专用 LCD_DATA0..7 IOMUX 一致；走 IOMUX 比 GPIO matrix 更稳。
+    // Board D0..D7 = GPIO8..15, matching the S31 dedicated LCD_DATA0..7 IOMUX; IOMUX is more stable than the GPIO matrix.
     const soc_lcd_rgb_iomux_desc_t* iomux = &soc_lcd_rgb_iomux_descs[0];
     for (int i = 0; i < lcd.config.bus_width; i++) {
         const int want = lcd.config.bus.data[i];
@@ -684,7 +684,7 @@ static esp_err_t init_bus_gpio() {
         lcd.config.bus.data[1],
     };
 
-    // S3：挂高半字 + 乱序，补偿 LCD 外设 bit 排布
+    // S3: attach to the high half-word + reorder, compensating for the LCD peripheral bit layout
     for (size_t i = (16 - lcd.config.bus_width); i < 16; i++) {
         gpio_hal_func_sel(&hal, DATA_LINES[i], PIN_FUNC_GPIO);
         gpio_set_direction(DATA_LINES[i], GPIO_MODE_OUTPUT);
@@ -693,7 +693,7 @@ static esp_err_t init_bus_gpio() {
         );
     }
 #endif
-    // XCL/XLE/XSTL 不在专用 LCD 控制脚上，仍走 GPIO matrix
+    // XCL/XLE/XSTL are not on dedicated LCD control pins, still routed via the GPIO matrix
     gpio_hal_func_sel(&hal, lcd.config.bus.leh, PIN_FUNC_GPIO);
     gpio_set_direction(lcd.config.bus.leh, GPIO_MODE_OUTPUT);
     gpio_hal_func_sel(&hal, lcd.config.bus.clock, PIN_FUNC_GPIO);
@@ -787,7 +787,7 @@ static void assign_lcd_parameters_from_config(
     assert(config->white_border_pixels*2<display_width && config->white_border_pixels*2<display_height);
     lcd.native_height=display_height;
 
-    // 原生高度与末块填零配合，避免为 bounce 对齐多扫描面板外的行。
+    // Native height combined with zero-filling the last block avoids scanning extra off-panel lines for bounce alignment.
     lcd.display_lines = use_native_scan_timing(config) ? display_height :
         (((display_height + 7) / 8) * 8);
 
@@ -818,7 +818,7 @@ static void assign_lcd_parameters_from_config(
 static esp_err_t allocate_lcd_buffers() {
     uint32_t dma_flags = MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA;
 
-    /* AXI-GDMA burst=64 时 buffer 也按 64 对齐；AHB 描述符仍用 LCD_GDMA_DESC_ALIGN */
+    /* With AXI-GDMA burst=64, the buffer is also 64-aligned; AHB descriptors still use LCD_GDMA_DESC_ALIGN */
 #if defined(SOC_GDMA_TRIG_PERIPH_LCD0_BUS) && (SOC_GDMA_TRIG_PERIPH_LCD0_BUS == SOC_GDMA_BUS_AXI)
     const size_t bb_align = 64;
 #else
@@ -826,7 +826,7 @@ static esp_err_t allocate_lcd_buffers() {
 #endif
     lcd.bb_behind_cache = false;
 #if defined(CONFIG_IDF_TARGET_ESP32S31) || defined(CONFIG_IDF_TARGET_ESP32P4)
-    lcd.bb_behind_cache = true; // 内部 SRAM 也可能经 cache，与 esp_lcd RGB 一致
+    lcd.bb_behind_cache = true; // Internal SRAM may also go through cache, same as esp_lcd RGB
 #endif
     for (int i = 0; i < 2; i++) {
         lcd.bounce_buffer[i] =
@@ -875,7 +875,7 @@ static esp_err_t init_lcd_peripheral() {
     esp_err_t ret = ESP_OK;
 
 #if defined(CONFIG_IDF_TARGET_ESP32S31)
-    // 与 esp_lcd RGB 一致：RCC 引用计数开总线时钟，并打开 RGB 传输缓冲
+    // Same as esp_lcd RGB: RCC reference count enables the bus clock, and enables the RGB transfer buffer
     PERIPH_RCC_ACQUIRE_ATOMIC(LCD_PERIPH_PANEL.module, ref_count) {
         if (ref_count == 0) {
             lcd_ll_enable_bus_clock(0, true);
@@ -886,7 +886,7 @@ static esp_err_t init_lcd_peripheral() {
     PERIPH_RCC_ATOMIC() {
         lcd_ll_enable_clock(lcd.hal.dev, true);
     }
-    // 与 esp_lcd RGB 一致：trans buffer 防 underrun（S3 上为空操作）
+    // Same as esp_lcd RGB: trans buffer prevents underrun (no-op on S3)
     lcd_ll_mem_set_low_power_mode(lcd.hal.dev, LCD_LL_MEM_LP_MODE_SHUT_DOWN);
     lcd_ll_mem_power_by_pmu(lcd.hal.dev);
     lcd_ll_enable_trans_buffer(lcd.hal.dev, true);
@@ -929,7 +929,7 @@ static esp_err_t init_lcd_peripheral() {
     lcd_ll_fifo_reset(lcd.hal.dev);
     lcd_ll_reset(lcd.hal.dev);
 #if defined(CONFIG_IDF_TARGET_ESP32S31)
-    // reset 后可能清掉，再开一次
+    // May be cleared after reset, enable again
     lcd_ll_enable_trans_buffer(lcd.hal.dev, true);
 #endif
 
@@ -946,7 +946,7 @@ static esp_err_t init_lcd_peripheral() {
     lcd_ll_set_data_width(lcd.hal.dev, lcd.config.bus_width);
 #endif
 #if defined(CONFIG_IDF_TARGET_ESP32S31)
-    // 示波器已确认 1 拍/字节。跟 esp_lcd：phase(0,0,1)+always_on，行长由 H 时序切。
+    // Oscilloscope confirmed 1 clock/byte. Following esp_lcd: phase(0,0,1)+always_on, line length cut by H timing.
     lcd_ll_set_phase_cycles(lcd.hal.dev, 0, 0, 1);
 #else
     lcd_ll_set_phase_cycles(lcd.hal.dev, 0, (lcd.dummy_bytes > 0), 1);
@@ -954,14 +954,14 @@ static esp_err_t init_lcd_peripheral() {
     lcd_ll_enable_output_hsync_in_porch_region(lcd.hal.dev, false);
 
 #if defined(CONFIG_IDF_TARGET_ESP32S31)
-    // 反转会整屏黑白对调；位序问题另查，先保持不反转
+    // Inverting swaps black and white across the whole screen; bit-order issues investigated separately, keep non-inverted for now
     lcd_ll_reverse_wire_bit_order(lcd.hal.dev, false);
 #endif
 
     lcd_ll_enable_output_always_on(lcd.hal.dev, EPD_LCD_PROBE_ALWAYS_ON);
     lcd_ll_set_idle_level(lcd.hal.dev, false, true, true);
 
-    // bk_en=0 时 S31 不再发 VSYNC，帧会停到超时。blank 保持打开。
+    // With bk_en=0, S31 no longer sends VSYNC and the frame stalls until timeout. Keep blank enabled.
     lcd_ll_set_blank_cycles(lcd.hal.dev, 1, 1);
 
     // output hsync even in porch region?
@@ -1087,8 +1087,8 @@ void epd_lcd_set_pixel_clock_MHz(int frequency) {
             lcd.hal.dev, (int)clk_div.integer, (int)clk_div.denominator, (int)clk_div.numerator
         );
     }
-    // HAL 只写了 HP 分频。LCD 寄存器里 clk_en 默认 0（时钟门关闭），
-    // lcd_clkm_div_num 默认 4（再除 4 → 约 5MHz，与 GPIO40 上最快 200ns 一致）。
+    // HAL only writes the HP divider. clk_en in the LCD registers defaults to 0 (clock gate off),
+    // lcd_clkm_div_num defaults to 4 (another divide by 4 → about 5MHz, matching the fastest 200ns seen on GPIO40).
     lcd.hal.dev->lcd_clock.clk_en = 1;
     lcd.hal.dev->lcd_clock.lcd_clk_sel = 2; // 2 = CLK160
     lcd.hal.dev->lcd_clock.lcd_clkm_div_num = 1;
@@ -1113,7 +1113,7 @@ void epd_lcd_set_pixel_clock_MHz(int frequency) {
 #endif
 
     ESP_LOGI(TAG, "pclk freq: %u Hz (requested %d)", (unsigned)freq, requested_hz);
-    // CKV 必须跟实际 PCLK 对齐；用 requested 会在分频偏差时一行多次 CKV → 门极方向拉伸。
+    // CKV must align with the actual PCLK; using requested causes multiple CKV per line under divider error → stretching along the gate direction.
     const uint32_t pclk = freq > 0 ? freq : (uint32_t)requested_hz;
     lcd.config.pixel_clock = (int)pclk;
     // Use 8-bit-equivalent line length for CKV/frame rate; lcd_res_h stays bus-width aware for DMA.
@@ -1122,7 +1122,7 @@ void epd_lcd_set_pixel_clock_MHz(int frequency) {
                              * 1000000 / pclk
                          + 1;
     lcd.line_cycles = lcd.line_length_us * pclk / 1000000;
-    // EOF 逐脉冲对比度崩；×2/×6 自由跑会撕成多列。先 1:1 自由跑保清晰，拉伸另查。
+    // Per-pulse EOF collapses contrast; ×2/×6 free-run tears into multiple columns. Use 1:1 free-run for clarity first, investigate stretching separately.
     lcd.ckv_period_us = lcd.line_length_us;
     lcd.ckv_period_ticks = 0;
     if (lcd.config.dummy_clocks_after_data) {
@@ -1143,7 +1143,7 @@ void epd_lcd_set_pixel_clock_MHz(int frequency) {
         const int minimum_cycles = data_clocks + lcd.config.dummy_clocks_after_data;
         const int period_ticks = max(high_ticks + minimum_low_ticks,
             (minimum_cycles + cycles_per_tick - 1) / cycles_per_tick);
-        // LCD 与 RMT 共用精确周期；整微秒延时不得反向决定扫描行长。
+        // LCD and RMT share the exact period; whole-microsecond delays must not in turn determine the scan line length.
         lcd.ckv_period_ticks = period_ticks;
         lcd.line_cycles = period_ticks * cycles_per_tick;
         lcd.line_length_us = (period_ticks + minimum_low_ticks - 1) / minimum_low_ticks;
@@ -1172,7 +1172,7 @@ void epd_lcd_set_pixel_clock_MHz(int frequency) {
 }
 
 #if defined(CONFIG_IDF_TARGET_ESP32S31)
-// dout/dummy 已对过，EOF 仍是 384us。一次把时钟、相位、RGB、转换器和 DMA 长度打出来。
+// dout/dummy already checked, EOF is still 384us. Dump clock, phase, RGB, converter and DMA length in one go.
 static void log_lcd_suspects(void) {
     const lcd_cam_dev_t* d = lcd.hal.dev;
     const hp_sys_clkrst_lcdcam_lcd_ctrl0_reg_t hp = HP_SYS_CLKRST.lcdcam_lcd_ctrl0;
@@ -1218,9 +1218,9 @@ static void log_lcd_suspects(void) {
 void IRAM_ATTR epd_lcd_start_frame() {
     int initial_lines = min(LINE_BATCH, lcd.display_lines);
 
-    // 用上一相 EOF 间隔反推行周期（bounce 行一组）
-    // expect≈line_length_us*BOUNCE；若 avg≈2×expect → 实际行长约 2× 软件标定
-    // 每相打 LOGW 会拖慢备帧测时，默认只打首帧
+    // Derive the line period from the previous phase's EOF interval (one group of bounce lines)
+    // expect≈line_length_us*BOUNCE; if avg≈2×expect → actual line length is about 2× the software calibration
+    // LOGW every phase slows frame-preparation timing, so by default only log the first frame
     static int s_timing_logs;
     if (lcd.eof_dt_n > 0 && s_timing_logs < 1) {
         s_timing_logs++;
@@ -1269,7 +1269,7 @@ void IRAM_ATTR epd_lcd_start_frame() {
     lcd_ll_fifo_reset(lcd.hal.dev);
     lcd_ll_enable_auto_next_frame(lcd.hal.dev, lcd.display_lines > LINE_BATCH);
     #if defined(CONFIG_IDF_TARGET_ESP32S31)
-    // 通道复位不清中断；在发布新相状态前显式丢弃停机期间积累的 EOF。
+    // Channel reset does not clear interrupts; explicitly discard EOFs accumulated while stopped before publishing the new phase state.
     clear_dma_pending();
     #endif
 
@@ -1328,7 +1328,7 @@ void IRAM_ATTR epd_lcd_start_frame() {
     start_ckv_cycles(initial_lines + 5);
     esp_rom_delay_us(lcd.ckv_period_us);
     gpio_set_level(lcd.config.bus.stv, 1);
-    // S31 去掉额外的一行等待，使 XCL、XLE 与 XSTL 同步前移。
+    // S31 removes the extra one-line wait, moving XCL, XLE and XSTL earlier together.
     #if !defined(CONFIG_IDF_TARGET_ESP32S31)
     esp_rom_delay_us(lcd.ckv_period_us);
     #endif

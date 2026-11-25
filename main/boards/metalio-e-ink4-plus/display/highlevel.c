@@ -37,7 +37,7 @@ EpdiyHighlevelState epd_hl_init(const EpdWaveform* waveform) {
         "EPDiy", "Please enable PSRAM (menuconfig → Component config → ESP PSRAM)"
     );
 #endif
-    /* S31 LCD 走 AXI-GDMA，PSRAM 传输对齐 64B；16B 会对齐失败并 abort */
+    /* S31 LCD uses AXI-GDMA, PSRAM transfers need 64B alignment; 16B fails alignment and aborts */
 #if defined(CONFIG_IDF_TARGET_ESP32S31) || defined(CONFIG_IDF_TARGET_ESP32P4)
     const size_t fb_align = 64;
 #else
@@ -243,7 +243,7 @@ enum EpdDrawError epd_hl_update_area(EpdiyHighlevelState* state, enum EpdDrawMod
         epd_full_screen(),
         state->difference_fb,
         diff_area,
-        // 统一黑色时覆盖整页；LUT 仍屏蔽灰白同色驱动，纯黑目标仅推黑。
+        // Cover the whole page for uniform black; the LUT still masks same-color gray/white drive, pure black targets only push black.
         MODE_PACKING_1PPB_DIFFERENCE | MODE_SKIP_UNCHANGED | mode,
         temperature,
         equalize_black ? NULL : state->dirty_lines,

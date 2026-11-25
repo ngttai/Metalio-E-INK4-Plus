@@ -34,7 +34,7 @@ constexpr int kFrameQueueLen = 2;
 constexpr int kSkipFrames = 2;
 constexpr int kMuxSettleMs = 80;
 constexpr int kOpenTimeoutMs = 8000;
-// URB 必须落在内部 DMA 堆；整机 LVGL 占用后 4×8KB 常失败，静拍用更小配置
+// URBs must be in the internal DMA heap; with the full system LVGL usage 4x8KB often fails, so still capture uses a smaller config
 constexpr int kStillNumUrbs = 2;
 constexpr size_t kStillUrbQvga = 2 * 1024;
 constexpr size_t kStillUrbVga = 4 * 1024;
@@ -49,8 +49,8 @@ constexpr size_t kFrameBufQvga = 40 * 1024;
 SemaphoreHandle_t s_session_mu = nullptr;
 SemaphoreHandle_t s_all_free_sem = nullptr;
 bool s_op_busy = false;
-bool s_session_active = false;   // UVC 已装且可用于 Capture/Detect
-bool s_host_installed = false;   // usb_host + phy + usb_lib 已装（退出页面仍保留）
+bool s_session_active = false;   // UVC installed and usable for Capture/Detect
+bool s_host_installed = false;   // usb_host + phy + usb_lib installed (kept after leaving the page)
 bool s_uvc_installed = false;
 
 usb_phy_handle_t s_phy = nullptr;
@@ -219,7 +219,7 @@ void HostInstallTask(void* arg) {
     vTaskDelete(nullptr);
 }
 
-/** 在 core1 分配 USB 中断，避开百问会话时 core0 中断槽耗尽。 */
+/** Allocate the USB interrupt on core1, avoiding core0 interrupt slot exhaustion during an Ask AI session. */
 esp_err_t UsbHostInstallOnCore1(const usb_host_config_t* cfg) {
     HostInstallArg arg;
     arg.cfg = cfg;
@@ -246,11 +246,11 @@ void UsbLibTask(void* /*arg*/) {
         uint32_t flags = 0;
         const esp_err_t err = usb_host_lib_handle_events(pdMS_TO_TICKS(200), &flags);
         if (err == ESP_OK) {
-            // 卸 UVC 客户端后需 free devices；不做 root power-cycle 时与参考工程一致可安全 free
+            // After uninstalling the UVC client, devices must be freed; without a root power-cycle this matches the reference project and is safe to free
             if (flags & USB_HOST_LIB_EVENT_FLAGS_NO_CLIENTS) {
                 const esp_err_t free_err = usb_host_device_free_all();
                 if (free_err == ESP_OK) {
-                    // 已无设备可释放：不会再来 ALL_FREE，直接唤醒 ParkSession
+                    // No devices left to free: ALL_FREE will not come, wake ParkSession directly
                     EnsureAllFreeSem();
                     if (s_all_free_sem != nullptr) {
                         xSemaphoreGive(s_all_free_sem);
@@ -343,21 +343,21 @@ void CloseStreamIfAny() {
 }
 
 /**
- * 退出/停用：关流 + 切回 flash MUX + 卸 UVC，保留 USB Host。
+ * Exit/deactivate: close stream + switch back to flash MUX + uninstall UVC, keep USB Host.
  *
- * 关键序硬约束（否则 IDF hub.c ESP_ERROR_CHECK(dev_tree_node_dev_gone) abort）：
- * 1) 先 CloseStream
- * 2) 再 SelectMux(flash) —— 物理断开时设备树节点仍在，hub 可正常 DISCONNECT
- * 3) 等 UVC_HOST_DEVICE_DISCONNECTED（s_uvc_seen=false）
- * 4) 再 uvc_host_uninstall → UsbLibTask free_all，等 ALL_FREE
+ * Hard ordering constraints (otherwise IDF hub.c ESP_ERROR_CHECK(dev_tree_node_dev_gone) aborts):
+ * 1) CloseStream first
+ * 2) then SelectMux(flash) -- the device tree node still exists at physical disconnect, so hub can DISCONNECT normally
+ * 3) wait for UVC_HOST_DEVICE_DISCONNECTED (s_uvc_seen=false)
+ * 4) then uvc_host_uninstall -> UsbLibTask free_all, wait for ALL_FREE
  *
- * 禁止：先 uninstall/free_all 再切 MUX（节点已空 + port 仍 ENABLED → ESP_ERR_NOT_FOUND abort）。
- * 也不做 usb_host_uninstall（本板 hub 会 abort）。
+ * Forbidden: uninstall/free_all before switching MUX (node already empty + port still ENABLED -> ESP_ERR_NOT_FOUND abort).
+ * Also no usb_host_uninstall (the hub on this board aborts).
  */
 void ParkSession() {
     CloseStreamIfAny();
 
-    // 物理断开必须在卸 UVC / free_all 之前
+    // Physical disconnect must happen before uninstalling UVC / free_all
     SelectMuxCamera(false);
     if (s_uvc_seen || s_uvc_installed) {
         WaitUvcDisconnected(kDisconnectWaitMs);
@@ -473,7 +473,7 @@ esp_err_t StartSessionUnlocked(uint32_t enum_wait_ms) {
     s_conn_stream = 0;
     s_conn_formats = 0;
 
-    // Host 已常驻：只恢复 UVC（退出页面不再卸 Host，避免 hub abort）
+    // Host is resident: only restore UVC (leaving the page no longer uninstalls Host, avoiding hub abort)
     if (s_host_installed) {
         if (s_frame_q == nullptr) {
             s_frame_q = xQueueCreate(kFrameQueueLen, sizeof(uvc_host_frame_t*));
@@ -510,7 +510,7 @@ esp_err_t StartSessionUnlocked(uint32_t enum_wait_ms) {
 
     usb_host_config_t host_config = {};
     host_config.skip_phy_setup = true;
-    // 百问会话时 core0 常无空闲 LEVEL1 槽；LOWMED 允许 1~3，并在 core1 上 install
+    // During an Ask AI session core0 often has no free LEVEL1 slot; LOWMED allows 1~3, and install on core1
     host_config.intr_flags = ESP_INTR_FLAG_LOWMED;
     err = UsbHostInstallOnCore1(&host_config);
     if (err != ESP_OK) {
@@ -526,9 +526,9 @@ esp_err_t StartSessionUnlocked(uint32_t enum_wait_ms) {
                                 &s_usb_lib_task, 1) != pdPASS) {
         s_usb_lib_run = false;
         s_usb_lib_task = nullptr;
-        // 半截安装：尽量只停 UVC/标记，勿 usb_host_uninstall（会 abort）
+        // Partial install: try to only stop UVC/mark state, do not usb_host_uninstall (it aborts)
         ParkSession();
-        // Host 已装但无 daemon，后续难恢复；保留 phy/host 避免 abort
+        // Host installed but no daemon, hard to recover later; keep phy/host to avoid abort
         s_host_installed = true;
         return ESP_ERR_NO_MEM;
     }
@@ -542,7 +542,7 @@ esp_err_t StartSessionUnlocked(uint32_t enum_wait_ms) {
 
     s_host_installed = true;
 
-    // 禁止 root port power-cycle（见历史 hub abort）。MUX 由页面拉低后直接 Detect。
+    // Root port power-cycle forbidden (see past hub abort). After the page pulls MUX low, Detect directly.
     vTaskDelay(pdMS_TO_TICKS(200));
 
     err = WaitUvcConnected(enum_wait_ms);
@@ -557,7 +557,7 @@ esp_err_t StartSessionUnlocked(uint32_t enum_wait_ms) {
 }
 
 esp_err_t OpenBestStream() {
-    // 先按设备真实 format 列表开流（fps=0 = 默认间隔），失败再回落硬编码档。
+    // First open the stream using the device's real format list (fps=0 = default interval), fall back to hardcoded profiles on failure.
     uvc_host_frame_info_t list[24];
     size_t list_size = sizeof(list) / sizeof(list[0]);
     uvc_host_frame_info_t(*list_ptr)[] = &list;
@@ -579,7 +579,7 @@ esp_err_t OpenBestStream() {
                          list[i].h_res, list[i].v_res, static_cast<int>(list[i].format), def_fps);
             }
 
-            // 只开 MJPEG；按像素从小到大试（静拍带宽更稳）
+            // MJPEG only; try pixel sizes from small to large (more stable bandwidth for still capture)
             size_t order[24];
             size_t n_mjpeg = 0;
             for (size_t i = 0; i < list_size && n_mjpeg < 24; ++i) {
@@ -616,7 +616,7 @@ esp_err_t OpenBestStream() {
                 cfg.usb.uvc_stream_index = stream_idx;
                 cfg.vs_format.h_res = h;
                 cfg.vs_format.v_res = v;
-                cfg.vs_format.fps = 0;  // 默认 FPS，避免硬编码不匹配
+                cfg.vs_format.fps = 0;  // Default FPS, avoids hardcoded mismatch
                 cfg.vs_format.format = UVC_VS_FORMAT_MJPEG;
                 cfg.advanced.number_of_frame_buffers = kFrameQueueLen;
                 cfg.advanced.frame_size = frame_size;
@@ -641,7 +641,7 @@ esp_err_t OpenBestStream() {
         }
     }
 
-    // 回落：小 URB，适配内部 DMA 紧张
+    // Fallback: small URB, suits tight internal DMA memory
     static const struct {
         uint16_t h;
         uint16_t v;

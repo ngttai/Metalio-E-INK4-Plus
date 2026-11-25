@@ -6,8 +6,8 @@
 #include <memory>
 #include <string>
 
-// 统一 HTTP 请求头：业务 API 请求先走 ApplyCommonHeaders / ApplyJsonHeaders。
-// 自动带上 Device-Id（设备 MAC）。
+// Unified HTTP request headers: business API requests go through ApplyCommonHeaders / ApplyJsonHeaders first.
+// Automatically adds Device-Id (device MAC).
 namespace api {
 
 inline const std::string& DeviceId() {
@@ -15,7 +15,7 @@ inline const std::string& DeviceId() {
     return kId;
 }
 
-// 所有业务请求的公共头（对应 curl --header 'Device-Id: ...'）。
+// Common headers for all business requests (equivalent to curl --header 'Device-Id: ...').
 inline void ApplyCommonHeaders(Http* http) {
     if (http == nullptr) {
         return;
@@ -29,7 +29,7 @@ inline void ApplyCommonHeaders(const std::unique_ptr<Http>& http) {
     ApplyCommonHeaders(http.get());
 }
 
-// JSON 请求额外 Content-Type。
+// Extra Content-Type for JSON requests.
 inline void ApplyJsonHeaders(Http* http) {
     ApplyCommonHeaders(http);
     if (http != nullptr) {

@@ -15,7 +15,7 @@
 #include <lvgl.h>
 
 constexpr const char* TAG = "StandbyClassic";
-// 源值对齐 397 standby_classic；经 UiSx/UiSy 同比例到 470
+// Source values match 397 standby_classic; scaled proportionally to 470 via UiSx/UiSy
 constexpr lv_coord_t kSidePad = UiSx(28);
 constexpr lv_coord_t kMetaGap = UiSx(16);
 constexpr lv_coord_t kMetaSplitW = UiSx(2);
@@ -32,7 +32,7 @@ constexpr lv_coord_t kSectionGap = UiSy(48);
 constexpr lv_coord_t kHeroSectionGap = UiSy(20);
 constexpr lv_coord_t kHeroInnerGap = UiSy(4);
 constexpr lv_coord_t kTopPad = UiSy(12);
-// 宽铺满可绘区；高按源图 424×202 等比
+// Width fills the drawable area; height keeps the source image 424x202 aspect ratio
 constexpr lv_coord_t kCatW = DISPLAY_WIDTH;
 constexpr lv_coord_t kCatH = (202 * DISPLAY_WIDTH + 424 / 2) / 424;
 constexpr lv_coord_t kBubbleW = UiSx(316);
@@ -81,47 +81,47 @@ struct StandbyClassicUiState {
 };
 
 extern const WeatherPhenom kPhenoms[];
-/** @brief 取经典待机 UI 状态 */
+/** @brief Get the classic standby UI state */
 StandbyClassicUiState& StandbyClassic_State();
-extern bool StandbyClassic_alive; // 经典待机是否存活
-extern bool StandbyClassic_as_overlay; // 是否 Overlay 模式
-extern WeatherSnap StandbyClassic_weather; // RAM 天气快照
-extern char StandbyClassic_weather_day[9]; // 天气对应日期 YYYYMMDD
-extern std::mutex StandbyClassic_weather_mu; // 天气锁
-extern TaskHandle_t StandbyClassic_fetch_task; // 拉取任务
-extern std::atomic<bool> StandbyClassic_busy; // 拉取忙
-extern std::vector<TodoItem> StandbyClassic_todos; // 待办缓存
-extern StandbyClassicWeatherUiListener StandbyClassic_weather_listeners[kMaxWeatherListeners]; // 监听表
+extern bool StandbyClassic_alive; // Whether classic standby is alive
+extern bool StandbyClassic_as_overlay; // Whether in overlay mode
+extern WeatherSnap StandbyClassic_weather; // RAM weather snapshot
+extern char StandbyClassic_weather_day[9]; // Weather date YYYYMMDD
+extern std::mutex StandbyClassic_weather_mu; // Weather lock
+extern TaskHandle_t StandbyClassic_fetch_task; // Fetch task
+extern std::atomic<bool> StandbyClassic_busy; // Fetch busy
+extern std::vector<TodoItem> StandbyClassic_todos; // Todo cache
+extern StandbyClassicWeatherUiListener StandbyClassic_weather_listeners[kMaxWeatherListeners]; // Listener table
 
-/** @brief 天气文案字体 */
+/** @brief Weather text font */
 const lv_font_t* StandbyClassic_WeatherFont();
-/** @brief 待办区字体 */
+/** @brief Todo area font */
 const lv_font_t* StandbyClassic_TodoFont();
-/** @brief 现象码是否已知 */
+/** @brief Whether the condition code is known */
 bool StandbyClassic_CodeKnown(const char* code);
-/** @brief 天气文本映射为现象码 */
+/** @brief Map weather text to a condition code */
 const char* StandbyClassic_MapTextToCode(const char* text);
-/** @brief 本地化天气现象文案 */
+/** @brief Localized weather condition text */
 const char* StandbyClassic_LocalizedPhenomText(const WeatherSnap& snap);
-/** @brief 星期短名 */
+/** @brief Short weekday name */
 const char* StandbyClassic_WeekdayShortName(int wday);
-/** @brief 格式化现象码显示 */
+/** @brief Format the condition code for display */
 void StandbyClassic_FormatPhenomCode(char* out, size_t out_len, int n);
-/** @brief 格式化今日日期串 */
+/** @brief Format today's date string */
 bool StandbyClassic_FormatToday(char* out, size_t out_len);
-/** @brief RAM 天气是否为今日 */
+/** @brief Whether the RAM weather is for today */
 bool StandbyClassic_WeatherRamIsToday();
-/** @brief 拷贝 RAM 天气快照 */
+/** @brief Copy the RAM weather snapshot */
 WeatherSnap StandbyClassic_WeatherRamCopy();
-/** @brief 写入 RAM 天气快照 */
+/** @brief Write the RAM weather snapshot */
 void StandbyClassic_WeatherRamStore(const WeatherSnap& snap, const char* day);
-/** @brief 从 NVS 加载天气 */
+/** @brief Load weather from NVS */
 bool StandbyClassic_LoadWeatherFromNvs(WeatherSnap& out, char* day_out, size_t day_len);
-/** @brief 天气写入 NVS */
+/** @brief Write weather to NVS */
 void StandbyClassic_SaveWeatherToNvs(const WeatherSnap& snap, const char* day);
-/** @brief 将天气应用到 UI */
+/** @brief Apply weather to the UI */
 void StandbyClassic_ApplyWeatherUi();
-/** @brief 从 checklist_cache 填充待办 */
+/** @brief Fill todos from checklist_cache */
 void StandbyClassic_ApplyTodosFromCache();
-/** @brief 调度天气拉取 */
+/** @brief Schedule a weather fetch */
 void StandbyClassic_ScheduleWeatherEnsure();

@@ -13,7 +13,7 @@
 #include <sdkconfig.h>
 
 #if CONFIG_BOARD_TYPE_METALIO_E_INK4_PLUS || CONFIG_BOARD_TYPE_METALIO_E_INK4_PLUS_GLOBAL
-constexpr int8_t kMetalioWifiMaxTxPower = 48; // TX 功率请求上限，单位 0.25 dBm，对应 12 dBm
+constexpr int8_t kMetalioWifiMaxTxPower = 48; // TX power request cap, in units of 0.25 dBm, equals 12 dBm
 #endif
 
 struct WifiApRecord {
@@ -30,30 +30,30 @@ public:
     void AddAuth(const std::string &&ssid, const std::string &&password);
     void Start();
     void Stop();
-    /** @brief 设置并保存 Wi-Fi 用户开关；关闭后禁止后台自动恢复，保存失败时不切换 */
+    /** @brief Set and save the user Wi-Fi switch; when off, background auto-recovery is blocked; no switch on save failure */
     esp_err_t SetUserEnabled(bool enabled);
-    /** @brief 查询用户是否允许启用 Wi-Fi，重启后恢复上次设置，未设置时允许 */
+    /** @brief Query whether the user allows Wi-Fi; last setting restored after reboot; allowed if unset */
     bool IsUserEnabled() const { return user_enabled_.load(); }
     /**
-     * @brief 待机浅睡：只停射频，保留 netif/事件，避免反复 destroy/create
+     * @brief Standby light sleep: stop only the radio, keep netif/events to avoid repeated destroy/create
      */
     void PauseForLp();
     /**
-     * @brief 待机唤醒：恢复射频并重连
-     * @return ESP_OK 成功
+     * @brief Standby wake: restore the radio and reconnect
+     * @return ESP_OK on success
      */
     esp_err_t ResumeFromLp();
     /**
-     * @brief 是否处于浅睡暂停态
+     * @brief Whether in the light-sleep paused state
      */
     bool IsLpPaused() const { return lp_paused_; }
     bool IsConnected();
     /**
-     * @brief STA 已起且未连上（扫描/关联/重连中）；浅睡暂停时为 false
+     * @brief STA started but not connected (scanning/associating/reconnecting); false while light-sleep paused
      */
     bool IsLinkInProgress();
     /**
-     * @brief 未连上且处于扫网阶段（相对关联/重连）
+     * @brief Not connected and in the scanning phase (as opposed to associating/reconnecting)
      */
     bool IsScanning();
     bool WaitForConnected(int timeout_ms = 10000);
@@ -83,10 +83,10 @@ private:
     esp_event_handler_instance_t instance_any_id_ = nullptr;
     esp_event_handler_instance_t instance_got_ip_ = nullptr;
     esp_netif_t* station_netif_ = nullptr;
-    std::atomic<bool> lp_paused_{false}; // 跨任务阻止暂停或停止后的后台连接
-    std::atomic<bool> user_enabled_{true}; // 用户手动关闭优先于自动联网及待机恢复
-    bool fast_reconnect_on_start_ = false; // LP resume：STA_START 直 connect，跳过扫网
-    bool scanning_ = false; // 扫网中（未连上时相对关联/重连）
+    std::atomic<bool> lp_paused_{false}; // Blocks background connection across tasks after pause or stop
+    std::atomic<bool> user_enabled_{true}; // User manual off takes precedence over auto-connect and standby resume
+    bool fast_reconnect_on_start_ = false; // LP resume: connect directly on STA_START, skip scanning
+    bool scanning_ = false; // Scanning (as opposed to associating/reconnecting while not connected)
     std::string ssid_;
     std::string password_;
     std::string ip_address_;

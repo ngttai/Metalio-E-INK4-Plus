@@ -12,7 +12,7 @@ public:
     virtual bool Connect(const std::string& host, int port) = 0;
     virtual void Disconnect() = 0;
     virtual int Send(const std::string& data) = 0;
-    /** @brief 设置本次请求的启动后绝对截止时间，单位微秒，零表示不限制。 */
+    /** @brief Set this request's absolute deadline since boot, in microseconds; zero means no limit. */
     virtual void SetRequestDeadline(int64_t deadline_us) {
         request_deadline_us_ = deadline_us;
     }
@@ -25,10 +25,10 @@ public:
         disconnect_callback_ = callback;
     }
     
-    // 连接状态查询
+    // Connection state queries
     bool connected() const { return connected_; }
 
-    // 获取最后一次错误码
+    // Get the last error code
     virtual int GetLastError() = 0;
 
 protected:
@@ -36,8 +36,8 @@ protected:
     std::function<void(const std::string& data)> stream_callback_;
     std::function<void()> disconnect_callback_;
     
-    // 连接状态管理
-    bool connected_ = false;         // 是否可以正常读写数据
+    // Connection state management
+    bool connected_ = false;         // Whether data can be read/written normally
 };
 
 #endif // TCP_H

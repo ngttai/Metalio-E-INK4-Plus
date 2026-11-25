@@ -2,7 +2,7 @@
 
 #include "lvgl.h"
 
-/** @brief 构建设置→关于页（系统信息列表与固件更新检测） */
+/** @brief Build Settings -> About page (system info list and firmware update check) */
 void SettingsAboutTab_Build(lv_obj_t* page);
-/** @brief 重置关于页 */
+/** @brief Reset the About page */
 void SettingsAboutTab_Reset();

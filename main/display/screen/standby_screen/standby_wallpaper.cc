@@ -33,20 +33,20 @@ static reader::RasterImage* s_raster = nullptr;
 static bool s_overlay = false;
 static std::vector<uint8_t> s_alpha;
 static std::atomic<bool> s_load_busy{false};
-static std::atomic<int64_t> s_decode_started_us{0}; // 解码开始时间，完成后清零
+static std::atomic<int64_t> s_decode_started_us{0}; // Decode start time, cleared on completion
 static std::atomic<StandbyWpLoadState> s_load_state{StandbyWpLoadState::Idle};
 
 struct StandbyWpLoadResult {
-    uint32_t epoch = 0; // 对应的界面版本
-    bool ok = false; // 解码是否成功
-    char err[64] = {}; // 失败原因
-    reader::RasterImage* img = nullptr; // 接收前由结果持有的像素
-    bool overlay = false; // 等比缩小并保留透明度
-    lv_point_t size{}; // 本次底图可绘区
-    std::vector<uint8_t> alpha; // 图片自带的透明度
+    uint32_t epoch = 0; // Corresponding UI version
+    bool ok = false; // Whether decoding succeeded
+    char err[64] = {}; // Failure reason
+    reader::RasterImage* img = nullptr; // Pixels held by the result before being received
+    bool overlay = false; // Scale down proportionally and keep alpha
+    lv_point_t size{}; // Drawable area of this background
+    std::vector<uint8_t> alpha; // Image's own alpha
 };
 
-static std::atomic<StandbyWpLoadResult*> s_pending_result{nullptr}; // 后台发布、显示任务接收的结果
+static std::atomic<StandbyWpLoadResult*> s_pending_result{nullptr}; // Result published by the background and received by the display task
 
 static void MarkLoadDone(StandbyWpLoadState st) {
     s_load_state.store(st, std::memory_order_release);
@@ -81,7 +81,7 @@ static void ApplyLoadResult(StandbyWpLoadResult* msg) {
     s_raster = msg->img;
     s_alpha = std::move(msg->alpha);
     msg->img = nullptr;
-    // 待机与关机共用全屏绘制，不挂入底层页面的 LVGL 层级。
+    // Standby and power-off share full-screen drawing, not attached to the underlying page's LVGL hierarchy.
     MarkLoadDone(StandbyWpLoadState::Ready);
     delete msg;
 }
@@ -125,7 +125,7 @@ void StandbyWallpaper_Build(lv_obj_t* root) {
     s_overlay = Wallpaper_IsOverlay(true) && WallpaperFrame_HasBase();
     MarkLoadDone(StandbyWpLoadState::Idle);
 
-    // 解码期间保留底层页面，完整壁纸由 Park 直接写入帧缓冲。
+    // Keep the underlying page during decoding; Park writes the full wallpaper directly into the frame buffer.
     lv_obj_set_style_bg_opa(root, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(root, 0, 0);
     lv_obj_set_style_border_width(root, 0, 0);
@@ -146,7 +146,7 @@ void StandbyWallpaper_StartLoad() {
     msg->epoch = s_epoch;
     msg->overlay = s_overlay;
     msg->size = s_overlay ? WallpaperFrame_Size() : lv_point_t{DISPLAY_WIDTH, DISPLAY_HEIGHT};
-    // 栈放 SPIRAM：解码峰值与壁纸缩略图任务同级
+    // Stack in SPIRAM: decode peak is on par with the wallpaper thumbnail task
     if (xTaskCreatePinnedToCoreWithCaps(LoadTask, "stb_wp_load", kLoadStack, msg, 5, nullptr, 0,
                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
         delete msg;
@@ -184,11 +184,11 @@ const std::vector<uint8_t>& StandbyWallpaper_DecodedAlpha() { return s_alpha; }
 void StandbyWallpaper_ReleasePixels() { FreeDecodedImage(); }
 
 void StandbyWallpaper_Teardown() {
-    ++s_epoch;  // 丢弃在途 StandbyWpLoadResult，避免 UAF
+    ++s_epoch;  // Discard in-flight StandbyWpLoadResult to avoid UAF
     s_alive = false;
     FreeDecodedImage();
     MarkLoadDone(StandbyWpLoadState::Idle);
-    // 在途结果由显示任务接收后释放；此前保持 busy，避免重叠解码。
+    // In-flight results are freed after the display task receives them; stay busy until then to avoid overlapping decodes.
 }
 
 void StandbyWallpaper_InvalidateDecoded() {

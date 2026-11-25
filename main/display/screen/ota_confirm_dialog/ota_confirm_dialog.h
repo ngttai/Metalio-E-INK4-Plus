@@ -2,17 +2,17 @@
 
 #include <functional>
 
-// OTA 升级确认弹窗：系统级 Overlay，用于处理升级确认与忽略逻辑。
+// OTA upgrade confirmation dialog: system-level overlay that handles upgrade confirm and ignore logic.
 class OtaConfirmDialog {
 public:
     enum class Mode {
         Boot,
         About,
-        Sd, // SD 卡本地固件：两键确认，文案仅当前版本
+        Sd, // Local SD card firmware: two-button confirm, text shows only the current version
     };
 
     enum class Choice {
-        Failed, // UI 未能创建或被外部关闭；不能当成用户选择
+        Failed, // UI failed to be created or was closed externally; must not be treated as a user choice
         Upgrade,
         IgnorePersist,
         RemindLater,
@@ -20,15 +20,15 @@ public:
 
     using ChoiceCallback = std::function<void(Choice)>;
 
-    /** @brief 阻塞等待用户选择，适用于开机升级确认流程。 */
+    /** @brief Block waiting for the user's choice; for the boot-time upgrade confirmation flow. */
     static Choice ShowBlocking(const char* current_version, const char* new_version, Mode mode);
 
-    /** @brief 非阻塞展示并在用户选择后回调，适合关于页场景。 */
+    /** @brief Show non-blocking and invoke a callback after the user chooses; for the About page. */
     static bool ShowAsync(const char* current_version, const char* new_version, Mode mode,
                           ChoiceCallback cb);
 
-    /** @brief 关闭升级页并解锁按键（失败路径） */
+    /** @brief Close the upgrade page and unlock keys (failure path) */
     static void Dismiss();
-    /** @brief 是否处于激活/门禁状态 */
+    /** @brief Whether the activation/gate state is active */
     static bool IsActive();
 };

@@ -216,15 +216,15 @@ void OnWpMultiSelectAll(lv_event_t* /*e*/) {
 }
 
 struct BatchDeleteWork {
-    PowerNeedHold awake{PowerNeed::StandbyInhibit}; // 移除结束或取消后恢复自动待机
+    PowerNeedHold awake{PowerNeed::StandbyInhibit}; // Restore auto standby after removal finishes or is cancelled
     uint32_t epoch = 0;
-    std::vector<std::string> names; // 本次选中的完整文件名，不限制数量
+    std::vector<std::string> names; // Full file names selected this time, no count limit
 };
 
 struct BatchDeleteResultMsg {
     uint32_t epoch = 0;
     int deleted = 0;
-    int failed = 0; // 未能删除的已选文件数
+    int failed = 0; // Number of selected files that could not be deleted
 };
 
 void ApplyBatchDeleteAsync(void* p) {
@@ -368,7 +368,7 @@ void Wallpaper_OnRowClicked(lv_event_t* e) {
 }
 
 void BuildFooter(lv_obj_t* scr) {
-    // 底栏槽：页码与多选共用，不改网格区高度
+    // Bottom bar slot: shared by page number and multi-select, does not change grid area height
     lv_obj_t* foot = lv_obj_create(scr);
     lv_obj_remove_style_all(foot);
     lv_obj_set_size(foot, LV_HOR_RES, kFooterH);

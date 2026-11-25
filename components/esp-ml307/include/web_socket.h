@@ -32,7 +32,7 @@ public:
     void OnData(std::function<void(const char*, size_t, bool binary)> callback);
     void OnError(std::function<void(int)> callback);
 
-    // 获取最后一次错误码
+    // Get the last error code
     int GetLastError();
 
 private:

@@ -18,8 +18,8 @@
 #include "vk_key_handler.h"
 #include "vk_page_repeat.h"
 
-static bool s_return_to_reading = false; // 阅读设置入口的退出目标
-static bool s_return_requested = false; // 保存完成后执行已请求的返回
+static bool s_return_to_reading = false; // Exit target for the reading settings entry
+static bool s_return_requested = false; // Perform the requested return after save completes
 
 bool Wallpaper_ReturnToReading(bool request) {
     if (!s_return_to_reading) return false;
@@ -121,13 +121,13 @@ bool Wallpaper_OnVkKey(const char* key) {
     }
     if (CancelWallpaperBatchForKey(key)) return true;
     if (Wallpaper_State().mode == UiMode::kPreview) {
-        // 弹窗优先关闭，保留当前预览
+        // Close the dialog first, keep the current preview
         if (Wallpaper_State().ui.dialog_mask != nullptr &&
             (std::strcmp(key, "vk_prev") == 0 || std::strcmp(key, "vk_home") == 0)) {
             ScreenLvAsync(AsyncCloseWallpaperDialog);
             return true;
         }
-        // 调整态：返回/Home 先退出调整（丢弃未保存变换），不直接关预览
+        // Adjust mode: Back/Home exits adjust first (discarding unsaved transform), not closing the preview directly
         if (Wallpaper_State().preview.adjust_open &&
             (std::strcmp(key, "vk_prev") == 0 || std::strcmp(key, "vk_home") == 0)) {
             if (Wallpaper_State().workers.save_busy.load()) {
@@ -136,7 +136,7 @@ bool Wallpaper_OnVkKey(const char* key) {
             ScreenLvAsync(AsyncExitAdjustMode);
             return true;
         }
-        // 详情页：vk_home / vk_prev 均回网格（不直接回系统首页）
+        // Detail page: vk_home / vk_prev both return to the grid (not directly to the system home)
         if (std::strcmp(key, "vk_prev") == 0 || std::strcmp(key, "vk_home") == 0) {
             ESP_LOGI(TAG, "%s preview -> queue ClosePreview", key);
             ScreenLvAsync(AsyncClosePreview);
@@ -180,9 +180,9 @@ void Wallpaper_OnScreenDeleted(lv_event_t* e) {
     }
     CancelWallpaperDirectory();
     Wallpaper_State().screen_alive = false;
-    ++Wallpaper_State().epoch;  // 作废在飞 preview/thumb/enable/delete/save 回调
+    ++Wallpaper_State().epoch;  // Invalidate in-flight preview/thumb/enable/delete/save callbacks
     CancelThumbFill();
-    // 先拆掉引用 RasterImage 的控件；缩略图缓存在进程内复用，下次进 app 免白屏
+    // First tear down widgets referencing RasterImage; the thumbnail cache is reused in-process so the next app entry avoids a white screen
     DetachRasterUsers();
     ClearPreviewImage();
     Wallpaper_State().preview.idx = -1;
@@ -202,7 +202,7 @@ void Wallpaper_OnScreenDeleted(lv_event_t* e) {
 lv_obj_t* WallpaperScreen::Create() {
     s_return_to_reading = false;
     s_return_requested = false;
-    // 旧屏可能仍在 async delete：先拆引用，递增 epoch 丢弃在飞任务；缩略图按文件复用
+    // Old screen may still be in async delete: tear down references first, increment epoch to drop in-flight tasks; thumbnails are reused per file
     Wallpaper_State().workers.delete_cancel.store(true);
     CancelWallpaperDirectory();
     Wallpaper_State().screen_alive = false;
@@ -224,7 +224,7 @@ lv_obj_t* WallpaperScreen::Create() {
     ScreenPaintCoalesceReset(&Wallpaper_State().wallpaper_paint);
 
     Wallpaper_State().sd_ready = SdCardManager::GetInstance().IsMounted() && SdEnsureAppLayout();
-    // 禁止在 LVGL 任务读 NVS：只用内存缓存 / SD 回退；NVS 由后台 hydrate。
+    // Do not read NVS in the LVGL task: use only the in-memory cache / SD fallback; NVS is hydrated in the background.
     RefreshActiveName();
     if (Wallpaper_State().sd_ready) {
         CollectWallpapers();
@@ -256,7 +256,7 @@ lv_obj_t* WallpaperScreen::Create() {
 
     Wallpaper_State().list.body_h = LV_VER_RES - status.height - kFooterH;
     Wallpaper_State().list.list_per_page = kGridCols * kGridRows;
-    // 九格均分可用宽高（加大间距后仍铺满，不再用 4:3 压矮封面）
+    // Nine cells evenly divide the usable width/height (still fills with larger spacing; no longer squash covers to 4:3)
     Wallpaper_State().list.grid_cell_w = (Wallpaper_ContentWidth() - kGridColGap * (kGridCols - 1)) / kGridCols;
     {
         const lv_coord_t usable = Wallpaper_State().list.body_h - kPad * 2;
@@ -275,7 +275,7 @@ lv_obj_t* WallpaperScreen::Create() {
     Wallpaper_State().screen_alive = true;
     RebuildListPage();
     ShowMode(UiMode::kList);
-    // 后台灌 NVS → 缓存，再 lv_async 刷新关机/待机标记
+    // Hydrate NVS -> cache in the background, then lv_async refresh the power-off/standby markers
     Wallpaper_RequestHydrateFromNvs(OnActiveHydrated, nullptr);
 
     VkKey_AttachScreen(scr, kScreenId,

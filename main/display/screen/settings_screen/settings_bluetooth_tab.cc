@@ -7,7 +7,7 @@ void SettingsBluetoothTab_Build(lv_obj_t* page) {
 }
 
 void SettingsBluetoothTab_Reset() {
-    // OnDeactivated 由设置壳在离 Tab 时先调；此处只清 UI 状态
+    // The settings shell calls OnDeactivated first when leaving the tab; only clear UI state here
     BluetoothScreen::ResetUi();
 }
 

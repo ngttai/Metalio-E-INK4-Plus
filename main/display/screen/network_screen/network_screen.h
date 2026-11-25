@@ -2,18 +2,18 @@
 
 #include "lvgl.h"
 
-// WiFi 连接页：扫描周边网络、保存已连接网络并处理重连/清理。
+// WiFi connection page: scan nearby networks, save connected networks and handle reconnect/cleanup.
 class NetworkScreen {
 public:
-    /** @brief 创建 WiFi 连接页 */
+    /** @brief Create WiFi connection page */
     static lv_obj_t* Create();
     /**
-     * @brief 在传输页内容区构建 WIFI 列表与密码输入
-     * @note 待机抑制、保网和激活轮询暂停由外层传输页管理
+     * @brief Build WIFI list and password input inside the transfer page content area
+     * @note Standby suppression, keep-network and activation polling pause are managed by the outer transfer page
      */
     static void BuildTransfer(lv_obj_t* parent);
-    /** @brief 关闭嵌入的 WIFI 面板并释放扫描、连接和文件服务 */
+    /** @brief Close the embedded WIFI panel and release scan, connection and file services */
     static void CloseTransfer();
-    /** @brief 虚拟键处理；返回 true 表示已消费 */
+    /** @brief Virtual key handling; returns true if consumed */
     static bool OnVkKey(const char* key_name);
 };

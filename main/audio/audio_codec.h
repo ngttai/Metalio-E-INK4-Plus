@@ -24,13 +24,13 @@ public:
     virtual void EnableInput(bool enable);
     virtual void EnableOutput(bool enable);
 
-    /** @brief 输出 PCM 数据，完整写入时返回 true */
+    /** @brief Output PCM data, returns true when fully written */
     virtual bool OutputData(std::vector<int16_t>& data);
     virtual bool InputData(std::vector<int16_t>& data);
     virtual void Start();
-    /** @brief 查询硬件是否就绪，支持派生类按需管理 DMA 生命周期 */
+    /** @brief Query whether hardware is ready; lets derived classes manage the DMA lifecycle on demand */
     virtual bool HardwareReady() const { return true; }
-    /** @brief 释放按需申请的硬件资源，常驻 codec 默认无需处理 */
+    /** @brief Release on-demand hardware resources; resident codecs need no action by default */
     virtual void ReleaseHardware() {}
 
     inline bool duplex() const { return duplex_; }

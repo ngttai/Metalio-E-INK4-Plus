@@ -12,49 +12,49 @@ public:
 
     // Set timeout
     virtual void SetTimeout(int timeout_ms) = 0;
-    /** @brief 设置请求的启动后绝对截止时间（微秒）；未实现的后端沿用请求超时。 */
+    /** @brief Set the request's absolute deadline since boot (microseconds); backends that do not implement it fall back to the request timeout. */
     virtual void SetRequestDeadline(int64_t /*deadline_us*/) {}
 
-    // 设置 HTTP 请求头
+    // Set HTTP request header
     virtual void SetHeader(const std::string& key, const std::string& value) = 0;
 
-    // 设置 HTTP Content
+    // Set HTTP content
     virtual void SetContent(std::string&& content) = 0;
 
-    // 设置 Keep-Alive
+    // Set Keep-Alive
     virtual void SetKeepAlive(bool enable) = 0;
 
-    // 打开 HTTP 连接并发送请求
+    // Open HTTP connection and send request
     virtual bool Open(const std::string& method, const std::string& url) = 0;
 
-    // 关闭 HTTP 连接
+    // Close HTTP connection
     virtual void Close() = 0;
 
     // Thread-safe signal only; default backends finish at their request timeout.
     virtual void Cancel() {}
 
-    // 读取 HTTP 响应数据
+    // Read HTTP response data
     virtual int Read(char* buffer, size_t buffer_size) = 0;
 
     /**
-     * @brief 写入 HTTP 请求正文，零长度表示结束正文
-     * @return 已写入的正文有效字节数，结束成功返回零，失败返回负值
+     * @brief Write the HTTP request body; zero length ends the body
+     * @return Number of body bytes written, zero on successful end, negative on failure
      */
     virtual int Write(const char* buffer, size_t buffer_size) = 0;
 
-    // 获取 HTTP 响应状态码
+    // Get HTTP response status code
     virtual int GetStatusCode() = 0;
 
-    // 获取指定 key 的 HTTP 响应头
+    // Get HTTP response header for the given key
     virtual std::string GetResponseHeader(const std::string& key) const = 0;
 
-    // 获取 HTTP 响应体长度
+    // Get HTTP response body length
     virtual size_t GetBodyLength() = 0;
 
-    // 获取 HTTP 响应体
+    // Get HTTP response body
     virtual std::string ReadAll() = 0;
 
-    // 获取最后一次错误码
+    // Get the last error code
     virtual int GetLastError() = 0;
 };
 

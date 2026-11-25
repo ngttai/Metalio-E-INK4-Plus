@@ -1,6 +1,6 @@
 /*
- * CX25601N charger driver — ESP-IDF port (legacy I2C)。
- * 寄存器与策略对齐 397 / MTK 参考；含欠压 BATFET 保护与再充 kick。
+ * CX25601N charger driver - ESP-IDF port (legacy I2C).
+ * Registers and policy aligned with 397 / MTK reference; includes undervoltage BATFET protection and recharge kick.
  */
 
 #include "cx25601n.h"
@@ -44,7 +44,7 @@ constexpr uint8_t REG_UNLOCK     = 0x70;
 
 constexpr int I2C_TIMEOUT_MS = 100;
 constexpr int OTG_ENTRY_DELAY_MS = 30;
-constexpr int32_t kUvBatfetShutdownMv = 3100; // 无适配器且 ≤3.1V → BATFET Shutdown
+constexpr int32_t kUvBatfetShutdownMv = 3100; // No adapter and <=3.1V -> BATFET Shutdown
 
 power_i2c_t s_bus{};
 bool s_bus_valid = false;
@@ -220,7 +220,7 @@ void charger_vreg_task(void *arg) {
         const bool empty = have_level && level == 0;
         const bool low_voltage = vbat >= 2500 && vbat <= kUvBatfetShutdownMv;
 
-        // 无外部输入时，低电压或有效显示电量为 0% 均提示后断电；低电压提示优先。
+        // Without external input, low voltage or a valid displayed level of 0% both prompt and then power off; the low voltage prompt takes precedence.
         if (!s_battery_shutdown_done && (low_voltage || empty)) {
             uint8_t vbus = 0;
             const bool have_vbus = (cx25601n_get_vbus_stat(&vbus) == ESP_OK);

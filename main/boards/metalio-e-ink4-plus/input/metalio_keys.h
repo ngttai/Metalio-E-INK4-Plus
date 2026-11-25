@@ -8,47 +8,47 @@ extern "C" {
 #endif
 
 /**
- * @brief 初始化 BOOT GPIO 与 TCA 音量/电源键采样
- * @note TCA 键空闲上拉为高、按下为低；BOOT 空闲极性上电采样
+ * @brief Initialize BOOT GPIO and TCA volume/power key sampling
+ * @note TCA keys idle pulled high, low when pressed; BOOT idle polarity is sampled at power-up
  */
 void MetalioKeys_Init(void);
 
 /**
- * @brief 睡前：先停扫描，再把 TCA 口改输出以屏蔽 INT；按键脚驱到空闲高，P17 随后改输入唤醒
- * @return 成功返回 ESP_OK；失败时保持停止扫描，调用方须恢复后退出休眠流程
+ * @brief Before sleep: stop scanning first, then switch TCA ports to output to mask INT; key pins driven idle high, P17 later switched to input for wakeup
+ * @return ESP_OK on success; on failure scanning stays stopped and the caller must restore and exit the sleep flow
  */
 esp_err_t MetalioKeys_MaskForSleep(void);
 
 /**
- * @brief 浅睡醒后：恢复 IO 口方向与按键扫描状态
- * @return 配置及采样成功返回 ESP_OK；失败时保持扫描不可用
+ * @brief After light sleep wake: restore IO port directions and key scan state
+ * @return ESP_OK if configuration and sampling succeed; on failure scanning stays unavailable
  */
 esp_err_t MetalioKeys_ResumeAfterSleep(void);
 
 /**
- * @brief 按键扫描是否可用（睡中 mask 期间为 false）
+ * @brief Whether key scanning is available (false while masked during sleep)
  */
 bool MetalioKeys_IsReady(void);
 
 /**
- * @brief 取走一次按键边沿（按下或松开）
- * @return true 有边沿
+ * @brief Take one key edge (press or release)
+ * @return true if there is an edge
  */
 bool MetalioKeys_TakeEdge(void);
 
 /**
- * @brief 按键当前是否按下
- * @param index 0=BOOT 1=音量+ 2=音量- 3=电源
+ * @brief Whether the key is currently pressed
+ * @param index 0=BOOT 1=Volume+ 2=Volume- 3=Power
  */
 bool MetalioKeys_IsDown(int index);
 
 /**
- * @brief 取走电源长按触发的关机脉冲请求（一次性）
- * @return true 需执行 IO_P13 脉冲序列
+ * @brief Take the shutdown pulse request triggered by power long press (one-shot)
+ * @return true if the IO_P13 pulse sequence must be executed
  */
 bool MetalioKeys_TakeShutdownPulse(void);
 
-/** @brief 采样任务锁存的电源短按；全刷阻塞时保留，单一消费者取走。 */
+/** @brief Power short press latched by the sampling task; kept while full refresh blocks, taken by a single consumer. */
 bool MetalioKeys_TakePowerClick(void);
 bool MetalioKeys_HasPowerClick(void);
 

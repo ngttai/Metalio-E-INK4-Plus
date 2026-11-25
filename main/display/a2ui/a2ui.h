@@ -1,7 +1,7 @@
 #pragma once
 
-// A2UI-lite e-paper UI renderer：不处理传输层，只负责渲染与交互回调。
-// 业务层把下行 JSON 交给 a2ui_handle_json()，按钮动作通过 callback 回传。
+// A2UI-lite e-paper UI renderer: does not handle the transport layer, only rendering and interaction callbacks.
+// The business layer passes downstream JSON to a2ui_handle_json(); button actions are returned via callback.
 
 #include "esp_err.h"
 #include "lvgl.h"

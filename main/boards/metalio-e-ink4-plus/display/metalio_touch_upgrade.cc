@@ -38,7 +38,7 @@ struct Transport {
 bool MetalioTouch_UpgradeOnBoot() {
     #ifdef CONFIG_METALIO_TOUCH_UPGRADE_ON_BOOT
     constexpr const char* tag = "touch_upgrade";
-    epd_board_metalio_eink4_plus_tp_reset(); // 探测芯片前复位至工作模式。
+    epd_board_metalio_eink4_plus_tp_reset(); // Reset into working mode before probing the chip.
     if (!metalio_i2c1_lock(1000)) {
         ESP_LOGE(tag, "I2C lock timeout; upgrade not started");
         return false;

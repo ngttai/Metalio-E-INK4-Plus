@@ -1,5 +1,5 @@
 /**
- * @brief S31 低功耗硬件原子（对齐 light_test 入睡序列）
+ * @brief S31 low-power hardware primitives (aligned with the light_test sleep sequence)
  */
 #include "power_hw.h"
 #include "ble_page_turner.h"
@@ -52,7 +52,7 @@ extern "C" bool usb_serial_jtag_is_connected(void);
 
 #define TAG "PowerHw"
 
-static constexpr uint32_t kPwrOffStack = 16 * 1024; // LVGL 同步绘制栈，与显示任务一致，分配到 PSRAM
+static constexpr uint32_t kPwrOffStack = 16 * 1024; // LVGL synchronous draw stack, same as the display task, allocated in PSRAM
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG_ENABLED
 static constexpr int kUsjReviveWaitConnectedMs = 800;
 #endif
@@ -66,9 +66,9 @@ void power_hw_cellular_resume(void) {
     if (auto* cell = CellularBoard()) cell->RecoverAfterPowerOnAsync();
 }
 
-static std::atomic<int> s_main_rail_state{-1}; // -1=未知，0=关闭，1=开启；策略与联网任务共享
+static std::atomic<int> s_main_rail_state{-1}; // -1=unknown, 0=off, 1=on; shared by the policy and network tasks
 static bool s_sd_parked = false;
-static bool s_standby_rails_prepared = false; // 首次断电尝试后登记，退出待机或关机绘图前恢复
+static bool s_standby_rails_prepared = false; // Registered after the first power-off attempt, restored before exiting standby or drawing the shutdown screen
 static bool s_gpio_wake_boot_low = false;
 static bool s_gpio_wake_power_low = false;
 
@@ -84,7 +84,7 @@ static void NotifyNetworkIconChanged(void) {
     }
 }
 
-/** 确认共享 INT 线为空闲高 */
+/** Confirm the shared INT line is idle high */
 static bool WaitIntLineHigh(void) {
     gpio_set_direction(IO_EXPANDER_INT_GPIO, GPIO_MODE_INPUT);
     gpio_pullup_en(IO_EXPANDER_INT_GPIO);
@@ -100,7 +100,7 @@ static bool WaitIntLineHigh(void) {
     return false;
 }
 
-/** 醒瞬间锁存 P17（须在 restore_keys 前读） */
+/** Latch P17 at the moment of wake (must be read before restore_keys) */
 static bool ReadPowerPinLow(void) {
     uint8_t port = 0xFF;
     if (!epd_board_metalio_eink4_plus_ioexp_read_port(EPD_IO_POWER >> 3, &port)) {
@@ -110,7 +110,7 @@ static bool ReadPowerPinLow(void) {
     return (port & (1u << (EPD_IO_POWER & 7))) == 0;
 }
 
-/** EXT1：GPIO2 低电平唤醒（电源键 P17 → TCA INT） */
+/** EXT1: GPIO2 low-level wake (power key P17 -> TCA INT) */
 static bool EnableGpio2Wake(void) {
     if (!esp_sleep_is_valid_wakeup_gpio(IO_EXPANDER_INT_GPIO)) {
         ESP_LOGE(TAG, "GPIO%d not valid for EXT1 wake", (int)IO_EXPANDER_INT_GPIO);
@@ -126,19 +126,19 @@ static bool EnableGpio2Wake(void) {
 }
 
 /**
- * 浅睡硬件停用范围；SD/CNNT 恢复后确认副控制台时钟与 PHY。
+ * Light sleep hardware shutdown scope; confirm the secondary console clock and PHY after SD/CNNT restore.
  */
 enum : unsigned {
-    kLsSd = 1u << 0,    // HoldPinsLow + Latch；退出待机或关机绘图前 Sd_Init
+    kLsSd = 1u << 0,    // HoldPinsLow + Latch; Sd_Init before exiting standby or drawing the shutdown screen
     kLsTps = 1u << 1,   // tps_enter_sleep
-    kLsBus = 1u << 2,   // bus_hold_low + latch；退出待机或关机绘图前 bus_restore
-    kLsRails = 1u << 3, // sleep_cut_rails；退出待机或关机绘图前 restore_rails
+    kLsBus = 1u << 2,   // bus_hold_low + latch; bus_restore before exiting standby or drawing the shutdown screen
+    kLsRails = 1u << 3, // sleep_cut_rails; restore_rails before exiting standby or drawing the shutdown screen
 };
 constexpr unsigned kLightSleepHw = kLsSd | kLsTps | kLsBus | kLsRails;
 
 /**
- * @brief SD/CNNT 恢复后恢复副控制台时钟与 PHY
- * @note 在 MetalioSd_Init 之后调用，保持已有 USB 配置。
+ * @brief Restore the secondary console clock and PHY after SD/CNNT restore
+ * @note Call after MetalioSd_Init, keeping the existing USB config.
  */
 static void ReviveUsjAfterSdRestore(void) {
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG_ENABLED
@@ -184,7 +184,7 @@ static esp_err_t CutStandbyRails(void) {
     if (!s_standby_rails_prepared) {
         Frontlight::GetInstance().ForceAllLow();
         if (auto* cell = CellularBoard()) cell->PreparePowerOff();
-        // 写失败也可能已改变部分输出，首次尝试前即登记恢复责任。
+        // A failed write may still have changed some outputs, so register the restore responsibility before the first attempt.
         s_standby_rails_prepared = true;
     }
     return epd_board_metalio_eink4_plus_sleep_cut_rails();
@@ -246,15 +246,15 @@ esp_err_t power_hw_bt_power_reset(void) {
     if (cell) cell->PreparePowerOff();
     esp_err_t err;
     {
-        // 等当前波形结束，并阻止 P14 断电期间探测/启动 TPS。
-        // 4G 清理与恢复可能更新 UI，必须放在此锁之外。
+        // Wait for the current waveform to finish, and prevent probing/starting TPS while P14 is powered off.
+        // 4G cleanup and recovery may update the UI, so they must be outside this lock.
         EpdFlashGuard panel_guard;
         MetalioVibe_Set(false);
         MetalioAudio_SetPa(false);
         MetalioAudio_OnPowerOff();
         err = epd_board_metalio_eink4_plus_bt_power_reset();
         if (err == ESP_OK) {
-            // 与开机 P14 恢复路径一致，待电源稳定后才允许下一次刷屏。
+            // Same as the boot P14 recovery path: allow the next screen refresh only after power is stable.
             vTaskDelay(pdMS_TO_TICKS(POWER_RAIL_SETTLE_MS));
         }
     }
@@ -269,7 +269,7 @@ esp_err_t power_hw_bt_power_reset(void) {
 }
 
 esp_err_t power_hw_main_rail_set(bool on) {
-    // S31 无独立 MAIN_PWR；保持策略态幂等
+    // S31 has no separate MAIN_PWR; keep the policy state idempotent
     const int next = on ? 1 : 0;
     if (s_main_rail_state.exchange(next) == next) {
         return ESP_OK;
@@ -427,7 +427,7 @@ void power_hw_begin_power_off(void) {
 }
 
 /**
- * 待机浅睡保留 SD/CNNT hold；成功返回仅恢复按键，外围在退出待机或关机绘图前恢复。
+ * Standby light sleep keeps SD/CNNT hold; on success only keys are restored, peripherals are restored before exiting standby or drawing the shutdown screen.
  */
 esp_err_t power_hw_light_sleep_once(uint64_t max_sleep_us) {
     // No timeout may force power removal with live files or boot hardware work.
@@ -500,7 +500,7 @@ esp_err_t power_hw_light_sleep_once(uint64_t max_sleep_us) {
 
     if ((kLightSleepHw & kLsRails) != 0) {
         s31_sleep::Checkpoint(s31_sleep::Phase::WakeArmed, applied); // wake sources armed; about to cut rails
-        // 写失败也可能已改变部分输出，恢复责任在首次关轨尝试前登记。
+        // A failed write may still have changed some outputs; the restore responsibility is registered before the first rail-off attempt.
         applied |= kLsRails;
         const esp_err_t err = CutStandbyRails();
         if (err != ESP_OK) {
@@ -517,7 +517,7 @@ esp_err_t power_hw_light_sleep_once(uint64_t max_sleep_us) {
     esp_err_t err = s31_sleep::LightSleep(applied);
     const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
 
-    // 醒瞬间锁存 P17；此时 USJ 可能仍哑，用 ROM 打一行便于对照
+    // Latch P17 at the moment of wake; USJ may still be mute, so print a line via ROM for comparison
     s_gpio_wake_boot_low = false;
     s_gpio_wake_power_low = ReadPowerPinLow();
     esp_rom_printf("PowerHw: light_sleep wake err=%s cause=%d power_low=%d\n",
@@ -535,7 +535,7 @@ esp_err_t power_hw_light_sleep_once(uint64_t max_sleep_us) {
         if (err == ESP_OK) err = keys_err;
     }
     if (err == ESP_OK) {
-        // 定时及共享 INT 唤醒只恢复按键采样；确认退出或绘制关机画面时再恢复外围。
+        // Timer and shared INT wakes restore only key sampling; peripherals are restored when exit is confirmed or the shutdown screen is drawn.
         return ESP_OK;
     }
     if ((applied & kLsRails) != 0) {

@@ -1,7 +1,7 @@
 /*
  * UART UHCI DMA Controller Implementation
  * 
- * 使用预分配缓冲区池的持续接收模式
+ * Continuous receive mode using a preallocated buffer pool
  */
 
 #include "uart_uhci.h"

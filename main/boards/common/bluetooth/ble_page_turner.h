@@ -8,17 +8,17 @@ namespace BlePageTurner {
 constexpr int kMaxDevices = 6;
 
 enum class Action : uint8_t {
-    kPrevious, // 上一页
-    kNext, // 下一页
-    kStandby, // 进入待机
+    kPrevious, // Previous page
+    kNext, // Next page
+    kStandby, // Enter standby
 };
 
 enum class State : uint8_t {
-    kIdle, // 等待扫描
-    kStarting, // 初始化 BLE
-    kConnecting, // 连接及订阅通知
-    kConnected, // 通知已订阅
-    kError, // 操作失败，可重新扫描
+    kIdle, // Waiting to scan
+    kStarting, // Initializing BLE
+    kConnecting, // Connecting and subscribing to notifications
+    kConnected, // Notifications subscribed
+    kError, // Operation failed, can rescan
 };
 
 enum class Model : uint8_t {
@@ -27,10 +27,10 @@ enum class Model : uint8_t {
     kSmart1E, // Smart 1-E
     kHbtr002X, // HBTR002-X
     kHbtr003X, // HBTR003-X
-    kCount, // 机型数量，不用于持久化
+    kCount, // Number of models, not used for persistence
 };
 
-/** @brief 获取翻页器广播名称 */
+/** @brief Get the page turner advertising name */
 constexpr const char* ModelName(Model model) {
     switch (model) {
         case Model::kFree2: return "Free 2";
@@ -42,47 +42,47 @@ constexpr const char* ModelName(Model model) {
     }
 }
 
-/** @brief 判断机型是否已有可学习的翻页按键协议 */
+/** @brief Check whether the model already has a learnable page-turn key protocol */
 constexpr bool SupportsButtonLearning(Model model) {
     return model == Model::kFree2 || model == Model::kFree3R || model == Model::kSmart1E ||
         model == Model::kHbtr002X || model == Model::kHbtr003X;
 }
 
 struct Device {
-    char address[18] = {}; // 设备地址
-    Model model = Model::kFree2; // 扫描识别的型号
-    int8_t rssi = -127; // 最近扫描的信号强度
-    int saved_index = -1; // 对应已保存设备，-1 为未保存
+    char address[18] = {}; // Device address
+    Model model = Model::kFree2; // Model identified by scan
+    int8_t rssi = -127; // Signal strength from the latest scan
+    int saved_index = -1; // Corresponding saved device, -1 if not saved
 };
 
 struct SavedDevice {
-    char address[18] = {}; // 保存的设备身份地址
-    uint8_t keys[2] = {1, 2}; // 各功能绑定的输入编号，0 为未设置
-    Model model = Model::kFree2; // 保存的设备型号
-    bool nearby = false; // 最近扫描发现或当前已连接
-    int8_t rssi = -127; // 最近扫描的信号强度
+    char address[18] = {}; // Saved device identity address
+    uint8_t keys[2] = {1, 2}; // Input number bound to each function, 0 if not set
+    Model model = Model::kFree2; // Saved device model
+    bool nearby = false; // Found in the latest scan or currently connected
+    int8_t rssi = -127; // Signal strength from the latest scan
 };
 
 struct Snapshot {
-    State state = State::kIdle; // 当前连接状态
-    bool enabled = false; // 自动连接开关，手动连接成功后保持开启
-    bool scanning = false; // 扫描独立于连接，可在已连接时刷新附近设备
-    bool searching = false; // 正在进行限时自动连接
-    bool timed_out = false; // 自动连接超时并关闭
-    bool binding_pending = false; // 按键绑定正在保存
-    bool operation_failed = false; // 最近的绑定保存失败
-    char target_address[18] = {}; // 当前连接或正在连接的设备地址
-    Model target_model = Model::kFree2; // 当前连接或正在连接的型号
-    Device devices[kMaxDevices]; // 有界扫描结果
-    int count = 0; // 扫描结果数量
-    uint32_t revision = 0; // 状态变化序号
-    std::shared_ptr<const std::vector<SavedDevice>> saved; // 按状态变化发布的不可变设备列表
-    int saved_count = 0; // 已保存设备数量
-    int active_saved = -1; // 当前已连接设备的保存索引
-    bool learning = false; // 学习期间隔离业务输入
-    uint8_t learned_key = 0; // 最近识别的输入编号
+    State state = State::kIdle; // Current connection state
+    bool enabled = false; // Auto-connect switch, stays on after a successful manual connection
+    bool scanning = false; // Scan is independent of connection, nearby devices can be refreshed while connected
+    bool searching = false; // Time-limited auto-connect in progress
+    bool timed_out = false; // Auto-connect timed out and was turned off
+    bool binding_pending = false; // Key bindings being saved
+    bool operation_failed = false; // Last binding save failed
+    char target_address[18] = {}; // Address of the device currently connected or connecting
+    Model target_model = Model::kFree2; // Model currently connected or connecting
+    Device devices[kMaxDevices]; // Bounded scan results
+    int count = 0; // Number of scan results
+    uint32_t revision = 0; // State change sequence number
+    std::shared_ptr<const std::vector<SavedDevice>> saved; // Immutable device list published on state change
+    int saved_count = 0; // Number of saved devices
+    int active_saved = -1; // Saved index of the currently connected device
+    bool learning = false; // Isolate business input during learning
+    uint8_t learned_key = 0; // Most recently identified input number
 
-    /** @brief 获取当前快照持有的已保存设备列表 */
+    /** @brief Get the saved device list held by the current snapshot */
     const std::vector<SavedDevice>& Saved() const {
         static const std::vector<SavedDevice> empty;
         return saved ? *saved : empty;
@@ -90,37 +90,37 @@ struct Snapshot {
 };
 
 enum class KeyPhase : uint8_t {
-    kClick, // 短按
-    kCancel, // 取消未完成输入
+    kClick, // Short press
+    kCancel, // Cancel unfinished input
 };
-using CommandHandler = void (*)(Action action, KeyPhase phase); // BLE 线程回调，不得同步操作 UI
+using CommandHandler = void (*)(Action action, KeyPhase phase); // BLE thread callback, must not operate the UI synchronously
 
-/** @brief 初始化翻页输入回调并加载持久化设置，不启动扫描 */
+/** @brief Initialize the page-turn input callback and load persisted settings, without starting a scan */
 void Init(CommandHandler handler);
-/** @brief 处理限时自动连接；由现有 UI 轮询调用，不阻塞 */
+/** @brief Handle time-limited auto-connect; called by existing UI polling, non-blocking */
 void Poll();
-/** @brief 设置自动连接开关；关闭后在后台完整释放 BLE 协议栈并保存设置，再次开启时重新初始化 */
+/** @brief Set the auto-connect switch; when off, fully release the BLE stack in the background and save the setting, re-initialize when turned on again */
 bool SetEnabled(bool enabled);
-/** @brief 进入待机暂停蓝牙活动，退出待机按原开关重新搜索 */
+/** @brief Pause Bluetooth activity on entering standby, search again per the original switch on exiting standby */
 void SetStandby(bool standby);
-/** @brief 获取翻页器状态及扫描结果的副本 */
+/** @brief Get a copy of the page turner state and scan results */
 Snapshot GetSnapshot();
-/** @brief 异步扫描可识别翻页器；后台刷新保留上一轮结果，完成后移除未发现设备 */
+/** @brief Asynchronously scan for recognizable page turners; background refresh keeps the previous results and removes undiscovered devices when done */
 bool Scan(CommandHandler handler, bool keep_results = false);
-/** @brief 取消设备管理扫描；自动连接已关闭时，退出扫描后在后台释放 BLE 协议栈 */
+/** @brief Cancel the device management scan; if auto-connect is off, release the BLE stack in the background after the scan exits */
 void StopScan();
-/** @brief 按地址异步连接扫描列表中的设备，避免后台刷新导致条目索引变化 */
+/** @brief Asynchronously connect a device from the scan list by address, so background refresh cannot shift entry indices */
 bool Connect(const char* address);
-/** @brief 按地址异步连接已保存设备，无需重新扫描 */
+/** @brief Asynchronously connect a saved device by address, no rescan needed */
 bool ConnectSaved(const char* address);
-/** @brief 按地址异步忘记设备、配对密钥及按键配置；活动连接将断开 */
+/** @brief Asynchronously forget a device, its pairing keys and key config by address; an active connection will be disconnected */
 bool Forget(const char* address);
-/** @brief 开始或结束当前连接的按键学习，开始时清除上次识别结果 */
+/** @brief Start or end key learning for the current connection; clears the last identified result on start */
 bool SetLearning(bool enabled);
-/** @brief 保存指定功能的输入编号；上一页与下一页互斥 */
+/** @brief Save the input number for the given function; previous page and next page are mutually exclusive */
 bool Bind(Action action, uint8_t key);
-/** @brief 异步取消扫描、连接或断开当前设备 */
+/** @brief Asynchronously cancel scan, connect, or disconnect the current device */
 void Disconnect();
-/** @brief 浅睡前停止 BLE 并释放协议栈；须从非 UI、非 BLE 任务调用，失败时应推迟浅睡 */
+/** @brief Stop BLE and release the stack before light sleep; must be called from a non-UI, non-BLE task, light sleep should be deferred on failure */
 bool PrepareSleep();
 } // namespace BlePageTurner

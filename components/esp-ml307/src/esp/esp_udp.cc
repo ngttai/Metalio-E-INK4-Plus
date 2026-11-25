@@ -24,7 +24,7 @@ EspUdp::~EspUdp() {
 }
 
 bool EspUdp::Connect(const std::string& host, int port) {
-    // 确保先断开已有连接
+    // Make sure any existing connection is closed first
     if (connected_) {
         Disconnect();
     }

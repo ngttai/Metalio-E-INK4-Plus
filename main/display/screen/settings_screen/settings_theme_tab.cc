@@ -7,9 +7,9 @@
 #include "settings_common.h"
 
 struct SettingsThemeOption {
-    int style; // 卡片样式枚举
-    const char* (*title)(); // 选项标题
-    const char* (*current_text)(); // 当前选中文案
+    int style; // Card style enum
+    const char* (*title)(); // Option title
+    const char* (*current_text)(); // Currently selected text
 };
 
 static const char* ThemeTitleWhite() {
@@ -53,8 +53,8 @@ static constexpr SettingsThemeOption kThemeOptions[] = {
 static constexpr int kThemeOptionCount = sizeof(kThemeOptions) / sizeof(kThemeOptions[0]);
 
 struct SettingsThemeUi {
-    lv_obj_t* btns[kThemeOptionCount] = {}; // 选项按钮
-    lv_obj_t* current_lbl = nullptr; // 当前主题文案
+    lv_obj_t* btns[kThemeOptionCount] = {}; // Option buttons
+    lv_obj_t* current_lbl = nullptr; // Current theme text
 };
 
 static SettingsThemeUi s_ui;

@@ -73,7 +73,7 @@ bool Ml307Tcp::Connect(const std::string& host, int port) {
     // Clear bits
     xEventGroupClearBits(event_group_handle_, ML307_TCP_CONNECTED | ML307_TCP_DISCONNECTED | ML307_TCP_ERROR);
 
-    // 检查这个 id 是否已经连接
+    // Check whether this id is already connected
     std::string command = "AT+MIPSTATE=" + std::to_string(tcp_id_);
     at_uart_->SendCommand(command);
     auto bits = xEventGroupWaitBits(event_group_handle_, ML307_TCP_INITIALIZED, pdTRUE, pdFALSE, pdMS_TO_TICKS(TCP_CONNECT_TIMEOUT_MS));
@@ -82,29 +82,29 @@ bool Ml307Tcp::Connect(const std::string& host, int port) {
         return false;
     }
 
-    // 断开之前的连接
+    // Disconnect the previous connection
     if (instance_active_) {
         command = "AT+MIPCLOSE=" + std::to_string(tcp_id_);
         if (at_uart_->SendCommand(command)) {
-            // 等待断开完成
+            // Wait for disconnect to complete
             xEventGroupWaitBits(event_group_handle_, ML307_TCP_DISCONNECTED, pdTRUE, pdFALSE, pdMS_TO_TICKS(TCP_CONNECT_TIMEOUT_MS));
         }
     }
 
-    // 配置SSL（子类可以重写）
+    // Configure SSL (subclasses may override)
     if (!ConfigureSsl(port)) {
         ESP_LOGE(TAG, "Failed to configure SSL");
         return false;
     }
 
-    // 使用 HEX 编码
+    // Use HEX encoding
     command = "AT+MIPCFG=\"encoding\"," + std::to_string(tcp_id_) + ",1,1";
     if (!at_uart_->SendCommand(command)) {
         ESP_LOGE(TAG, "Failed to set HEX encoding");
         return false;
     }
 
-    // 打开 TCP 连接
+    // Open TCP connection
     command = "AT+MIPOPEN=" + std::to_string(tcp_id_) + ",\"TCP\",\"" + host + "\"," + std::to_string(port) + ",,0";
     if (!at_uart_->SendCommand(command)) {
         last_error_ = at_uart_->GetCmeErrorCode();
@@ -112,7 +112,7 @@ bool Ml307Tcp::Connect(const std::string& host, int port) {
         return false;
     }
 
-    // 等待连接完成
+    // Wait for connection to complete
     bits = xEventGroupWaitBits(event_group_handle_, ML307_TCP_CONNECTED | ML307_TCP_ERROR, pdTRUE, pdFALSE, TCP_CONNECT_TIMEOUT_MS / portTICK_PERIOD_MS);
     if (bits & ML307_TCP_ERROR) {
 
@@ -157,14 +157,14 @@ int Ml307Tcp::Send(const std::string& data) {
         return -1;
     }
 
-    // 在循环外预先分配command
+    // Preallocate command outside the loop
     std::string command;
-    command.reserve(32 + MAX_PACKET_SIZE * 2);  // 预分配最大可能需要的空间
+    command.reserve(32 + MAX_PACKET_SIZE * 2);  // Preallocate the maximum space that may be needed
 
     while (total_sent < data.size()) {
         size_t chunk_size = std::min(data.size() - total_sent, MAX_PACKET_SIZE);
         
-        // 重置command并构建新的命令，利用预分配的容量
+        // Reset command and build the new command, reusing the preallocated capacity
         command.clear();
         command += "AT+MIPSEND=";
         command += std::to_string(tcp_id_);
@@ -172,17 +172,17 @@ int Ml307Tcp::Send(const std::string& data) {
         command += std::to_string(chunk_size);
         command += ",";
         
-        // 直接在command字符串上进行十六进制编码
+        // Hex-encode directly into the command string
         at_uart_->EncodeHexAppend(command, data.data() + total_sent, chunk_size);
         command += "\r\n";
         
-        // 根据波特率和命令长度动态计算超时：传输时间(10位/字节) + 处理余量
+        // Compute timeout dynamically from baud rate and command length: transfer time (10 bits/byte) + processing margin
         int baud = at_uart_->GetBaudRate();
         if (baud <= 0) baud = 115200;
         size_t bytes_to_tx = command.size();
-        // 发送位数≈字节*10（1起始+8数据+1停止），转毫秒
+        // Bits sent ~= bytes*10 (1 start + 8 data + 1 stop), converted to ms
         uint32_t tx_time_ms = static_cast<uint32_t>((bytes_to_tx * 10ULL * 1000ULL) / static_cast<uint32_t>(baud));
-        uint32_t timeout_ms = tx_time_ms + 100; // 余量
+        uint32_t timeout_ms = tx_time_ms + 100; // Margin
 
         if (!at_uart_->SendCommand(command, timeout_ms, false)) {
             ESP_LOGE(TAG, "Failed to send data chunk");

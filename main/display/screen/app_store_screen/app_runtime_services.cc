@@ -240,8 +240,8 @@ void* Container(void* parent, int x, int y, int width, int height, int scroll_y)
     return object;
 }
 struct InputCallback {
-    xz_app_click_t callback; // 应用输入确认回调
-    void* context; // 应用确认数据
+    xz_app_click_t callback; // App input confirm callback
+    void* context; // App confirm data
 };
 void* Input(void* parent, int x, int y, int width, int height, const char* text, uint32_t max_chars,
             xz_app_click_t submit, void* context) {
@@ -276,8 +276,8 @@ int GetText(void* widget, char* buffer, uint32_t capacity) {
     return static_cast<int>(length);
 }
 struct KeyboardBinding {
-    State* state; // 键盘所属运行环境
-    lv_obj_t* input; // 输入框被删除时置空
+    State* state; // Runtime environment that owns the keyboard
+    lv_obj_t* input; // Set to null when the input box is deleted
 };
 void InputDeleted(lv_event_t* event) {
     static_cast<KeyboardBinding*>(lv_event_get_user_data(event))->input = nullptr;
@@ -426,7 +426,7 @@ int Draw(void* widget, const xz_app_draw_t* commands, uint32_t count) {
         if (lv_event_dsc_get_cb(lv_obj_get_event_dsc(object, i)) == DrawingEvent) matched = true;
     }
     if (!matched) return XZ_APP_ERR_INVALID;
-    // LVGL 延迟计算坐标；首次提交绘图前必须落实创建时设置的尺寸。
+    // LVGL computes coordinates lazily; the size set at creation must be applied before the first draw submission.
     lv_obj_update_layout(object);
     auto* data = static_cast<Drawing*>(lv_obj_get_user_data(object));
     for (uint32_t i = 0; i < count; ++i) {
@@ -511,7 +511,7 @@ void UpdateForeground(State& state) {
     AppAudioSetForeground(state.audio, active && !state.closing);
     AppRecordForeground(state.recorder, active && !state.closing);
     const bool sample = active && state.acceleration_requested;
-    // 休眠入口会清除驱动订阅，因此唤醒后重复应用启用请求。
+    // The sleep entry clears driver subscriptions, so the app's enable requests are reapplied after wake.
     if (sample || state.acceleration_running) MetalioAccel_SetAppTracking(sample);
     state.acceleration_running = sample;
 }

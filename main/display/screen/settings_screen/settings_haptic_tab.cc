@@ -7,15 +7,15 @@
 #include "settings_common.h"
 
 struct SettingsHapticOption {
-    bool enabled; // 是否开启震动
-    const char* (*title)(); // 选项标题
-    const char* (*current_text)(); // 当前选中文案
+    bool enabled; // Whether vibration is enabled
+    const char* (*title)(); // Option title
+    const char* (*current_text)(); // Currently selected text
 };
 
 struct SettingsHapticIntensityOption {
-    int intensity; // 0 弱 / 1 中 / 2 强
-    const char* (*title)(); // 选项标题
-    const char* (*current_text)(); // 当前选中文案
+    int intensity; // 0 weak / 1 medium / 2 strong
+    const char* (*title)(); // Option title
+    const char* (*current_text)(); // Currently selected text
 };
 
 static const char* HapticTitleOn() { return Lang::Strings::SETTINGS_HAPTIC_ON; }
@@ -45,10 +45,10 @@ static constexpr int kIntensityOptionCount =
     sizeof(kIntensityOptions) / sizeof(kIntensityOptions[0]);
 
 struct SettingsHapticUi {
-    lv_obj_t* btns[kOptionCount] = {}; // 开关选项按钮
-    lv_obj_t* intensity_btns[kIntensityOptionCount] = {}; // 强度选项按钮
-    lv_obj_t* current_lbl = nullptr; // 当前开关文案
-    lv_obj_t* intensity_lbl = nullptr; // 当前强度文案
+    lv_obj_t* btns[kOptionCount] = {}; // Switch option buttons
+    lv_obj_t* intensity_btns[kIntensityOptionCount] = {}; // Strength option buttons
+    lv_obj_t* current_lbl = nullptr; // Current switch text
+    lv_obj_t* intensity_lbl = nullptr; // Current strength text
 };
 
 static SettingsHapticUi s_ui;
@@ -103,7 +103,7 @@ static void OnOptionClicked(lv_event_t* e) {
     }
     HapticSetEnabled(enable);
     RefreshOptions();
-    // 关→开时 AttachClick 仍读到旧值不会震，此处补一次确认反馈
+    // On off -> on, AttachClick still reads the old value and does not vibrate, so give one confirmation feedback here
     if (enable) {
         HapticPulseIfEnabled();
     }

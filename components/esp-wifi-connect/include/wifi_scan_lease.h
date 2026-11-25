@@ -2,14 +2,14 @@
 #define WIFI_SCAN_LEASE_H_
 
 /**
- * 主动扫网结果租约（全机唯一协作点）。
+ * Active scan result lease (the single system-wide coordination point).
  *
- * ESP-IDF：同一次 WIFI_EVENT_SCAN_DONE 的 AP 表只能被 esp_wifi_scan_get_ap_records 取走一次。
- * WifiStation 等消费者在 IsHeld() 时必须跳过取表，把结果留给租约持有者；
- * 跳过时仍应自行维护各自的扫网定时器，避免租约期间断档。
+ * ESP-IDF: the AP table of a given WIFI_EVENT_SCAN_DONE can be taken only once by esp_wifi_scan_get_ap_records.
+ * Consumers such as WifiStation must skip fetching the table while IsHeld(), leaving the results to the lease holder;
+ * when skipping they should still maintain their own scan timers to avoid gaps during the lease.
  *
- * 持有方（如产测独立扫网）须保证：TryAcquire → scan_stop → scan_start → 在 handler 内取表 → Release。
- * 任意失败路径都要 Release，禁止跨模块长期占租约。
+ * The holder (e.g. factory-test standalone scan) must ensure: TryAcquire -> scan_stop -> scan_start -> fetch table in handler -> Release.
+ * Release on every failure path; holding the lease long-term across modules is forbidden.
  */
 namespace WifiScanLease {
 

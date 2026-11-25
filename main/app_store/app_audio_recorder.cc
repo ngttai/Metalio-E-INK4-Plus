@@ -32,17 +32,17 @@
 static constexpr const char* kRecordTag = "AppRecord";
 
 struct AppAudioRecorder {
-    std::string directory; // 已校验的应用私有数据目录
-    std::string pending; // 对应工作目录中的临时文件
-    std::string relative; // 产品 SD 根目录下的正式文件相对路径
-    std::atomic<bool> closed {false}; // 关闭后不再接纳请求，后台完成收尾
-    std::atomic<bool> foreground {false}; // 宿主前台状态
-    std::atomic<bool> busy {true}; // 包含启动时的旧文件探测
-    std::atomic<bool> start {false}; // UI 提交的启动请求
-    std::atomic<bool> stop {false}; // 停止并保存请求
-    std::atomic<bool> paused {false}; // 暂停写入
-    std::mutex mutex; // 保护状态快照
-    xz_app_record_status_t status {}; // 不持有应用内存
+    std::string directory; // Validated app private data directory
+    std::string pending; // Corresponding temporary file in the working directory
+    std::string relative; // Final file relative path under the product SD root
+    std::atomic<bool> closed {false}; // After close, no more requests are accepted; the background finishes cleanup
+    std::atomic<bool> foreground {false}; // Host foreground state
+    std::atomic<bool> busy {true}; // Includes probing for old files at startup
+    std::atomic<bool> start {false}; // Start request submitted by the UI
+    std::atomic<bool> stop {false}; // Stop-and-save request
+    std::atomic<bool> paused {false}; // Pause writing
+    std::mutex mutex; // Protects the state snapshot
+    xz_app_record_status_t status {}; // Holds no app memory
 };
 
 static void AppRecordState(AppAudioRecorder& r, uint32_t state, int result = XZ_APP_OK) {
@@ -63,7 +63,7 @@ static bool AppRecordDirectory(const std::string& path) {
 }
 
 struct AppRecordFileSource {
-    FILE* file; // 当前任务持有的文件
+    FILE* file; // File held by the current task
 };
 static bool AppRecordRead(void* context, uint64_t offset, void* data, size_t size) {
     auto* source = static_cast<AppRecordFileSource*>(context);
@@ -81,7 +81,7 @@ static void AppRecordProbe(AppAudioRecorder& r) {
     const std::string path = std::string(SD_APP_ROOT) + "/" + r.relative;
     struct stat st {};
     const std::string backup = path + ".cloud-backup";
-    // 沿用现有覆盖事务的恢复备份；目标存在时不擅自删除备份。
+    // Reuse the recovery backup of the existing overwrite transaction; do not delete the backup on our own when the target exists.
     if (stat(path.c_str(), &st) != 0 && errno == ENOENT && stat(backup.c_str(), &st) == 0 &&
         rename(backup.c_str(), path.c_str()) != 0) {
         ESP_LOGE(kRecordTag, "operation=probe stage=restore result=failed errno=%d", errno);
@@ -120,7 +120,7 @@ static int AppRecordAcquire(AppAudioRecorder& r) {
         result.store(Application::GetInstance().AcquireLocalRecording(&r) ? 1 : -1);
     }, Application::TaskDomain::Audio);
     if (!queued) return XZ_APP_ERR_BUSY;
-    // NVS 读取必须使用内部 RAM 栈；投递后等待回调完成，防止悬空引用。
+    // NVS reads must use an internal RAM stack; after posting, wait for the callback to finish to prevent dangling references.
     while (!result.load()) vTaskDelay(pdMS_TO_TICKS(10));
     return result.load() == 1 ? XZ_APP_OK : XZ_APP_ERR_BUSY;
 }

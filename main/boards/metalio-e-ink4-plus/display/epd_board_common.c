@@ -41,13 +41,13 @@ static adc_cali_handle_t adc_cali_handle = NULL;
 
 void epd_board_temperature_init_v2()
 {
-    // 配置 ADC1 unit
+    // Configure ADC1 unit
     adc_oneshot_unit_init_cfg_t init_config = {
         .unit_id = ADC_UNIT_1,
     };
     adc_oneshot_new_unit(&init_config, &adc_handle);
 
-    // 配置通道
+    // Configure channel
     adc_oneshot_chan_cfg_t config = {
         .atten = ADC_ATTEN_DB_6,
         .bitwidth = ADC_BITWIDTH_DEFAULT,
@@ -98,10 +98,10 @@ float epd_board_ambient_temperature_v2()
     if (adc_cali_handle) {
         adc_cali_raw_to_voltage(adc_cali_handle, value, &voltage_mv);
     } else {
-        // 无校准则手工转换
+        // Convert manually when no calibration
         voltage_mv = value * 1100 / 4095;
     }
 
-    // TMP36 格式 普通温度传感器
+    // TMP36 format, generic temperature sensor
     return (voltage_mv - 500) / 10.0f;
 }

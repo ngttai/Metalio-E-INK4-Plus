@@ -49,7 +49,7 @@ SsidManager::ReadResult Read(std::string& text) {
                 ESP_LOGE(TAG, "SD config backup invalid: not_regular_file");
                 return Result::Error;
             }
-            // 恢复在 FAT 两次 rename 之间断电留下的旧文件。
+            // Recover old files left by a power loss between the two FAT renames.
             if (rename(kBackup, SD_PATH_WIFI_CONFIG) != 0) {
                 Fail("SD->NVS", "recover_backup");
                 return Result::Error;

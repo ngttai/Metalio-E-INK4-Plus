@@ -135,7 +135,7 @@ bool Ec801EMqtt::Connect(const std::string broker_address, int broker_port, cons
         const char* message = error_code_ < 6 ? error_code_str[error_code_] : "Unknown error";
         ESP_LOGE(TAG, "Failed to open MQTT connection: %s", message);
 
-        if (error_code_ == 2) { // MQTT 标识符被占用
+        if (error_code_ == 2) { // MQTT identifier is in use
             at_uart_->SendCommand(std::string("AT+QMTDISC=") + std::to_string(mqtt_id_));
             bits = xEventGroupWaitBits(event_group_handle_, EC801E_MQTT_DISCONNECTED_EVENT, pdTRUE, pdFALSE, pdMS_TO_TICKS(EC801E_MQTT_CONNECT_TIMEOUT_MS));
             if (!(bits & EC801E_MQTT_DISCONNECTED_EVENT)) {
@@ -157,7 +157,7 @@ bool Ec801EMqtt::Connect(const std::string broker_address, int broker_port, cons
         return false;
     }
 
-    // 等待连接完成
+    // Wait for connection to complete
     bits = xEventGroupWaitBits(event_group_handle_, EC801E_MQTT_CONNECTED_EVENT | EC801E_MQTT_DISCONNECTED_EVENT, pdTRUE, pdFALSE, pdMS_TO_TICKS(EC801E_MQTT_CONNECT_TIMEOUT_MS));
     if (bits & EC801E_MQTT_DISCONNECTED_EVENT) {
         const char* error_code_str[] = {

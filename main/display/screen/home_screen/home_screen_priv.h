@@ -10,15 +10,15 @@
 
 #include <lvgl.h>
 
-// 下列 px 源值对齐 397 home_screen.cc，经 UiSx/UiSy 映射到 470 可绘区
-// 顶栏高度一律用 ScreenCreateStatusBar，勿另设 HOME_STATUS_BAR_H
+// The px source values below match 397 home_screen.cc, mapped to the 470 drawable area via UiSx/UiSy
+// Top bar height always comes from ScreenCreateStatusBar; don't define a separate HOME_STATUS_BAR_H
 constexpr lv_coord_t HOME_APPS_PAD_TOP = UiSy(16);
 constexpr lv_coord_t HOME_APPS_PAD_BOT = UiSy(16);
 constexpr lv_coord_t HOME_APPS_LIFT = UiSy(48);
 constexpr lv_coord_t HOME_APP_CARD_MARGIN_H = UiSx(38);
 constexpr lv_coord_t HOME_APP_CARD_GAP_COL = UiSx(28);
 constexpr lv_coord_t HOME_APP_CARD_GAP_ROW = UiSy(41);
-// 三列铺满可绘宽（与 397 上 38/116/28 铺满 480 同构）
+// Three columns fill the drawable width (same structure as 38/116/28 filling 480 on 397)
 static inline lv_coord_t HomeAppCardWidth() {
     return (DisplayUiContentW() - 2 * HOME_APP_CARD_MARGIN_H - 2 * HOME_APP_CARD_GAP_COL) / 3;
 }
@@ -27,7 +27,7 @@ constexpr lv_coord_t HOME_APP_CARD_ICON_PAD_TOP = UiSy(10);
 constexpr lv_coord_t HOME_APP_CARD_NAME_PAD_BOT = UiSy(10);
 constexpr lv_coord_t HOME_APP_CARD_BORDER_W = UiSx(4);
 constexpr lv_coord_t HOME_PAGE_INDICATOR_H = UiSy(36);
-#define HOME_APPS_VISIBLE_ROWS 2 // 每页 3 列 × 2 行
+#define HOME_APPS_VISIBLE_ROWS 2 // 3 columns x 2 rows per page
 #define HOME_SLASH_ROWS 3
 constexpr lv_coord_t HOME_SLASH_SIDE_PAD = UiSx(16);
 constexpr lv_coord_t HOME_SLASH_ROW_GAP = UiSy(10);
@@ -41,7 +41,7 @@ constexpr lv_coord_t HOME_SLASH_PAD_COL = UiSx(14);
 constexpr lv_coord_t HOME_SLASH_NAME_NUDGE_R = UiSx(12);
 constexpr lv_coord_t HOME_SLASH_BORDER_W = UiSx(4);
 constexpr lv_coord_t HOME_SLASH_ROW_MIN_H = UiSy(110);
-#define HOME_APP_CARD_STYLE_DEFAULT HomeScreen::kCardStyleBorder // 默认首页主题：黑色描边
+#define HOME_APP_CARD_STYLE_DEFAULT HomeScreen::kCardStyleBorder // Default home theme: black outline
 
 constexpr const char* TAG = "HomeScreen";
 constexpr const char* kScreenId = "home";
@@ -63,9 +63,9 @@ struct AppEntry {
     const char* icon_path;
     const char* (*name)();
     lv_obj_t* (*create)();
-    std::string installed_id; // 已安装应用 ID；内置应用为空
-    std::string installed_name; // 已安装应用中文名
-    std::string installed_name_en; // 已安装应用英文名
+    std::string installed_id; // Installed app ID; empty for built-in apps
+    std::string installed_name; // Installed app Chinese name
+    std::string installed_name_en; // Installed app English name
 };
 
 extern uint8_t Home_gray_dither_l8[kDitherW * kDitherH];
@@ -75,7 +75,7 @@ extern std::vector<AppEntry> kApps;
 extern std::vector<AppEntry> kSlashApps;
 extern int kTotalApps;
 extern int kSlashAppCount;
-/** @brief 按当前语言获取内置或已安装应用名 */
+/** @brief Get built-in or installed app name for the current language */
 const char* Home_AppLabel(const AppEntry& entry);
 extern lv_obj_t* Home_apps;
 extern lv_obj_t* Home_page_lbl;
@@ -86,29 +86,29 @@ extern lv_coord_t Home_slash_apps_h;
 extern int Home_card_style;
 extern bool Home_card_style_ready;
 
-/** @brief 灰网点纹理图 */
+/** @brief Gray halftone texture image */
 const lv_image_dsc_t* Home_GrayDitherImg();
-/** @brief 按样式设置应用卡片外观 */
+/** @brief Set app card appearance by style */
 void Home_ApplyCardStyle(lv_obj_t* cell, int style);
-/** @brief 应用名：清单 */
+/** @brief App name: Checklist */
 const char* Home_AppNameTask();
-/** @brief 应用名：百问 */
+/** @brief App name: Baiwen */
 const char* Home_AppNameAssistant();
-/** @brief 应用名：书库 */
+/** @brief App name: Library */
 const char* Home_AppNameBook();
-/** @brief 应用名：壁纸 */
+/** @brief App name: Wallpaper */
 const char* Home_AppNameWallpaper();
-/** @brief 应用名：云端 */
+/** @brief App name: Cloud */
 const char* Home_AppNameCloud();
-/** @brief 应用名：设置 */
+/** @brief App name: Settings */
 const char* Home_AppNameSettings();
-/** @brief 创建经典布局应用格 */
+/** @brief Create classic-layout app cell */
 lv_obj_t* Home_CreateAppCell(lv_obj_t* parent, const AppEntry& entry, int card_style);
-/** @brief 创建斜切布局应用格 */
+/** @brief Create slash-layout app cell */
 void Home_CreateSlashAppCell(lv_obj_t* row, const AppEntry& entry, int row_i, int col, lv_coord_t row_h,
                              lv_coord_t cell_w);
-/** @brief 填充斜切布局应用页 */
+/** @brief Fill slash-layout app page */
 void Home_FillSlashAppsPage();
 
-/** @brief 返回内置或已安装应用的图标，可指定主题后备资源 */
+/** @brief Return icon of a built-in or installed app; a theme fallback resource can be specified */
 const void* Home_AppIcon(const AppEntry& entry, const char* fallback = nullptr);

@@ -182,7 +182,7 @@ public:
     std::string GetImei();
     std::string GetImsi();
     std::string GetIccid();
-    /** @brief 返回开机联网已缓存的 ICCID，不发送 AT */
+    /** @brief Return the ICCID cached during boot network attach, without sending AT */
     std::string CachedIccid() const { return iccid_; }
     std::string GetCarrierName();
     std::string GetModuleRevision();
@@ -335,7 +335,7 @@ private:
 
     // Configuration
     Config config_;
-    // ISR 只读此副本（对象在堆/DRAM）；勿在 ISR 里读 config_
+    // ISR reads only this copy (object in heap/DRAM); do not read config_ in the ISR
     gpio_num_t srdy_pin_isr_ = GPIO_NUM_NC;
     int detect_baud_rate_ = 0;
 
@@ -354,7 +354,7 @@ private:
     UartUhci uart_uhci_;
 
     // Frame reassembly buffer for incomplete frames
-    // 用于不完整帧的重组缓冲区
+    // Reassembly buffer for incomplete frames
     static constexpr size_t kMaxFrameSize = 1600;
     uint8_t* reassembly_buffer_ = nullptr;
     size_t reassembly_size_ = 0;

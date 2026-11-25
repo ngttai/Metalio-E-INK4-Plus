@@ -10,14 +10,14 @@
 
 static constexpr const char* TAG = "VkPageRepeat";
 static constexpr int kPagesPerSec = 10;
-/** 轮询步长：对齐「满整秒」即可，不必 1Hz */
+/** Polling step: aligning to "full seconds" is enough, 1Hz is not required */
 static constexpr uint64_t kPollIntervalUs = 100000;
 static constexpr uint64_t kStepIntervalUs = 1000000;
 
 static std::atomic<int> s_dir{0}; // -1 / +1
 static std::atomic<VkPageRepeatStepFn> s_step{nullptr};
-static std::atomic<int64_t> s_press_anchor_us{0}; // 手指按下时刻（TryStart 时刻回推门槛）
-static std::atomic<int> s_applied_steps{0};      // 已应用的「整秒」档位数
+static std::atomic<int64_t> s_press_anchor_us{0}; // Finger press time (TryStart time minus the threshold)
+static std::atomic<int> s_applied_steps{0};      // Number of applied "whole second" steps
 static esp_timer_handle_t s_timer = nullptr;
 
 static void StopLocked() {
@@ -99,7 +99,7 @@ extern "C" bool VkPageRepeatTryStart(const char* key, VkPageRepeatStepFn step) {
     if (!EnsureTimer()) {
         return true;
     }
-    // TryStart 在长按门槛触发：回推门槛，使满 1s（自按下）才首次 ±10
+    // TryStart fires at the long-press threshold: subtract the threshold so the first +-10 happens only after a full 1s (since press)
     const int64_t now = esp_timer_get_time();
     const int64_t anchor = now - static_cast<int64_t>(kBootLongPressMs) * 1000;
     s_dir.store(dir, std::memory_order_release);

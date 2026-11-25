@@ -7,47 +7,47 @@
 #include <new>
 
 namespace {
-enum class KbMode : uint8_t { kEn = 0, kSym = 1, kMore = 2 }; // 英文、数字符号、扩展符号
-constexpr int kKbCols = 10; // 每行键位上限
-constexpr int kKbRows = 4; // 固定四行
-constexpr int kKbKeysCap = kKbCols * kKbRows; // 键位容量
-constexpr lv_coord_t kKbGap = UiSx(7); // 按键间距
+enum class KbMode : uint8_t { kEn = 0, kSym = 1, kMore = 2 }; // English, digits/symbols, extended symbols
+constexpr int kKbCols = 10; // Max keys per row
+constexpr int kKbRows = 4; // Fixed four rows
+constexpr int kKbKeysCap = kKbCols * kKbRows; // Key capacity
+constexpr lv_coord_t kKbGap = UiSx(7); // Key spacing
 
 enum class KbAction : uint8_t {
-    kChar = 0, // 输入字符
-    kBackspace, // 删除末尾字符
-    kShift, // 切换大小写
-    kModeEn, // 切换英文
-    kModeSym, // 切换数字与常用符号
-    kModeMore, // 切换扩展符号
-    kConfirm, // 确认当前输入
-    kSpace, // 输入空格
-    kEmpty, // 不创建按键
+    kChar = 0, // Input a character
+    kBackspace, // Delete the last character
+    kShift, // Toggle case
+    kModeEn, // Switch to English
+    kModeSym, // Switch to digits and common symbols
+    kModeMore, // Switch to extended symbols
+    kConfirm, // Confirm the current input
+    kSpace, // Input a space
+    kEmpty, // Do not create a key
 };
 
 struct KbKeyDesc {
-    const char* label = nullptr;  // 显示
-    KbAction action = KbAction::kChar; // 按键动作
+    const char* label = nullptr;  // Display
+    KbAction action = KbAction::kChar; // Key action
 };
 
 struct KeyFeedback {
-    uint32_t tick = 0; // 按下时间。
-    uint32_t sequence = 0; // 按下时的落墨序号。
+    uint32_t tick = 0; // Press time.
+    uint32_t sequence = 0; // Ink sequence number at press time.
 };
 void Strip(lv_obj_t* obj) {
     lv_obj_remove_style_all(obj);
     lv_obj_clear_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
 }
 struct Keyboard {
-    lv_obj_t* root = nullptr; // 键盘容器。
-    lv_obj_t* keys[kKbKeysCap] = {}; // 按键对象。
-    KbMode mode = KbMode::kEn; // 当前字符布局。
-    bool upper = false; // 大写状态。
-    lv_timer_t* timer = nullptr; // 按下反馈计时器。
-    KeyFeedback key_feedback[kKbKeysCap]; // 各键落墨状态。
-    KbAction pending_action = KbAction::kEmpty; // 待反馈完成的操作。
-    ScreenKeyboardCallback callback = nullptr; // 输入事件回调。
-    void* context = nullptr; // 调用方上下文。
+    lv_obj_t* root = nullptr; // Keyboard container.
+    lv_obj_t* keys[kKbKeysCap] = {}; // Key objects.
+    KbMode mode = KbMode::kEn; // Current character layout.
+    bool upper = false; // Uppercase state.
+    lv_timer_t* timer = nullptr; // Press feedback timer.
+    KeyFeedback key_feedback[kKbKeysCap]; // Ink state of each key.
+    KbAction pending_action = KbAction::kEmpty; // Operation waiting for feedback to finish.
+    ScreenKeyboardCallback callback = nullptr; // Input event callback.
+    void* context = nullptr; // Caller context.
     void Stop();
     void Tick();
     void Feedback(lv_event_t* e);
@@ -80,7 +80,7 @@ void Keyboard::Tick() {
         lv_obj_t* key = keys[i];
         if (key == nullptr || !lv_obj_has_state(key, LV_STATE_USER_1)) continue;
         const auto& feedback = key_feedback[i];
-        // 每个键独立等待自身灰底落墨，不受后续按键计时或刷新忙状态影响。
+        // Each key waits independently for its own gray background to settle, unaffected by later key timers or refresh-busy state.
         if (lv_obj_has_state(key, LV_STATE_PRESSED) ||
             lv_tick_elaps(feedback.tick) < 30 ||
             static_cast<int32_t>(stats.completed - feedback.sequence) <= 0) {
@@ -112,7 +112,7 @@ void Keyboard::Feedback(lv_event_t* e) {
 }
 
 const lv_image_dsc_t* Keyboard::PressedImage() {
-    // 仅使用黑白像素合成 25% 灰度，保持 DU 刷新，不引入原生灰阶。
+    // Compose 25% gray from black and white pixels only, keeping DU refresh without native grayscale.
     static const uint8_t pixels[] = {
         0x00, 0xFF, 0x00, 0xFF,
         0xFF, 0xFF, 0xFF, 0xFF,
@@ -359,7 +359,7 @@ void Keyboard::Rebuild() {
         lv_obj_add_event_cb(btn, [](lv_event_t* e) { static_cast<Keyboard*>(lv_event_get_user_data(e))->Feedback(e); }, LV_EVENT_PRESSED, this);
         HapticAttachClick(btn);
         lv_obj_set_user_data(btn, reinterpret_cast<void*>(static_cast<uintptr_t>(d.action)));
-        // 输入键按下即上屏；切 英/符/大小写 仍 CLICKED，防止重建时销毁按中的键
+        // Input keys draw on press; switching English/symbols/case still uses CLICKED to avoid destroying the pressed key during rebuild
         if (d.action == KbAction::kChar || d.action == KbAction::kSpace ||
             d.action == KbAction::kBackspace) {
             lv_obj_add_event_cb(btn, [](lv_event_t* e) { static_cast<Keyboard*>(lv_event_get_user_data(e))->Pressed(e); }, LV_EVENT_PRESSED, this);
@@ -369,7 +369,7 @@ void Keyboard::Rebuild() {
             lv_obj_add_event_cb(btn, [](lv_event_t* e) { static_cast<Keyboard*>(lv_event_get_user_data(e))->Clicked(e); }, LV_EVENT_CLICKED, this);
         }
         if (d.action == KbAction::kBackspace) {
-            // 与电话拨号页一致：短按删一字，长按清空
+            // Same as the phone dial page: short press deletes one character, long press clears all
             lv_obj_add_event_cb(btn, [](lv_event_t* e) {
                 auto* kb = static_cast<Keyboard*>(lv_event_get_user_data(e));
                 kb->callback(ScreenKeyboardEvent::kClear, "", kb->context);

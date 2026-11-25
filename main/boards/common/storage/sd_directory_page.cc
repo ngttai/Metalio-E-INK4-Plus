@@ -124,7 +124,7 @@ void SdDirectoryPage::Remember(const Result& result) try {
     for (const auto& entry : result.entries) {
         bytes += entry.path.capacity() + entry.title.capacity() + 2;
     }
-    // 目录小对象可能使用内部 RAM，不能仅按 PSRAM 余量决定缓存量。
+    // Small directory objects may use internal RAM, so cache size cannot be decided by PSRAM headroom alone.
     const size_t free_internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     const size_t free_total = heap_caps_get_free_size(MALLOC_CAP_8BIT);
     const size_t budget = std::min<size_t>(64 * 1024, std::min(free_internal / 8, free_total / 16));
@@ -151,7 +151,7 @@ bool SdDirectoryPage::Poll(Result& result) {
         busy_.store(true);
         active_generation_ = generation_.load();
         pending_ = false;
-        // 壁纸预取可能解码缩略图，目录工作任务使用外部栈。
+        // Wallpaper prefetch may decode thumbnails; the directory worker task uses an external stack.
         if (xTaskCreatePinnedToCoreWithCaps(Worker, "sd_dir_page", 16 * 1024, this, tskIDLE_PRIORITY + 1, nullptr, 0,
                                             MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
             busy_.store(false);
@@ -202,7 +202,7 @@ bool SdDirectoryPage::Next(Entry& entry, bool& error) {
             ++root_;
             continue;
         }
-        // 无效文件很多时也要让出执行时间，并逐项检查取消。
+        // Yield execution time even with many invalid files, and check cancellation per entry.
         if ((++visited_ & 15u) == 0) {
             vTaskDelay(1);
         }
@@ -321,7 +321,7 @@ void SdDirectoryPage::Run(unsigned generation) {
         return;
     }
     vTaskPrioritySet(nullptr, tskIDLE_PRIORITY);
-    // 最多向前四页，时间和内存任一达到预算即结束；前台请求随时作废预取。
+    // At most four pages ahead; stop when either the time or memory budget is reached; foreground requests invalidate prefetch at any time.
     size_t page_bytes = sizeof(CachedPage) + result.entries.capacity() * sizeof(Entry);
     for (const auto& entry : result.entries) {
         page_bytes += entry.path.capacity() + entry.title.capacity() + 2;
@@ -362,7 +362,7 @@ void SdDirectoryPage::Run(unsigned generation) {
     if (total_.load() >= 0) {
         return;
     }
-    // 独立计数句柄不改变下一页游标；不读取 stat、元数据或文件内容。
+    // Separate counting handle does not change the next-page cursor; does not read stat, metadata or file contents.
     while (count_root_ < cursor_roots_.size() && !cancelled()) {
         const auto& root = cursor_roots_[count_root_];
         if (!count_cursor_) {

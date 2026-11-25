@@ -1,6 +1,6 @@
 #pragma once
 
-// 阅读子系统对外聚合头（独立可复用）。
+// Public aggregate header of the reader subsystem (standalone and reusable).
 #include "book_library.h"
 #include "book_session.h"
 #include "ebook_document.h"

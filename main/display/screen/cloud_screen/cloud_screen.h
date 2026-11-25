@@ -2,15 +2,15 @@
 
 #include "lvgl.h"
 
-// 传输页：App 待收、热点文件页、模拟 U 盘。
+// Transfer page: App inbox, hotspot file page, emulated USB drive.
 class CloudScreen {
 public:
-    /** @brief 创建云传输页 */
+    /** @brief Create cloud transfer page */
     static lv_obj_t* Create();
-    /** @brief 停止当前传输并收起进度 UI；可从多线程调用 */
+    /** @brief Stop current transfer and hide progress UI; callable from multiple threads */
     static void StopTransfer();
-    /** @brief 电源键进待机前关掉 AP 热点，传输页保留 */
+    /** @brief Turn off the AP hotspot before power key enters standby; transfer page remains */
     static void ParkApForStandby();
-    /** @brief 退出待机后若仍在 AP 传输页，重新打开热点 */
+    /** @brief After leaving standby, reopen the hotspot if still on the AP transfer page */
     static void ReloadApAfterStandby();
 };

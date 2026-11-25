@@ -35,23 +35,23 @@ static constexpr const char* kAudioTag = "AppAudio";
 static constexpr uint32_t kAudioRate = 16000;
 static constexpr size_t kAudioStackBytes = 64 * 1024;
 static constexpr size_t kShortAudioCacheBytes = 256 * 1024;
-// 与 AudioService 的解码和输出同级，屏幕扫描供数仍使用更高优先级。
+// Same priority as AudioService decoding and output; screen scan feeding still uses a higher priority.
 static constexpr UBaseType_t kAudioPriority = configMAX_PRIORITIES - 2;
 
 struct AppAudioPlayer {
-    AppStore::Item item; // 仅保存定位资源所需的安装信息
-    std::string path; // 已复制的 SD 相对文件路径
-    uint32_t source = XZ_APP_AUDIO_ASSET; // 音频来源
-    uint32_t offset = 0; // 资源区域起始字节
-    uint32_t length = 0; // 资源区域长度
-    uint32_t format = XZ_APP_AUDIO_OGG_OPUS; // 音频编码格式
-    bool loop = false; // 循环播放
-    std::atomic<bool> cancelled {false}; // 取消后后台自行收尾
-    std::atomic<bool> paused {false}; // 应用主动暂停
-    std::atomic<bool> foreground {false}; // 宿主前台与推白状态
-    std::atomic<bool> running {false}; // 后台任务仍存活
-    std::mutex mutex; // 只保护短小的状态快照
-    xz_app_audio_status_t status {sizeof(xz_app_audio_status_t), XZ_APP_AUDIO_STOPPED, XZ_APP_OK, 0, 0, 0, 0}; // 查询结果
+    AppStore::Item item; // Stores only the install info needed to locate resources
+    std::string path; // Copied SD relative file path
+    uint32_t source = XZ_APP_AUDIO_ASSET; // Audio source
+    uint32_t offset = 0; // Resource region start byte
+    uint32_t length = 0; // Resource region length
+    uint32_t format = XZ_APP_AUDIO_OGG_OPUS; // Audio encoding format
+    bool loop = false; // Loop playback
+    std::atomic<bool> cancelled {false}; // After cancel, the background finishes cleanup on its own
+    std::atomic<bool> paused {false}; // App-initiated pause
+    std::atomic<bool> foreground {false}; // Host foreground and flush-white state
+    std::atomic<bool> running {false}; // Background task still alive
+    std::mutex mutex; // Protects only short state snapshots
+    xz_app_audio_status_t status {sizeof(xz_app_audio_status_t), XZ_APP_AUDIO_STOPPED, XZ_APP_OK, 0, 0, 0, 0}; // Query result
 };
 
 class AppAudioFile {
@@ -75,7 +75,7 @@ public:
         const bool valid = fstat(fileno(file), &info) == 0 && S_ISREG(info.st_mode) &&
             info.st_size > 0 && info.st_size <= LONG_MAX;
         const uint64_t size = valid ? static_cast<uint64_t>(info.st_size) : 0;
-        // 待机重挂载会改变挂载代次，恢复时按文件属性与音频流头核对来源。
+        // Standby remount changes the mount generation; on resume the source is verified by file attributes and audio stream header.
         if (!valid || base > size || (length && length > size - base) ||
             (opened_ && (size != file_size_ || info.st_mtime != modified_))) {
             std::fclose(file);
@@ -90,7 +90,7 @@ public:
             std::fclose(file);
             return false;
         }
-        // 短循环音频预读到有上限的 PSRAM 缓存，播放期间不受 SD 读延迟影响。
+        // Short looping audio is prefetched into a bounded PSRAM cache, so playback is unaffected by SD read latency.
         if (!cache_attempted_ && length <= kShortAudioCacheBytes) {
             cache_attempted_ = true;
             auto* buffer = static_cast<uint8_t*>(heap_caps_malloc(length, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
@@ -134,18 +134,18 @@ public:
             std::fread(buffer, 1, bytes, source->file_) == bytes;
     }
 
-    std::string path; // 宿主文件位置，不写入日志
-    uint64_t base = 0; // 音频区域起始字节
-    uint64_t length = 0; // 有界区域长度
+    std::string path; // Host file location; not written to logs
+    uint64_t base = 0; // Audio region start byte
+    uint64_t length = 0; // Bounded region length
 
 private:
-    FILE* file_ = nullptr; // 仅后台任务访问
-    uint64_t file_size_ = 0; // 暂停后重开时检查长度变化
-    int64_t modified_ = 0; // 暂停后重开时检查修改时间
-    std::array<uint8_t, 64> header_ {}; // 音频区域头部，检查是否仍为同一逻辑流
-    bool opened_ = false; // 已登记文件身份
-    uint8_t* cache_ = nullptr; // 至多 256KiB 的压缩音频快照，仅当前会话持有
-    bool cache_attempted_ = false; // 分配失败后沿用流式读取，避免反复申请与刷日志
+    FILE* file_ = nullptr; // Accessed only by the background task
+    uint64_t file_size_ = 0; // Check for length change when reopening after pause
+    int64_t modified_ = 0; // Check modification time when reopening after pause
+    std::array<uint8_t, 64> header_ {}; // Audio region header, checked to confirm it is still the same logical stream
+    bool opened_ = false; // Registered file identity
+    uint8_t* cache_ = nullptr; // Compressed audio snapshot of at most 256KiB, held only by the current session
+    bool cache_attempted_ = false; // After an allocation failure keep streaming reads, avoiding repeated allocation and log spam
 };
 
 class AppAudioOutput {
@@ -161,8 +161,8 @@ public:
             result.store(acquired ? 1 : -1);
         }, Application::TaskDomain::Audio);
         if (!queued) return false;
-        // codec 启动会读取 NVS，必须在内部 RAM 栈执行。
-        // 投递成功后必须等回调完成，不能因暂停或取消提前销毁结果与会话。
+        // Codec startup reads NVS and must run on an internal RAM stack.
+        // After a successful post, must wait for the callback to finish; the result and session must not be destroyed early due to pause or cancel.
         while (result.load() == 0) vTaskDelay(pdMS_TO_TICKS(10));
         if (result.load() != 1) return false;
         acquired_ = true;
@@ -179,10 +179,10 @@ public:
     }
 
 private:
-    AppAudioPlayer* owner_; // 宿主会话身份，不指向 ELF
-    bool acquired_ = false; // 是否申请过硬件归属
-    std::optional<PowerNeedHold> power_; // 保持功放，不申请联网
-    std::optional<PowerNeedHold> awake_; // 播放期间禁止无操作待机
+    AppAudioPlayer* owner_; // Host session identity; does not point into the ELF
+    bool acquired_ = false; // Whether hardware ownership was requested
+    std::optional<PowerNeedHold> power_; // Keep the amplifier on, do not request networking
+    std::optional<PowerNeedHold> awake_; // Block idle standby during playback
 };
 
 static void AppAudioState(AppAudioPlayer& player, uint32_t state, int result = XZ_APP_OK) {
@@ -258,7 +258,7 @@ static bool AppAudioPrepareOutput(AppAudioPlayer& player, AppAudioFile& file, Ap
                 return false;
             }
         }
-        // 前一个会话停止后可能仍在归还硬件，只等待一个短收尾窗口。
+        // The previous session may still be returning hardware after stopping; wait only a short cleanup window.
         const int64_t until = esp_timer_get_time() + 500000;
         bool acquired = false;
         while (AppAudioWanted(player)) {

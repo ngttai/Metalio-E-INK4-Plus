@@ -288,7 +288,7 @@ esp_err_t CaptureJpeg(uint8_t** out_data, size_t* out_len, const Request& reques
     std::unique_lock<std::mutex> lock(s_operation, std::try_to_lock);
     if (!lock.owns_lock()) return ESP_ERR_INVALID_STATE;
     std::unique_ptr<uint8_t, decltype(&heap_caps_free)> frame(nullptr, heap_caps_free);
-    // DVP 与 JPEG 的 PSRAM DMA 均与刷屏互斥，HTTP 上传在此作用域外执行。
+    // DVP and JPEG PSRAM DMA are both mutually exclusive with screen refresh; HTTP upload runs outside this scope.
     EpdFlashGuard flash_guard;
     {
         Session session(request);
@@ -298,7 +298,7 @@ esp_err_t CaptureJpeg(uint8_t** out_data, size_t* out_len, const Request& reques
         if (err != ESP_OK) return err;
         frame.reset(session.TakeFrame());
     }
-    // GC2145 的高字节在前，硬件 JPEG 的 RGB565 输入使用小端像素。
+    // GC2145 outputs the high byte first; hardware JPEG RGB565 input uses little-endian pixels.
     for (size_t i = 0; i < kFrameBytes; i += 2) std::swap(frame.get()[i], frame.get()[i + 1]);
     jpeg_encode_memory_alloc_cfg_t memory{};
     memory.buffer_direction = JPEG_ENC_ALLOC_OUTPUT_BUFFER;

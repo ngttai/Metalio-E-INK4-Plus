@@ -1,6 +1,6 @@
 #pragma once
 
-/** @brief 调度拉取云资源列表 */
+/** @brief Schedule fetching cloud resource list */
 void ScheduleCloudFetch();
-/** @brief 等网就绪后拉取列表 */
+/** @brief Fetch list once network is ready */
 void ScheduleNetPrepAndFetch();

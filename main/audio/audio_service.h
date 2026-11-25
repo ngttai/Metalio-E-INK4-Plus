@@ -27,14 +27,14 @@
 #include "protocol.h"
 
 
-// 音频分两条链路：MIC -> 处理器 -> 编码队列 -> Opus -> 发送队列 -> 服务器，
-// 以及服务器 -> 解码队列 -> Opus -> 播放队列 -> 喇叭。
-// 其中 MIC/喇叭/处理器共用一组任务，Opus 编解码另用一组任务。
+// Audio has two paths: MIC -> processor -> encode queue -> Opus -> send queue -> server,
+// and server -> decode queue -> Opus -> playback queue -> speaker.
+// MIC/speaker/processor share one set of tasks; Opus encode/decode uses another set.
 
 #define OPUS_FRAME_DURATION_MS 60
 #define MAX_ENCODE_TASKS_IN_QUEUE 2
 #define MAX_PLAYBACK_TASKS_IN_QUEUE 2
-// 原 2400ms≈40 包；Opus 包常 <512B 偏内部堆，压到 ~0.9s 减碎片与峰值
+// Originally 2400ms ~= 40 packets; Opus packets are often <512B and land in internal heap, cut to ~0.9s to reduce fragmentation and peak usage
 #define MAX_DECODE_PACKETS_IN_QUEUE (2400 / OPUS_FRAME_DURATION_MS)
 #define MAX_SEND_PACKETS_IN_QUEUE (2400 / OPUS_FRAME_DURATION_MS)
 #define AUDIO_TESTING_MAX_DURATION_MS 10000
@@ -48,7 +48,7 @@
 #define AS_EVENT_WAKE_WORD_RUNNING          (1 << 1)
 #define AS_EVENT_AUDIO_PROCESSOR_RUNNING    (1 << 2)
 #define AS_EVENT_PLAYBACK_NOT_EMPTY         (1 << 3)
-#define AS_EVENT_OPUS_CAPTURE_RUNNING        (1 << 7) // 独占 Opus 采集
+#define AS_EVENT_OPUS_CAPTURE_RUNNING        (1 << 7) // Exclusive Opus capture
 #define AS_EVENT_INPUT_EXITED               (1 << 4)
 #define AS_EVENT_OUTPUT_EXITED              (1 << 5)
 #define AS_EVENT_OPUS_EXITED                (1 << 6)
@@ -62,18 +62,18 @@ struct AudioServiceCallbacks {
 
 
 enum AudioTaskType {
-    kAudioTaskTypeEncodeToSendQueue, // 编码后进入语音协议发送队列。
-    kAudioTaskTypeEncodeToTestingQueue, // 编码后保存到音频测试队列。
-    kAudioTaskTypeEncodeToCapture, // 共享编码任务输出至独占 Opus 接收器。
-    kAudioTaskTypeDecodeToPlaybackQueue, // 解码后进入播放队列。
+    kAudioTaskTypeEncodeToSendQueue, // After encoding, goes to the voice protocol send queue.
+    kAudioTaskTypeEncodeToTestingQueue, // After encoding, saved to the audio test queue.
+    kAudioTaskTypeEncodeToCapture, // Shared encoder task output goes to the exclusive Opus receiver.
+    kAudioTaskTypeDecodeToPlaybackQueue, // After decoding, goes to the playback queue.
 };
 
 struct AudioTask {
-    AudioTaskType type; // 处理方式及输出归属。
-    uint32_t send_generation = 0; // 所属发送队列代号，清队列后丢弃迟到编码结果。
-    uint32_t capture_generation = 0; // 独占 Opus 采集轮次，避免迟到结果串轮。
-    std::vector<int16_t> pcm; // 待处理的 PCM 采样。
-    uint32_t timestamp = 0; // 服务端回声消除关联时间戳。
+    AudioTaskType type; // Processing mode and output ownership.
+    uint32_t send_generation = 0; // Owning send queue generation; late encode results are dropped after a queue clear.
+    uint32_t capture_generation = 0; // Exclusive Opus capture round, prevents late results leaking into another round.
+    std::vector<int16_t> pcm; // PCM samples to be processed.
+    uint32_t timestamp = 0; // Timestamp for server-side echo cancellation correlation.
 };
 
 struct DebugStatistics {
@@ -89,9 +89,9 @@ public:
     ~AudioService();
 
     void Initialize(AudioCodec* codec);
-    /** @brief 创建音频输入、输出和编解码任务；已启动时不重复创建 */
+    /** @brief Create audio input, output and codec tasks; not created again if already started */
     void Start();
-    /** 拆任务并销毁 AFE（离百问 / reboot / OTA / 开机清理）。 */
+    /** Tear down tasks and destroy AFE (leaving Ask AI / reboot / OTA / boot cleanup). */
     void Stop();
     void EncodeWakeWord();
     std::unique_ptr<AudioStreamPacket> PopWakeWordPacket();
@@ -114,23 +114,23 @@ public:
     std::unique_ptr<AudioStreamPacket> PopPacketFromSendQueue();
     bool ReadAudioData(std::vector<int16_t>& data, int sample_rate, int samples);
     /**
-     * @brief 独占采集 16 kHz 单声道音频，通过共享 Opus 编码任务输出；启停须由 Application 音频任务串行调用。
-     * @param callback 完整 Opus 包、包字节数和对应采样数；数据仅在回调期间有效，空包表示采音或编码失败。回调返回 false 停止，不可在回调中调用启停。
-     * @param error 可选失败说明，区分占用、未就绪和内存不足。
-     * @return 音频服务已启动、麦克风空闲且直通处理器就绪时返回 true。
+     * @brief Exclusively capture 16 kHz mono audio and output it through the shared Opus encoder task; start/stop must be called serially by the Application audio task.
+     * @param callback Complete Opus packet, packet byte count and corresponding sample count; data is valid only during the callback, an empty packet means capture or encoding failed. Return false from the callback to stop; do not call start/stop inside the callback.
+     * @param error Optional failure description, distinguishing busy, not ready and out of memory.
+     * @return true when the audio service is started, the microphone is idle and the passthrough processor is ready.
      */
     bool StartOpusCapture(std::function<bool(const uint8_t*, size_t, size_t)> callback, std::string* error = nullptr);
     /**
-     * @brief 停止采音，等待已排队及正在执行的 Opus 编码和回调完成。
-     * @return 无返回值；返回后可安全释放回调使用的录音缓冲。
+     * @brief Stop capture and wait for queued and in-progress Opus encoding and callbacks to finish.
+     * @return No return value; after return the recording buffer used by the callback can be safely freed.
      */
     void StopOpusCapture();
     void ResetDecoder();
     /**
-     * @brief 清空 PCM 和 Opus 队列并唤醒等待方，保留工作任务
+     * @brief Clear the PCM and Opus queues and wake waiters, keeping the worker tasks
      */
     void FlushQueues();
-    /** @brief 解析嵌入式 OGG/Opus 并入队解码播放（老化厂测音效用） */
+    /** @brief Parse embedded OGG/Opus and enqueue it for decoding and playback (for burn-in factory test sounds) */
     void PlaySound(const std::string_view& ogg);
     void SetModelsList(srmodel_list_t* models_list);
 
@@ -140,13 +140,13 @@ private:
     AudioCodec* codec_ = nullptr;
     bool codec_started_ = false;
     AudioServiceCallbacks callbacks_;
-    std::mutex opus_capture_mutex_; // 保护接收器与采集路由归属
-    std::function<bool(const uint8_t*, size_t, size_t)> opus_capture_callback_; // 当前独占 Opus 包接收器
-    std::atomic<uint32_t> opus_capture_generation_{0}; // 识别停止前已经开始的输入读取
-    // 停止先封闭输入，再等待编码及回调排空；回调锁不能覆盖 Feed 或队列等待。
-    std::mutex capture_feed_mutex_; // 串行化采集输入与处理器启停
-    bool capture_encoding_ = false; // 由音频队列锁保护，标识正在执行的独占编码。
-    std::unique_ptr<AudioProcessor> capture_processor_; // 仅在独占采集期间分配的直通处理器
+    std::mutex opus_capture_mutex_; // Protects receiver and capture routing ownership
+    std::function<bool(const uint8_t*, size_t, size_t)> opus_capture_callback_; // Current exclusive Opus packet receiver
+    std::atomic<uint32_t> opus_capture_generation_{0}; // Identifies input reads that started before stop
+    // Stop seals input first, then waits for encoding and callbacks to drain; the callback lock must not cover Feed or queue waits.
+    std::mutex capture_feed_mutex_; // Serializes capture input and processor start/stop
+    bool capture_encoding_ = false; // Protected by the audio queue lock, marks the exclusive encode in progress.
+    std::unique_ptr<AudioProcessor> capture_processor_; // Passthrough processor allocated only during exclusive capture
     std::unique_ptr<AudioProcessor> audio_processor_;
     std::unique_ptr<WakeWord> wake_word_;
     std::unique_ptr<AudioDebugger> audio_debugger_;
@@ -167,7 +167,7 @@ private:
     StackType_t* opus_codec_stack_ = nullptr;
     StaticTask_t* opus_codec_tcb_ = nullptr;
     std::mutex audio_queue_mutex_;
-    uint32_t send_generation_ = 0; // 由 audio_queue_mutex_ 保护。
+    uint32_t send_generation_ = 0; // Protected by audio_queue_mutex_.
     std::condition_variable audio_queue_cv_;
     std::deque<std::unique_ptr<AudioStreamPacket>> audio_decode_queue_;
     std::deque<std::unique_ptr<AudioStreamPacket>> audio_send_queue_;
@@ -187,11 +187,11 @@ private:
     std::chrono::steady_clock::time_point last_input_time_;
     std::chrono::steady_clock::time_point last_output_time_;
 
-    /** @brief 分发独占采集的单声道音频帧 */
+    /** @brief Dispatch mono audio frames from exclusive capture */
     void HandleCapturedAudio(std::vector<int16_t>&& data);
-    /** @brief 通知当前采集输入失败 */
+    /** @brief Notify that the current capture input failed */
     void FailOpusCapture(uint32_t generation);
-    /** @brief 在共享编解码任务分发完整 Opus 包，空包表示本轮失败 */
+    /** @brief Dispatch complete Opus packets in the shared codec task; an empty packet means this round failed */
     void HandleCapturedOpus(const std::vector<uint8_t>& packet, size_t samples, uint32_t generation);
     void AudioInputTask();
     void ParkStoppedTask(EventBits_t bit);

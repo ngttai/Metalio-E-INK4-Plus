@@ -34,14 +34,14 @@
 #include <freertos/idf_additions.h>
 
 struct ShelfDeleteWork {
-    PowerNeedHold awake{PowerNeed::StandbyInhibit}; // 批次和 UI 收尾期间禁止自动待机
-    lv_obj_t* screen = nullptr; // 仅 UI 比较，不由后台访问控件
-    std::string directory; // 删除发起时的目录
-    std::vector<reader::BookDirEntry> entries; // 已选项快照，不引用页面容器
-    std::vector<uint8_t> removed; // 各已选项是否完整删除，工作结束后由 UI 读取
-    unsigned failed = 0; // 排除正常取消的失败项数
-    bool stopped = false; // 用户取消或介质暂停访问
-    int64_t started_us = 0; // 汇总批次耗时
+    PowerNeedHold awake{PowerNeed::StandbyInhibit}; // Auto standby disabled during the batch and UI cleanup
+    lv_obj_t* screen = nullptr; // UI comparison only; background does not access widgets
+    std::string directory; // Directory when the delete was started
+    std::vector<reader::BookDirEntry> entries; // Snapshot of selected items, not referencing page containers
+    std::vector<uint8_t> removed; // Whether each selected item was fully deleted, read by UI after work ends
+    unsigned failed = 0; // Failure count excluding normal cancellations
+    bool stopped = false; // User canceled or media access paused
+    int64_t started_us = 0; // Aggregate batch duration
 };
 
 static std::unique_ptr<ShelfDeleteWork> s_delete_work;
@@ -50,8 +50,8 @@ static std::atomic<bool> s_delete_cancel{false};
 static std::atomic<bool> s_delete_finished{false};
 static lv_timer_t* s_delete_timer = nullptr;
 
-static lv_obj_t* s_delete_dialog = nullptr; // 书架屏持有的透明弹窗容器
-static lv_obj_t* s_delete_message = nullptr; // 弹窗内换行居中的状态文案
+static lv_obj_t* s_delete_dialog = nullptr; // Transparent popup container held by the bookshelf screen
+static lv_obj_t* s_delete_message = nullptr; // Wrapped, centered status text in the popup
 
 static void CloseShelfDeleteDialog() {
     if (!s_delete_dialog) {
@@ -130,7 +130,7 @@ static bool PathIsUnderBooksRoot(const std::string& path) {
     }
     const std::string root = reader::kDefaultBooksDir;
     if (path == root) {
-        return false; // 禁止删书库根
+        return false; // Deleting the library root is forbidden
     }
     const std::string prefix = root + "/";
     return path.rfind(prefix, 0) == 0;
@@ -154,7 +154,7 @@ static bool DeleteLibraryBookFile(const reader::BookInfo& info, std::string& err
     return true;
 }
 
-// 递归删除书库下路径；书籍走 DeleteLibraryBookFile 以清进度缓存。
+// Recursively delete paths under the library; books go through DeleteLibraryBookFile to clear the progress cache.
 static bool DeleteLibraryPathRecursive(const std::string& path, int depth, std::string& err_out) {
     if (ShelfDeleteShouldStop()) {
         return false;
@@ -197,8 +197,8 @@ static bool DeleteLibraryPathRecursive(const std::string& path, int depth, std::
     if (!S_ISDIR(st.st_mode)) {
         return true;
     }
-    // 先处理当前目录的书籍，再处理子目录及辅助文件，避免先删进度导致统计基线丢失。
-    // 两遍顺序枚举不保存整目录路径；取消时只需关闭当前递归链的句柄。
+    // Handle books in the current directory first, then subdirectories and auxiliary files, so deleting progress first does not lose the stats baseline.
+    // Two-pass sequential enumeration without storing whole directory paths; on cancel only the handles of the current recursion chain need closing.
     for (int pass = 0; pass < 2; ++pass) {
         if (ShelfDeleteShouldStop()) {
             return false;
@@ -289,7 +289,7 @@ static void ShelfDeleteWorker(void* arg) {
         ESP_LOGE(TAG, "book batch delete failed stage=allocate");
     }
     work->stopped = ShelfDeleteShouldStop();
-    // 发布完成后不再访问 work；UI 可接管并释放，任务不等待 UI 回调。
+    // After publishing completion, work is no longer accessed; UI may take over and free it, and the task does not wait for UI callbacks.
     s_delete_finished.store(true);
     vTaskDeleteWithCaps(nullptr);
 }

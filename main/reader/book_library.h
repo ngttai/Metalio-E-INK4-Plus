@@ -11,23 +11,23 @@ namespace reader {
 
 constexpr const char* kDefaultBooksDir = SD_PATH_BOOKS;
 
-/** @brief 文件传输或删除后使目录页失效，不触发扫描 */
+/** @brief Invalidate the directory page after file transfer or deletion, without triggering a scan */
 void InvalidateBookLibraryCache();
-/** @brief 返回书籍目录的内容变更代次 */
+/** @brief Return the content change generation of the books directory */
 uint32_t BookLibraryRevision();
 
 BookFormat DetectFormatByPath(const char* path);
 
-// 从路径取无扩展名的文件名作为默认标题。
+// Use the file name without extension from the path as the default title.
 std::string TitleFromPath(const char* path);
 
-/** 书架列表模式：单层目录项（文件夹或已识别书籍）。 */
+/** Bookshelf list mode: single-level directory entry (folder or recognized book). */
 struct BookDirEntry {
     enum class Kind : uint8_t { kFolder = 0, kBook };
     Kind kind = Kind::kFolder;
-    std::string name;  // 显示名：文件夹为目录名；书籍为带后缀文件名
-    std::string path;  // 绝对路径
-    BookInfo book;     // kind==kBook 时有效
+    std::string name;  // Display name: directory name for folders; file name with extension for books
+    std::string path;  // Absolute path
+    BookInfo book;     // Valid when kind==kBook
 };
 
 }  // namespace reader

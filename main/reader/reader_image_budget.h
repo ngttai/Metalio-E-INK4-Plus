@@ -5,11 +5,11 @@
 
 namespace reader {
 
-// 封面旁路权威档：覆盖最近阅读 / 详情大槽 / 目录（显示只缩小、不放大）。
+// Authoritative cover bypass tier: covers recent reading / detail large slot / table of contents (display only downscales, never upscales).
 constexpr int kCoverSidecarTargetW = 320;
-constexpr int kCoverSidecarTargetH = 428; // 约 3:4
+constexpr int kCoverSidecarTargetH = 428; // About 3:4
 
-/** @brief 源图不放大能否盖住 need 框（s=min(need/src)≤1 则可只缩小显示） */
+/** @brief Whether the source image can cover the need box without upscaling (if s=min(need/src)<=1, downscale-only display works) */
 inline bool RasterCoversNeed(int src_w, int src_h, int need_w, int need_h) {
     if (src_w <= 0 || src_h <= 0 || need_w <= 0 || need_h <= 0) {
         return false;

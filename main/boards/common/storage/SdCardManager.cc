@@ -30,7 +30,7 @@ bool SdCardManager::CheckDmaBuffer(int slot, const void* buffer, size_t size) {
 }
 
 esp_err_t SdCardManager::DoTransaction(int slot, sdmmc_command_t* command) {
-    // 每次识别使用本次尝试的时钟，正常读写频率仍由 SDK 协商。
+    // Each identification uses this attempt's clock; normal read/write frequency is still negotiated by the SDK.
     if (command->opcode == MMC_GO_IDLE_STATE) {
         const esp_err_t clock_result = sdmmc_host_set_card_clk(slot, GetInstance().init_freq_khz_);
         if (clock_result != ESP_OK) {
@@ -39,7 +39,7 @@ esp_err_t SdCardManager::DoTransaction(int slot, sdmmc_command_t* command) {
         }
     }
     const esp_err_t result = sdmmc_host_do_transaction(slot, command);
-    // 只记录数据读写错误，初始化探测中允许失败的命令不触发提示。
+    // Record only data read/write errors; commands allowed to fail during init probing do not trigger a notice.
     if ((result != ESP_OK || command->error != ESP_OK) && command->datalen > 0 &&
         (command->opcode == MMC_READ_BLOCK_SINGLE || command->opcode == MMC_READ_BLOCK_MULTIPLE ||
          command->opcode == MMC_WRITE_BLOCK_SINGLE || command->opcode == MMC_WRITE_BLOCK_MULTIPLE)) {
@@ -53,7 +53,7 @@ bool SdCardManager::PrepareDmaBuffer(sdmmc_host_t& host) {
     uint32_t caps = MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL;
     size_t bytes = 512;
     #if CONFIG_IDF_TARGET_ESP32S31
-    // 隔离外部 DMA/cache 路径；PSRAM 数据由 SDK 经固定内部缓冲中转。
+    // Isolate external DMA/cache paths; PSRAM data is relayed by the SDK through a fixed internal buffer.
     bytes = 4096;
     host.check_buffer_alignment = CheckDmaBuffer;
     #endif

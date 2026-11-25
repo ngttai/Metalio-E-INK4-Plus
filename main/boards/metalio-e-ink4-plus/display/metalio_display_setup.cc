@@ -1,6 +1,6 @@
 /**
  * @file metalio_display_setup.cc
- * @brief S31：创建 LvAdapterEpdiy
+ * @brief S31: create LvAdapterEpdiy
  */
 
 #include "metalio_display_setup.h"

@@ -8,12 +8,12 @@
 namespace reader {
 namespace book_progress_cache {
 struct CachedProgress {
-    BookSession::ProgressPeek progress; // 单本进度快照
-    uint64_t used = 0; // 最近使用次序
+    BookSession::ProgressPeek progress; // Per-book progress snapshot
+    uint64_t used = 0; // Most recently used order
 };
 static std::mutex s_mu;
 static std::unordered_map<std::string, CachedProgress> s_map;
-static uint64_t s_used = 0; // 仅在 s_mu 内递增
+static uint64_t s_used = 0; // Incremented only inside s_mu
 
 bool TryGet(const char* book_abs_path, BookSession::ProgressPeek& out) {
     out = {};

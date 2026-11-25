@@ -7,34 +7,34 @@
 #include "reader/reader.h"
 #include "ui_scale.h"
 
-// 源值对齐 397 book_screen；经 UiSx/UiSy 同比例到 470
-constexpr lv_coord_t kDetailCtaBottom = UiSy(24); // 继续阅读距屏幕底（+8）
-constexpr lv_coord_t kDetailProgCardH = UiSy(88); // 进度卡固定高（标题与百分比同行）
-constexpr lv_coord_t kDetailTitleLines = 1; // 书名单行省略；其余控件整体上移一行
-constexpr lv_coord_t kDetailSectionGap = UiSy(8); // 详情纵距收紧
-constexpr lv_coord_t kDetailCtaBarH = UiSy(16);   // 继续阅读按钮内进度条高
-constexpr lv_coord_t kDetailCtaBarInset = 3;      // 白底与黑填细间隙（墨水屏 2px 易糊）
+// Source values aligned with 397 book_screen; scaled proportionally to 470 via UiSx/UiSy
+constexpr lv_coord_t kDetailCtaBottom = UiSy(24); // Continue reading distance from screen bottom (+8)
+constexpr lv_coord_t kDetailProgCardH = UiSy(88); // Progress card fixed height (title and percentage on the same row)
+constexpr lv_coord_t kDetailTitleLines = 1; // Single-line title ellipsis; other widgets move up one row as a whole
+constexpr lv_coord_t kDetailSectionGap = UiSy(8); // Tighten detail vertical spacing
+constexpr lv_coord_t kDetailCtaBarH = UiSy(16);   // Progress bar height inside the continue reading button
+constexpr lv_coord_t kDetailCtaBarInset = 3;      // Thin gap between white background and black fill (2px blurs easily on e-ink)
 constexpr uint32_t kDetailCoverWorkerStack = 16 * 1024;
 
-/** @brief 创建书籍详情页 */
+/** @brief Create the book detail page */
 lv_obj_t* CreateDetailScreen(int book_index);
-/** @brief 恢复详情屏 */
+/** @brief Restore the detail screen */
 lv_obj_t* ResumeDetailScreen();
-/** @brief 异步打开详情 */
+/** @brief Open detail asynchronously */
 void OpenDetailAsync(void* user_data);
-/** @brief 异步返回详情 */
+/** @brief Return to detail asynchronously */
 void BackToDetailAsync(void* user_data);
-/** @brief 清空详情封面控件指针 */
+/** @brief Clear the detail cover widget pointer */
 void ClearDetailCoverUiPtrs();
-/** @brief 无旁路时后台读文件内封面；有旁路则 CreateDetailScreen 已同步显示。 */
+/** @brief Without sidecar, read the in-file cover in background; with sidecar, CreateDetailScreen already shows it synchronously. */
 void StartDetailCoverWorker(int book_index);
-/** @brief 详情 vk_home / vk_prev → 书架或阅读首页。 */
+/** @brief Detail vk_home / vk_prev -> shelf or reader home. */
 void CancelDetailCoverLoad();
-/** @brief 详情封面占位 */
+/** @brief Detail cover placeholder */
 void FillDetailCoverPlaceholder(lv_obj_t* host, reader::BookFormat format);
-/** @brief 把封面位图应用到详情槽 */
+/** @brief Apply the cover bitmap to the detail slot */
 void ApplyDetailCoverImage();
-/** @brief 刷新详情书名/作者等标签 */
+/** @brief Refresh detail title/author labels */
 void UpdateDetailMetaLabels(const reader::BookInfo& shown);
-/** @brief 详情「开始阅读」 */
+/** @brief Detail "Start reading" */
 void OnDetailStartClicked(lv_event_t* e);

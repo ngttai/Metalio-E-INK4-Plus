@@ -48,24 +48,24 @@ struct CeregState {
 
 class AtModem : public NetworkInterface {
 public:
-    // 静态检测方法
+    // Static detection method
     static std::unique_ptr<AtModem> Detect(gpio_num_t tx_pin, gpio_num_t rx_pin, gpio_num_t dtr_pin = GPIO_NUM_NC, int baud_rate = 115200, int timeout_ms = -1);
-    // 静态检测方法（带 RI pin）
+    // Static detection method (with RI pin)
     static std::unique_ptr<AtModem> Detect(gpio_num_t tx_pin, gpio_num_t rx_pin, gpio_num_t dtr_pin, gpio_num_t ri_pin, int baud_rate, int timeout_ms = -1);
     
-    // 构造函数和析构函数
+    // Constructor and destructor
     AtModem(std::shared_ptr<AtUart> at_uart);
     virtual ~AtModem();
     std::shared_ptr<AtUart> GetAtUart() { return at_uart_; }
     void OnNetworkStateChanged(std::function<void(bool network_ready)> callback);
 
-    // 网络状态管理
+    // Network state management
     virtual void Reboot();
     virtual NetworkStatus WaitForNetworkReady(int timeout_ms = -1);
     virtual bool SetSleepMode(bool enable, int delay_seconds=0);
     virtual void SetFlightMode(bool enable);
 
-    // 模组信息获取
+    // Module information retrieval
     std::string GetImei();
     std::string GetIccid();
     std::string GetModuleRevision();
@@ -73,7 +73,7 @@ public:
     std::string GetCarrierName();
     int GetCsq();
 
-    // 状态查询
+    // Status queries
     bool pin_ready() const { return pin_ready_; }
     bool network_ready() const { return network_ready_; }
 

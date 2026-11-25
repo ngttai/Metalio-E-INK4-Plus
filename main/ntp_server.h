@@ -8,28 +8,28 @@
 class NtpServer {
 public:
     struct Result {
-        std::string timezone; // IP 所在地区的时区标识，缓存可能只有偏移
-        int offset_seconds = 0; // 当前 UTC 偏移，含夏令时
-        bool timezone_from_cache = false; // 本次定位失败，沿用上次偏移
-        time_t utc_time = 0; // 校时成功后的 UTC 时间
-        struct tm local_time = {}; // 按当前偏移转换的当地时间
+        std::string timezone; // Timezone identifier of the IP's region; the cache may only hold the offset
+        int offset_seconds = 0; // Current UTC offset, including DST
+        bool timezone_from_cache = false; // Geolocation failed this time; reuse the previous offset
+        time_t utc_time = 0; // UTC time after successful time sync
+        struct tm local_time = {}; // Local time converted using the current offset
     };
 
-    /** @brief 获取网络校时单例 */
+    /** @brief Get the network time sync singleton */
     static NtpServer& GetInstance();
-    /** @brief 在恢复 RTC 前加载已保存的时区偏移 */
+    /** @brief Load the saved timezone offset before restoring the RTC */
     void Initialize();
     /**
-     * @brief 查询 IP 时区并通过 NTP 校时，成功返回时区和时间
-     * @param ip 空字符串查询当前公网出口，否则仅接受 IPv4 或 IPv6 地址
-     * @param result 成功时返回校时结果
-     * @return 时区可用且 NTP 校时成功返回 true
-     * @note 仅查询当前公网出口失败时允许使用缓存；调用会更新系统 UTC 和显示时区
+     * @brief Query the IP timezone and sync time via NTP; on success returns timezone and time
+     * @param ip Empty string queries the current public egress; otherwise only IPv4 or IPv6 addresses are accepted
+     * @param result Receives the sync result on success
+     * @return true if the timezone is available and NTP sync succeeded
+     * @note The cache may be used only when querying the current public egress fails; the call updates system UTC and the display timezone
      */
     bool Sync(const std::string& ip, Result& result);
-    /** @brief 保存并应用云端或定位接口提供的当前时区偏移 */
+    /** @brief Save and apply the current timezone offset provided by the cloud or geolocation API */
     bool SetTimezone(int offset_seconds, const std::string& timezone = "");
-    /** @brief 获取当前 UTC 偏移秒数，未知时返回零 */
+    /** @brief Get the current UTC offset in seconds; returns zero if unknown */
     int UtcOffset() const { return offset_seconds_.load(); }
 
 private:

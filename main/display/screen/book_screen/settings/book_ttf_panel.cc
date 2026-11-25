@@ -471,7 +471,7 @@ void TtfRebuildContent() {
             ClampTtfSizePx();
             st.ttf.ttf_msg_lbl = MakeTtfFileInfo(content);
 
-            // 字号按单档转换，长按沿用 LVGL 连续调节事件。
+            // Size is converted as a single step; long press reuses LVGL continuous adjust events.
             lv_obj_t* size_row = lv_obj_create(content);
             lv_obj_remove_style_all(size_row);
             lv_obj_set_width(size_row, lv_pct(100));

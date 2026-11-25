@@ -2,15 +2,15 @@
 
 #include "vk_key_handler.h"
 
-/** @brief 清空返回栈 */
+/** @brief Clear the back stack */
 void ScreenCommon_ClearBackStack();
-/** @brief 压入返回工厂 */
+/** @brief Push a back factory */
 void ScreenCommon_PushBackFactory(ScreenFactory factory);
-/** @brief 弹出返回工厂（空则返回 nullptr） */
+/** @brief Pop a back factory (returns nullptr if empty) */
 ScreenFactory ScreenCommon_PopBackFactory();
-/** @brief 异步回首页（lv_async 入口） */
+/** @brief Asynchronously go home (lv_async entry) */
 void ScreenCommon_GoHomeAsync(void* user_data);
-/** @brief 异步返回上一屏（lv_async 入口） */
+/** @brief Asynchronously go back to the previous screen (lv_async entry) */
 void ScreenCommon_NavigateBackAsync(void* user_data);
-/** @brief 取消尚未执行的建屏导航，保留当前页面。 */
+/** @brief Cancel screen-building navigation not yet executed, keeping the current page. */
 void ScreenCommon_CancelPendingNavigation();

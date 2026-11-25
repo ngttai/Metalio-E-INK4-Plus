@@ -1,6 +1,6 @@
 /**
  * @file metalio_sd.cc
- * @brief S31 TF：挂载走 SdCardManager；休眠脚位保持仍在本文件
+ * @brief S31 TF: mounting goes through SdCardManager; sleep pin hold remains in this file
  */
 
 #include "metalio_sd.h"

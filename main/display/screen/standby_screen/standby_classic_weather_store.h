@@ -2,33 +2,33 @@
 
 #include "standby_classic_priv.h"
 
-/** @brief 天气文案字体 */
+/** @brief Weather text font */
 const lv_font_t* StandbyClassic_WeatherFont();
-/** @brief 天气文本映射为现象码 */
+/** @brief Map weather text to a condition code */
 const char* StandbyClassic_MapTextToCode(const char* text);
-/** @brief 星期短名 */
+/** @brief Short weekday name */
 const char* StandbyClassic_WeekdayShortName(int wday);
-/** @brief 格式化今日日期串 */
+/** @brief Format today's date string */
 bool StandbyClassic_FormatToday(char* out, size_t out_len);
-/** @brief 按现象码查找天气现象表项 */
+/** @brief Look up the weather condition table entry by condition code */
 const WeatherPhenom* StandbyClassic_FindPhenomByCode(const char* code);
-/** @brief 取经典待机 UI 状态 */
+/** @brief Get the classic standby UI state */
 StandbyClassicUiState& StandbyClassic_State();
-/** @brief 待办区字体 */
+/** @brief Todo area font */
 const lv_font_t* StandbyClassic_TodoFont();
-/** @brief 拷贝 RAM 中天气快照 */
+/** @brief Copy the weather snapshot in RAM */
 WeatherSnap StandbyClassic_WeatherRamCopy();
-/** @brief 格式化现象码显示 */
+/** @brief Format the condition code for display */
 void StandbyClassic_FormatPhenomCode(char* out, size_t out_len, int n);
-/** @brief 本地化天气现象文案 */
+/** @brief Localized weather condition text */
 const char* StandbyClassic_LocalizedPhenomText(const WeatherSnap& snap);
-/** @brief RAM 天气是否为今日 */
+/** @brief Whether the RAM weather is for today */
 bool StandbyClassic_WeatherRamIsToday();
-/** @brief 从 NVS 加载天气 */
+/** @brief Load weather from NVS */
 bool StandbyClassic_LoadWeatherFromNvs(WeatherSnap& out, char* day_out, size_t day_len);
-/** @brief 写入 RAM 天气快照 */
+/** @brief Write the RAM weather snapshot */
 void StandbyClassic_WeatherRamStore(const WeatherSnap& snap, const char* day);
-/** @brief 天气写入 NVS */
+/** @brief Write weather to NVS */
 void StandbyClassic_SaveWeatherToNvs(const WeatherSnap& snap, const char* day);
-/** @brief 现象码是否已知 */
+/** @brief Whether the condition code is known */
 bool StandbyClassic_CodeKnown(const char* code);

@@ -46,7 +46,7 @@ void OnFontImportClick(lv_event_t* e) {
     if (st.settings.font_multi) {
         return;
     }
-    // 导入面板覆盖字体卡片，仅关闭触摸分区浮层，保留顶部前光面板。
+    // Import panel covers the font card; close only the touch zone overlay and keep the top frontlight panel.
     TapZonesPanelClose();
     CancelReadFontScan();
     st.ttf.ttf_page = 0;
@@ -186,7 +186,7 @@ void OnTtfMultiRemove(lv_event_t* e) {
         const char* file =
             fallback == st.settings.font_entries.end() ? kBookReaderDefaultFontFile : fallback->file.c_str();
         BookReaderPrefsSetFontFile(file, IsTtfFileName(file) ? 40 : 0);
-        // 同步完成旧字体关闭与 session/正文重绑，再删除源文件。
+        // Synchronously close the old font and rebind session/body, then delete the source file.
         ApplyReaderLayoutLive(true);
     }
     bool failed = false;
@@ -297,7 +297,7 @@ void OnTtfPageNext(lv_event_t* e) {
 void TtfStartConvert() {
     auto& st = Book_State();
     ClampTtfSizePx();
-    // 已有字体复用其字集；空列表使用转换器内置阅读字集。
+    // Existing fonts reuse their charset; an empty list uses the converter's built-in reading charset.
     std::string tmpl;
     const int fi = CurrentFontIndex();
     if (fi >= 0 && fi < static_cast<int>(st.settings.font_entries.size())) {
@@ -386,7 +386,7 @@ void TtfPollTimerCb(lv_timer_t* t) {
     const int s = ttf_convert::State();
     lv_timer_del(t);
     st.ttf.ttf_poll_timer = nullptr;
-    // 阅读屏已拆掉：只收尾定时器，勿碰已销毁控件
+    // Reading screen already torn down: only clean up timers, do not touch destroyed widgets
     if (st.reader.read_scr == nullptr || !lv_obj_is_valid(st.reader.read_scr)) {
         st.ttf.ttf_mode = BookUiState::TtfMode::kNone;
         return;
@@ -402,7 +402,7 @@ void TtfPollTimerCb(lv_timer_t* t) {
             TtfShowSuccessNotice();
         }
     } else {
-        // 面板已关：静默收尾；字库仍刷新，下次打开设置可见
+        // Panel closed: clean up silently; font library still refreshed so it is visible next time settings opens
         st.ttf.ttf_mode = BookUiState::TtfMode::kNone;
         if (st.reader.read_chrome == BookUiState::ReadChrome::kSettings && st.settings.reader_tab == 1) {
             StartReadFontScan();

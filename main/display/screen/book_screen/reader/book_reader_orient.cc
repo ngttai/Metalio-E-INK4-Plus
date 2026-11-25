@@ -28,7 +28,7 @@ static int64_t s_candidate_since_us = 0;
 static int OrientFromGravity(int x, int y) {
     const int ax = std::abs(x);
     const int ay = std::abs(y);
-    // 板上 X 轴对应竖屏，Y 正向对应左横；轴向不明确时保持当前方向。
+    // On the board the X axis maps to portrait and positive Y to left landscape; keep the current orientation when the axis is ambiguous.
     if (ay >= kGravityThresholdMg && ay >= ax + kAxisDominanceMg) {
         return y > 0 ? kBookReaderOrientLandLeft : kBookReaderOrientLandRight;
     }
@@ -49,8 +49,8 @@ static bool ObserveOrient(int orient, int64_t now) {
 
 static bool s_shake_sample_valid = false;
 struct ReaderShakeSample {
-    int x, y, z; // 三轴加速度，单位 mg
-    int64_t time; // 采样观察时间，单位微秒
+    int x, y, z; // Three-axis acceleration, in mg
+    int64_t time; // Sampling observation time, in microseconds
 };
 static ReaderShakeSample s_shake_samples[6] = {};
 static unsigned s_shake_next = 0;
@@ -101,19 +101,19 @@ static void ObserveShake(int x, int y, int z, int64_t now) {
         min_z = std::min(min_z, sample.z);
         max_z = std::max(max_z, sample.z);
     }
-    // 250ms 窗口覆盖一次正常晃动，避免只比较相邻样本漏掉缓和动作。
+    // A 250ms window covers one normal shake, so gentle motions are not missed by comparing only adjacent samples.
     const bool landscape = orient == kBookReaderOrientLandLeft || orient == kBookReaderOrientLandRight;
     const int horizontal = landscape ? max_x - min_x : max_y - min_y;
     const int vertical = landscape ? max_y - min_y : max_x - min_x;
     const int depth = max_z - min_z;
     const int level = BookReaderPrefsShakeLevel();
     const int threshold = level <= 3 ? 460 - level * 80 : 400 - level * 60;
-    // 左右幅度须占主导；允许手持晃动伴随一定的前后倾斜。
+    // Left/right amplitude must dominate; handheld shaking may include some forward/backward tilt.
     if (horizontal < threshold || horizontal * 10 < vertical * 11 ||
         horizontal * 2 < depth) {
         return;
     }
-    // 正值为屏幕右向变化；左右横屏及倒置竖屏同步反转轴向。
+    // Positive means change toward screen right; left/right landscape and inverted portrait flip the axis accordingly.
     const int signed_horizontal = landscape ? x - oldest->x : y - oldest->y;
     const int screen_horizontal = orient == kBookReaderOrientPortrait || orient == kBookReaderOrientLandRight ?
         -signed_horizontal : signed_horizontal;
@@ -150,7 +150,7 @@ static void OnAutoOrientTick(lv_timer_t*) {
         const int orient = OrientFromGravity(x, y);
         const bool stable = ObserveOrient(orient, now);
         if (orient != kUnknownOrient && orient != DisplayUiGetOrient()) {
-            // 候选方向开始变化即丢弃晃动窗口，切屏过程不参与翻页判定。
+            // Discard the shake window as soon as the candidate orientation starts changing; screen rotation does not count for page-turn detection.
             s_shake_sample_valid = false;
             if (stable && !TouchUiFingerIsDown() && !TouchUiHasPendingEdges() &&
                 !EpdGetStats().busy && !st.reader.layout_busy.load() && !st.reader.layout_again &&

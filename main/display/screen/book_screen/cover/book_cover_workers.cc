@@ -37,48 +37,48 @@
 #include "screen_common.h"
 
 struct DetailCoverDoneMsg {
-    uint32_t token = 0; // 请求代次，用于丢弃离页或翻页后的结果
-    bool cover_ok = false; // 封面已成功解码
-    reader::RasterImage* cover = nullptr; // 结果持有像素，UI 消费后释放
-    std::string title; // 文档中的书名
-    std::string author; // 文档中的作者
-    std::string path; // 匹配当前详情书籍的文件标识
+    uint32_t token = 0; // Request generation, used to discard results after leaving or turning the page
+    bool cover_ok = false; // Cover decoded successfully
+    reader::RasterImage* cover = nullptr; // Result owns the pixels; freed after the UI consumes it
+    std::string title; // Title from the document
+    std::string author; // Author from the document
+    std::string path; // File identity matching the current detail book
 };
 
 struct DetailCoverWorkerArg {
-    uint32_t token = 0; // 请求代次，用于丢弃离页或翻页后的结果
-    reader::BookInfo info; // 当前可见书籍的属性快照
-    int max_w = 0; // 封面目标最大宽度
-    int max_h = 0; // 封面目标最大高度
+    uint32_t token = 0; // Request generation, used to discard results after leaving or turning the page
+    reader::BookInfo info; // Attribute snapshot of the currently visible book
+    int max_w = 0; // Max cover target width
+    int max_h = 0; // Max cover target height
 };
 struct ListCoverDoneMsg {
-    uint32_t token = 0; // 请求代次，用于丢弃离页或翻页后的结果
-    size_t target = 0; // UI 目标表索引，后台不持有控件或像素槽指针。
-    TaskHandle_t waiter = nullptr; // UI 消费后通知仍存活的唯一 worker。
-    reader::RasterImage cover; // UI 接管的封面像素
-    reader::BookInfo info; // 后台获取的文件属性，随同代次校验后应用
-    bool metadata_ready = false; // stat 成功后才覆盖现有属性
-    bool progress_ready = false; // 已查询进度，允许更新徽标
+    uint32_t token = 0; // Request generation, used to discard results after leaving or turning the page
+    size_t target = 0; // UI target table index; background holds no widget or pixel slot pointers.
+    TaskHandle_t waiter = nullptr; // After the UI consumes it, notify the single still-alive worker.
+    reader::RasterImage cover; // Cover pixels taken over by the UI
+    reader::BookInfo info; // File attributes fetched in background, applied after the same generation check
+    bool metadata_ready = false; // Overwrite existing attributes only after stat succeeds
+    bool progress_ready = false; // Progress queried, badge update allowed
 };
 
 struct ListCoverItem {
-    reader::BookInfo info; // 当前可见书籍的属性快照
-    int max_w = 0; // 封面目标最大宽度，零表示仅补属性
-    int max_h = 0; // 封面目标最大高度，零表示仅补属性
-    size_t target = 0; // 同一代次中的 UI 目标下标
+    reader::BookInfo info; // Attribute snapshot of the currently visible book
+    int max_w = 0; // Max cover target width; zero means attributes only
+    int max_h = 0; // Max cover target height; zero means attributes only
+    size_t target = 0; // UI target index within the same generation
 };
 
 struct ListCoverFillWork {
-    uint32_t token = 0; // 请求代次，用于丢弃离页或翻页后的结果
-    bool load_metadata = false; // 书架名称页在首帧后补全文件属性
-    bool load_progress = false; // 在 UI 线程快照偏好
-    std::vector<ListCoverItem> items; // 当前页可见项，按显示顺序补全
+    uint32_t token = 0; // Request generation, used to discard results after leaving or turning the page
+    bool load_metadata = false; // Bookshelf name page fills in file attributes after the first frame
+    bool load_progress = false; // Snapshot prefs on the UI thread
+    std::vector<ListCoverItem> items; // Visible items of the current page, filled in display order
 };
 
 struct ListCoverTarget {
-    lv_obj_t* host = nullptr; // 仅 UI 访问，DELETE 时清空。
-    reader::RasterImage* slot = nullptr; // 非拥有，须与 host 生命周期一致。
-    reader::BookFormat format = reader::BookFormat::kUnknown; // 对应占位封面的格式标签
+    lv_obj_t* host = nullptr; // UI access only; cleared on DELETE.
+    reader::RasterImage* slot = nullptr; // Non-owning; must match the host lifetime.
+    reader::BookFormat format = reader::BookFormat::kUnknown; // Format label of the corresponding placeholder cover
 };
 
 static std::mutex s_list_work_mutex;
@@ -156,7 +156,7 @@ static void AsyncListCoverDone(void* user_data) {
             }
         }
     }
-    // worker 不接收其他通知，且在本次确认前不会退出或投递第二张图片。
+    // The worker receives no other notifications and will not exit or post a second image before this acknowledgement.
     xTaskNotifyGive(msg->waiter);
 }
 
@@ -373,7 +373,7 @@ void UpdateDetailMetaLabels(const reader::BookInfo& shown) {
         lv_label_set_text(st.detail.detail_title_lbl, shown.title.c_str());
     }
     if (st.detail.detail_meta_lbl != nullptr && lv_obj_is_valid(st.detail.detail_meta_lbl)) {
-        // 详情页 meta 槽改为作者行；无作者显示「未知」，保持单行槽高度
+        // Detail page meta slot becomes the author row; show "Unknown" when there is no author, keeping single-row slot height
         lv_label_set_text(st.detail.detail_meta_lbl,
                           shown.author.empty() ? Lang::Strings::COMMON_UNKNOWN : shown.author.c_str());
     }
@@ -425,7 +425,7 @@ void DetailCoverWorker(void* arg) {
 
     auto* cover = new reader::RasterImage();
     reader::BookInfo info = ctx->info;
-    // 失败可能来自 IO 或内存不足，不作为永久缺封面的依据。
+    // Failure may come from IO or out of memory; not a basis for a permanently missing cover.
     const bool ok = BookCoverLoader_LoadBookDetailCover(info, ctx->max_w, ctx->max_h, *cover) && !cover->empty();
 
     auto* done = new DetailCoverDoneMsg{};
@@ -449,7 +449,7 @@ void DetailCoverWorker(void* arg) {
     vTaskDeleteWithCaps(nullptr);
 }
 
-// 无旁路时后台读文件内封面；有旁路则 CreateDetailScreen 已同步显示。
+// Without sidecar, read the in-file cover in background; with sidecar, CreateDetailScreen already shows it synchronously.
 void StartDetailCoverWorker(int book_index) {
     auto& st = Book_State();
     if (book_index < 0 || book_index >= static_cast<int>(st.shelf.books.size())) {

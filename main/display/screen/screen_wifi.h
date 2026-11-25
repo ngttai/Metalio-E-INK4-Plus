@@ -1,12 +1,12 @@
 #pragma once
 
 enum class ScreenWifiSwitchState {
-    kIdle, // 当前没有开关任务
-    kSwitching, // 开关任务执行中
-    kFailed, // 上次开关操作失败
+    kIdle, // No toggle task currently
+    kSwitching, // Toggle task running
+    kFailed, // Last toggle operation failed
 };
 
-/** @brief 查询设置页与快捷面板共用的 Wi-Fi 开关任务状态 */
+/** @brief Query the Wi-Fi toggle task state shared by the settings page and quick panel */
 ScreenWifiSwitchState ScreenWifiGetSwitchState();
-/** @brief 在 Wi-Fi 模式下异步切换并保存开关状态；重复点击在任务完成前忽略 */
+/** @brief Asynchronously toggle and save the switch state in Wi-Fi mode; repeated taps are ignored until the task finishes */
 void ScreenWifiToggle();

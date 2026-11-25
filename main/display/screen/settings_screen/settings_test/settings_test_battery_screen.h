@@ -2,14 +2,14 @@
 
 #include "lvgl.h"
 
-// 设置 → 测试 → 电池测试：电量计 / 充电芯片实时诊断。
+// Settings -> Test -> Battery test: live diagnostics of fuel gauge / charger chip.
 class SettingsTestBatteryScreen {
 public:
-    /** @brief 创建电池测试页 */
+    /** @brief Create the battery test page */
     static lv_obj_t* Create();
 };
 
-/** @brief 进待机：停电池轮询定时器 */
+/** @brief Enter standby: stop the battery polling timer */
 void SettingsTestBatteryScreen_PauseForStandby();
-/** @brief 退出待机：恢复电池轮询 */
+/** @brief Exit standby: resume battery polling */
 void SettingsTestBatteryScreen_ResumeFromStandby();

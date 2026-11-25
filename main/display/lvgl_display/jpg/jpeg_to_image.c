@@ -29,7 +29,7 @@ static uint16_t AlignUp8(uint16_t v) {
     return (uint16_t)((v + 7) & ~0x7);
 }
 
-/** @brief 大块像素仅使用 PSRAM，避免分配失败后挤占内部 RAM */
+/** @brief Large pixel blocks use PSRAM only, so allocation failure does not squeeze internal RAM */
 static uint8_t* AllocJpegOutBuf(size_t size) {
     uint8_t* p = (uint8_t*)heap_caps_aligned_calloc(16, 1, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (p != NULL || size > 4096) {
@@ -45,7 +45,7 @@ static void FreeJpegOutBuf(uint8_t* p) {
     heap_caps_free(p);
 }
 
-/** 缩到不超过 max，且边长为 8 的倍数；库限制最多缩到约 1/8 */
+/** Scale down to no more than max with side lengths a multiple of 8; the library limits scaling to about 1/8 at most */
 static void ComputeFitScale(uint16_t src_w, uint16_t src_h, int max_w, int max_h, uint16_t* out_w,
                             uint16_t* out_h) {
     *out_w = src_w;
@@ -69,7 +69,7 @@ static void ComputeFitScale(uint16_t src_w, uint16_t src_h, int max_w, int max_h
         th = 8;
     }
 
-    // scale 目标 ≥ ceil(src/8)，再向上对齐到 8
+    // scale target >= ceil(src/8), then round up to a multiple of 8
     uint16_t min_w = AlignUp8((uint16_t)((src_w + 7) / 8));
     uint16_t min_h = AlignUp8((uint16_t)((src_h + 7) / 8));
     if (min_w > src_w) {
@@ -108,7 +108,7 @@ static esp_err_t decode_with_new_jpeg(const uint8_t* src, size_t src_len, int ma
     uint16_t scale_h = 0;
     int outbuf_len = 0;
 
-    // 先探尺寸（不 scale）
+    // Probe size first (no scale)
     {
         jpeg_dec_config_t probe = DEFAULT_JPEG_DEC_CONFIG();
         probe.output_type = JPEG_PIXEL_FORMAT_RGB565_LE;
@@ -164,7 +164,7 @@ static esp_err_t decode_with_new_jpeg(const uint8_t* src, size_t src_len, int ma
 
         jpeg_ret = jpeg_dec_get_outbuf_len(jpeg_dec, &outbuf_len);
         if (jpeg_ret != JPEG_ERR_OK || outbuf_len <= 0) {
-            // 旧路径兜底：按头寸估算
+            // Legacy fallback: estimate from header dimensions
             outbuf_len = (int)out_info.width * (int)out_info.height * 2;
         }
 
@@ -382,6 +382,6 @@ esp_err_t jpeg_to_image_fit(const uint8_t* src, size_t src_len, int max_w, int m
         ESP_LOGE(TAG, "Invalid parameters");
         return ESP_ERR_INVALID_ARG;
     }
-    // 封面/正文图：直接走软件 scale，避免硬解先撑满幅 RGB565
+    // Cover/body images: use software scale directly, avoiding hardware decode first filling a full-size RGB565
     return decode_with_new_jpeg(src, src_len, max_w, max_h, out, out_len, width, height, stride);
 }

@@ -43,7 +43,7 @@ enum class PageDraw { None, Binary, Gray };
 struct GrayRefresh {
     bool differential = false;
     bool reader_aa = false;
-    bool equalize_black = false; // 统一整页纯黑像素的推黑驱动
+    bool equalize_black = false; // Push-black drive for unifying full-page pure black pixels
 };
 uint8_t *render_fb, *pending_fb, *effect_fb;
 uint8_t* effect_source_fb;
@@ -53,11 +53,11 @@ SemaphoreHandle_t mailbox;
 TaskHandle_t worker;
 std::atomic<int> refresh_profile{0};
 std::atomic<bool> save_profile{false};
-constexpr int kBlackDepthMv[] = {1200, 1600, 2000}; // 原黑色深度三档电压绝对值，毫伏
+constexpr int kBlackDepthMv[] = {1200, 1600, 2000}; // Absolute voltage of the original three black-depth levels, in millivolts
 std::atomic<int> black_depth{0};
 std::atomic<bool> save_black_depth{false};
-std::atomic<bool> black_depth_fallback{false}; // 开机读取失败后才启用旧档位
-std::atomic<int> requested_vcom{0}; // 0 表示尚未取得有效校准值
+std::atomic<bool> black_depth_fallback{false}; // Legacy levels are enabled only after boot-time read fails
+std::atomic<int> requested_vcom{0}; // 0 means no valid calibration value obtained yet
 std::atomic<int> applied_vcom{0};
 bool pending_full, pending_stream, pending_light, pending_reader_aa;
 bool panel_powered=false; // Worker-owned; retained only across a page animation.
@@ -66,7 +66,7 @@ std::atomic<bool> ui_scrolling{false}, next_scroll_settle{false};
 int pending_turn;
 int pending_orient = 0;
 uint32_t submitted;
-uint32_t drawing_sequence; // 仅刷新任务写入，用于关联一次提交中的多次绘制
+uint32_t drawing_sequence; // Written only by the refresh task, used to correlate multiple draws within one submit
 std::atomic<uint32_t> completed{0}, updates{0}, errors{0}, coalesced{0}, last_ms{0};
 std::atomic<int> last_error{0}, last_mode{0}, partials{0}, effect{1}, next_turn{0};
 // Testing an animation must not enable it for ordinary book navigation.
@@ -75,14 +75,14 @@ constexpr unsigned kScreenChange = 1;
 constexpr unsigned kFullGc = 2;
 constexpr unsigned kBlackEqualize = 4;
 std::atomic<unsigned> next_screen_change{0};
-void (*after_submit)() = nullptr; // 下一次提交后的单次回调
+void (*after_submit)() = nullptr; // One-shot callback after the next submit
 unsigned pending_screen_change=0;
 int64_t pending_at=0;
 std::atomic<bool> busy{false}, test_active{false}, stop_test{false};
-std::atomic<unsigned> render_owner{0}; // 0 为空闲，1 为 UI 构建/绘制，2 为物理更新。
-std::atomic<bool> panel_requested{false}; // 更新任务等待交接时阻止新的 UI 绘制。
-std::atomic<TaskHandle_t> ui_render_task{nullptr}; // UI 构建/绘制区所属任务。
-unsigned ui_render_depth; // 仅所属任务访问，最外层结束后才归还物理更新权限。
+std::atomic<unsigned> render_owner{0}; // 0 is idle, 1 is UI build/draw, 2 is physical update.
+std::atomic<bool> panel_requested{false}; // Blocks new UI drawing while the update task waits for handover.
+std::atomic<TaskHandle_t> ui_render_task{nullptr}; // Task owning the UI build/draw section.
+unsigned ui_render_depth; // Accessed only by the owner task; physical update permission is returned only after the outermost level ends.
 
 class PanelRenderGuard {
 public:
@@ -110,7 +110,7 @@ int pattern_mode = MODE_GC16;
 int pattern_phase;
 bool state_unknown;
 bool gray_on_panel; // Worker-owned: native gray must not become a new baseline.
-bool startup_frame=true; // 首帧先完成白屏 GC 清理，再推白显示界面
+bool startup_frame=true; // First frame does a white-screen GC cleanup first, then push-white to show the UI
 
 void KeepWhiteBorder(uint8_t* fb) {
     constexpr int border=DISPLAY_WHITE_BORDER_PIXELS;
@@ -474,7 +474,7 @@ void Worker(void*) {
         }
         const int selected_vcom=SelectedVcomMv();
         if (selected_vcom!=current_vcom) {
-            // 与共享电源复位共用闸门，仅在当前波形结束后切换校准值。
+            // Shares the gate with the shared power reset; switches calibration value only after the current waveform ends.
             EpdFlashGuard panel_guard;
             if (panel_powered) { epd_poweroff(); panel_powered=false; }
             epd_set_vcom(-selected_vcom);
@@ -483,7 +483,7 @@ void Worker(void*) {
             profile_full=true;
             ESP_LOGI(TAG,"display vcom=%d mV",current_vcom);
         }
-        // 退出测试时保留物理灰阶状态，由下一次推白或必要清屏更新基线。
+        // On test exit keep the physical grayscale state; the next push-white or necessary clear updates the baseline.
         if (!test_active.load()) { pattern=-1; test=false; if (job.sequence) tests_completed.store(job.sequence); }
         if (frame || test) busy.store(true);
         if (test) {
@@ -522,8 +522,8 @@ void Worker(void*) {
             const bool gray_page_turn=turn && !analysis.binary;
             const int partials_before=partials.load();
             const int64_t full_age_ms=(esp_timer_get_time()-last_full)/1000;
-            // 开机、待机和关机先对白屏全刷，再推白显现目标；普通切页沿用现有动画。
-            // 小范围状态更新同样累计局刷次数，避免长期刷新却无法触发清屏。
+            // Boot, standby and shutdown first do a full refresh to white, then push-white to reveal the target; normal page switches keep the existing animation.
+            // Small status updates also count toward partial refreshes, so long-running refreshes can still trigger a clear.
             bool promote=!clean_reveal && (profile_full || full || state_unknown || (pattern<0 && !stream && !scrolling && !scroll_settle && changed>0 &&
                 partials.load()>=24 && esp_timer_get_time()-last_full>=60000000));
             const auto page_effect=static_cast<EpdEffect>(pattern<0 ? reader_effect.load() : effect.load());
@@ -552,7 +552,7 @@ void Worker(void*) {
             const auto result=preparation!=EPD_DRAW_SUCCESS ? preparation :
                 (!combined && (changed || promote || reset_gray || screen_change || turn || scroll_settle || equalize_black)
                 ? Draw(hl,mode,promote,reset_gray,false,PageDraw::None,orient,{!scroll_settle,reader_aa,equalize_black}) : EPD_DRAW_SUCCESS);
-            // 每个实际上屏的目标帧只记录一次，扫描期间不打印或遍历额外像素。
+            // Each target frame actually shown is logged once; no extra pixel printing or traversal during scanning.
             if (updates.load()!=draws_before || result!=EPD_DRAW_SUCCESS) {
                 ESP_LOGD(TAG,"route seq=%u merged=%u screen=%d full_gc=%d turn=%d stream=%d scroll=%d settle=%d "
                          "changed=%d binary=%d gray=%d promote=%d combined=%d equalize=%d partials=%d gc_age=%lldms",
@@ -605,7 +605,7 @@ bool EpdRefreshInit() {
             const int legacy=settings.GetInt("refresh_mode",-1);
             saved=legacy==1 ? 1 : 0; // Preserve old full/trimmed selections.
         }
-        if (saved==3) saved=2; // 已移除的极速档迁移为快速。
+        if (saved==3) saved=2; // Removed ultra-fast level migrates to fast.
         if (saved<0 || saved>2) saved=0;
         if (saved>=1 && !my_waveform_fast()) saved=0;
         refresh_profile.store(saved);
@@ -632,7 +632,7 @@ bool EpdRefreshInit() {
     mailbox=xSemaphoreCreateMutex();
     if (!render_fb || !pending_fb || !mailbox) return false;
     memset(render_fb,255,fb_bytes); memset(pending_fb,255,fb_bytes);
-    // 相间推进优先于 UI，仍由更高优先级的供数任务抢占。
+    // Phase advance takes priority over UI, still preempted by the higher-priority data feed task.
     return xTaskCreatePinnedToCore(Worker,"epd_refresh",6144,nullptr,configMAX_PRIORITIES-2,&worker,1)==pdPASS;
 }
 uint8_t* EpdRenderBuffer() { return render_fb; }

@@ -13,7 +13,7 @@ public:
     virtual ~AudioProcessor() = default;
     
     virtual void Initialize(AudioCodec* codec, int frame_duration_ms, srmodel_list_t* models_list) = 0;
-    /** 销毁 AFE/任务等；可再次 Initialize。未初始化时为 no-op。 */
+    /** Destroy AFE/tasks etc.; Initialize can be called again. No-op when not initialized. */
     virtual void Deinitialize() = 0;
     virtual void Feed(std::vector<int16_t>&& data) = 0;
     virtual void Start() = 0;

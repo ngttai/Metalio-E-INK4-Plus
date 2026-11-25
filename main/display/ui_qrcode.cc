@@ -1,9 +1,9 @@
 #include "ui_qrcode.h"
 
 namespace {
-constexpr lv_coord_t kBorder = 2; // 二维码外框线宽
-constexpr lv_coord_t kPadding = 3; // 内容与外框的间隙
-constexpr lv_coord_t kRadius = 16; // 外框圆角
+constexpr lv_coord_t kBorder = 2; // QR code frame line width
+constexpr lv_coord_t kPadding = 3; // Gap between content and frame
+constexpr lv_coord_t kRadius = 16; // Frame corner radius
 }
 
 lv_obj_t* UiCreateQrFrame(lv_obj_t* parent, lv_coord_t side) {

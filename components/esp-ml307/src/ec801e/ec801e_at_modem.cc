@@ -16,10 +16,10 @@
 
 
 Ec801EAtModem::Ec801EAtModem(std::shared_ptr<AtUart> at_uart) : AtModem(at_uart) {
-    // 子类特定的初始化在这里
-    // ATE0 关闭 echo
+    // Subclass-specific initialization goes here
+    // ATE0 disables echo
     at_uart_->SendCommand("ATE0");
-    // 设置 URC 端口为 UART1
+    // Set URC port to UART1
     at_uart_->SendCommand("AT+QURCCFG=\"urcport\",\"uart1\"");
 }
 

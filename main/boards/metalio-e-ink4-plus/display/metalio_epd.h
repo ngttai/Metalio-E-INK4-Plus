@@ -9,18 +9,18 @@ extern "C" {
 #endif
 
 /**
- * @brief 初始化并行墨水屏（EPDiy + TPS/TCA），竖屏 inverted-portrait
- * @return true TPS 就绪
+ * @brief Initialize the parallel e-paper (EPDiy + TPS/TCA), inverted-portrait orientation
+ * @return true if TPS is ready
  */
 bool MetalioEpd_Init(void);
 
 /**
- * @brief highlevel 状态（framebuffer / update）
+ * @brief highlevel state (framebuffer / update)
  */
 EpdiyHighlevelState* MetalioEpd_Hl(void);
 
 /**
- * @brief TPS 是否就绪
+ * @brief Whether TPS is ready
  */
 bool MetalioEpd_Ready(void);
 

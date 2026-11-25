@@ -24,7 +24,7 @@ lv_coord_t Wallpaper_ContentWidth() {
     return LV_HOR_RES - kPad * 2;
 }
 
-// 按像素尽量排成两行，避免长文件名导致首行留白。
+// Lay out in two rows by pixel width where possible, so long file names do not leave the first row blank.
 std::string Wallpaper_LayoutTitleTwoLines(const char* text, const lv_font_t* font, lv_coord_t max_w) {
     if (text == nullptr || text[0] == '\0') {
         return {};
@@ -197,7 +197,7 @@ void UpdatePreviewMeta() {
     const bool shutdown_on = !Wallpaper_State().shutdown_name.empty() && Wallpaper_State().shutdown_name == fe.name;
     const bool standby_on = !Wallpaper_State().standby_name.empty() && Wallpaper_State().standby_name == fe.name;
 
-    // 删除/保存状态放在文件大小左侧，不盖预览图
+    // Delete/save status sits left of the file size, not covering the preview image
     const char* left_hint = nullptr;
     if (Wallpaper_State().workers.save_busy.load()) {
         left_hint = Lang::Strings::WALLPAPER_SAVING;
@@ -301,7 +301,7 @@ void UpdateDeleteButtonUi() {
     StyleActionBtn(Wallpaper_State().ui.delete_btn, Wallpaper_State().ui.delete_lbl, false, ok_idx && !busy);
 }
 
-// 创建角标底座；外框与内框留白后用于绘制图标。
+// Create the badge base; the padding between outer and inner frames is used to draw the icon.
 lv_obj_t* MakeTipBadge(lv_obj_t* parent) {
     lv_obj_t* outer = lv_obj_create(parent);
     lv_obj_remove_style_all(outer);
@@ -328,7 +328,7 @@ lv_obj_t* MakeTipBadge(lv_obj_t* parent) {
     return inner;
 }
 
-// 关机壁纸的角标：电源键。
+// Badge for the power-off wallpaper: power button.
 void DrawPowerTipIcon(lv_obj_t* parent) {
     lv_obj_t* tip = MakeTipBadge(parent);
     lv_obj_t* ring = lv_obj_create(tip);
@@ -352,7 +352,7 @@ void DrawPowerTipIcon(lv_obj_t* parent) {
     Wallpaper_DisableScroll(stem);
 }
 
-// 待机壁纸的角标：月牙。
+// Badge for the standby wallpaper: crescent moon.
 void DrawMoonTipIcon(lv_obj_t* parent) {
     lv_obj_t* tip = MakeTipBadge(parent);
     lv_obj_t* moon = lv_obj_create(tip);
@@ -364,7 +364,7 @@ void DrawMoonTipIcon(lv_obj_t* parent) {
     lv_obj_align(moon, LV_ALIGN_CENTER, -1, 0);
     lv_obj_clear_flag(moon, LV_OBJ_FLAG_CLICKABLE);
     Wallpaper_DisableScroll(moon);
-    // 白圆切出月牙（与角标白底同色）
+    // Cut a crescent with a white circle (same color as the badge's white background)
     lv_obj_t* cut = lv_obj_create(tip);
     lv_obj_remove_style_all(cut);
     lv_obj_set_size(cut, 8, 8);

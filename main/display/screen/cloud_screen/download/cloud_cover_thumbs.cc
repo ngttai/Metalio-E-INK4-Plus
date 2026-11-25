@@ -23,7 +23,7 @@
 #include "reader/image_util.h"
 #include "screen_common.h"
 
-// 黑白显示路径仅保留低亮度像素，先进行有序抖动以保留封面层次。
+// Black-and-white display path only keeps low-luminance pixels; apply ordered dithering first to preserve cover tonal detail.
 static void QuantizeThumbBinary(reader::RasterImage& img) {
     static const uint8_t kBayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
     uint8_t* px = img.pixels.data();
@@ -77,7 +77,7 @@ void ApplyCoverThumbOneAsync(void* p) {
         }
         st.data.thumbs[static_cast<size_t>(msg->index)].reset(msg->img);
         msg->img = nullptr;
-        // 封面全量加载中列表尚未画出；就绪后整页 Render，勿 Patch 空行
+        // List not drawn yet while covers are fully loading; Render the whole page once ready, don't Patch empty rows
         if (!st.data.covers_loading) {
             PatchRowThumb(msg->index);
         }
@@ -107,14 +107,14 @@ void CoverThumbFillTask(void* arg) {
     const uint32_t epoch = work->epoch;
     const size_t n = work->items.size();
     {
-        // 封面下载短时硬占网；须在 vTaskDelete 前析构（任务自杀不跑栈析构）
+        // Cover download briefly hard-claims the network; must destruct before vTaskDelete (task self-delete doesn't run stack destructors)
         PowerNeedHold hold_net(PowerNeed::OtaDownload);
         for (size_t i = 0; i < n; ++i) {
             if (Cloud_State().data.thumb_epoch != epoch || s_thumb_abort.load(std::memory_order_acquire)) {
                 break;
             }
             const CoverThumbWorkItem& w = work->items[i];
-            // 禁止抛 bad_alloc：上次崩在 operator new→malloc NULL→throw（EXCVADDR=0）
+            // Never throw bad_alloc: last crash was operator new -> malloc NULL -> throw (EXCVADDR=0)
             auto* img = new (std::nothrow) reader::RasterImage();
             if (img == nullptr) {
                 ESP_LOGE(TAG, "cover RasterImage allocation failed idx=%d", w.index);
@@ -141,9 +141,9 @@ void CoverThumbFillTask(void* arg) {
                 break;
             }
             if (!ok) {
-                // 占位空图：避免同页反复重试刷网；翻页/ack 删项会 bump epoch 重建
+                // Placeholder empty image: avoid repeatedly retrying network on the same page; page turn/ack deleting an item bumps epoch and rebuilds
                 img->Reset();
-                // 保留下载完成的缓存，供详情按目标尺寸解码。
+                // Keep the downloaded cache so details can decode at the target size.
             }
             auto* msg = new (std::nothrow) CoverThumbOneMsg{};
             if (msg == nullptr) {
@@ -156,7 +156,7 @@ void CoverThumbFillTask(void* arg) {
             msg->img = img;
             msg->cache = std::move(cache);
             msg->done = (i + 1 == n);
-            // cloud_cover 非 LVGL：禁止裸 lv_async_call
+            // cloud_cover is not LVGL: bare lv_async_call is forbidden
             if (!ScreenLvAsync(ApplyCoverThumbOneAsync, msg)) {
                 delete msg->img;
                 delete msg;
@@ -166,7 +166,7 @@ void CoverThumbFillTask(void* arg) {
                 }
             }
         }
-        // 中途 epoch 失效：须清 busy（否则再进页 Schedule 被挡）
+        // Epoch invalidated midway: must clear busy (otherwise Schedule is blocked on re-entering the page)
         if (Cloud_State().data.thumb_epoch != epoch) {
             s_thumb_busy.store(false);
             s_thumb_task = nullptr;
@@ -184,7 +184,7 @@ void ScheduleCoverThumbFill() {
     if (!ScreenAlive() || st.data.items.empty()) {
         return;
     }
-    // 下载/批量/删除进行中勿叠封面 HTTP
+    // Don't stack cover HTTP while download/batch/delete is in progress
     if (st.xfer.download_busy || st.data.batch_busy || st.data.delete_busy ||
         s_dl_owns_http.load(std::memory_order_acquire)) {
         return;
@@ -198,7 +198,7 @@ void ScheduleCoverThumbFill() {
     if (st.data.thumbs.size() != st.data.items.size()) {
         st.data.thumbs.resize(st.data.items.size());
     }
-    // 原始预览图留在 SD 缓存；内存只保留目标尺寸的缩略图。
+    // Original preview image stays in SD cache; memory only keeps the target-size thumbnail.
     auto* work = new (std::nothrow) CoverThumbFillWork{};
     if (work == nullptr) {
         ESP_LOGE(TAG, "cover work allocation failed");

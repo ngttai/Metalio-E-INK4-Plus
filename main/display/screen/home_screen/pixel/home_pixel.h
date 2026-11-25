@@ -2,10 +2,10 @@
 
 #include <lvgl.h>
 
-/** @brief 构建像素视界首页，复用首页应用入口与内存数据缓存 */
+/** @brief Build the Pixel Vision home page, reusing the home app entries and in-memory data cache */
 void HomePixel_Build(lv_obj_t* screen, lv_coord_t status_height);
-/** @brief 停止像素视界刷新并清除控件引用，可重复调用 */
+/** @brief Stop Pixel Vision refresh and clear widget references; can be called repeatedly */
 void HomePixel_Stop();
 
-/** @brief 仅更新像素主题底部应用页，保留上方信息 */
+/** @brief Only update the bottom app page of the pixel theme, keeping the info above */
 void HomePixel_FillAppsPage();

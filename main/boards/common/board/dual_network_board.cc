@@ -21,10 +21,10 @@ cellular_tx_pin_(cellular_tx_pin),
 cellular_rx_pin_(cellular_rx_pin),
 cellular_dtr_pin_(cellular_dtr_pin),
 cellular_ri_pin_(cellular_ri_pin) {
-// 从Settings加载网络类型
+// Load network type from Settings
 network_type_ = LoadNetworkTypeFromSettings(default_net_type);
 
-// 只初始化当前网络类型对应的板卡
+// Initialize only the board for the current network type
 InitializeCurrentBoard();
 }
 
@@ -34,7 +34,7 @@ NetworkType DualNetworkBoard::LoadNetworkTypeFromSettings(int32_t default_net_ty
     return NetworkType::WIFI;
     #else
     Settings settings("network", true);
-    // default_net_type: 1=4G, 0=WiFi；NVS 无记录时用该默认值
+    // default_net_type: 1=4G, 0=WiFi; used as default when NVS has no record
     const int fallback = (default_net_type == 0) ? 0 : 1;
     int network_type = settings.GetInt("type", fallback);
     return network_type == 1 ? NetworkType::CELLULAR : NetworkType::WIFI;

@@ -5,7 +5,7 @@
 #endif
 
 namespace reader {
-/** @brief 生成阅读辅助数据路径；模拟器保留宿主文件旁路布局。 */
+/** @brief Build the reading auxiliary data path; the simulator keeps the host-side sidecar file layout. */
 static inline std::string BookStoragePath(const char* book, const char* suffix) {
     #ifdef EBOOK_EMULATOR
     return book ? std::string(book) + suffix : std::string{};
@@ -13,7 +13,7 @@ static inline std::string BookStoragePath(const char* book, const char* suffix) 
     return sd_data::BookPath(book, suffix);
     #endif
 }
-/** @brief 生成分页工作路径；设备端集中存放到阅读应用临时目录。 */
+/** @brief Build the pagination work path; on device stored centrally in the reader app's temp directory. */
 static inline std::string BookStorageWorkPath(const std::string& book, const char* kind, unsigned id) {
     #ifdef EBOOK_EMULATOR
     return book + "." + kind + "-" + std::to_string(id) + ".tmp";

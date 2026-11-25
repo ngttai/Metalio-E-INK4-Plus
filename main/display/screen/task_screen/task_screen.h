@@ -3,40 +3,40 @@
 #include "lvgl.h"
 
 // ---------------------------------------------------------------------------
-// TaskScreen（墨水屏 · 每日清单）
+// TaskScreen (e-ink - daily checklist)
 //
-// - 展示 checklist_cache；进页只读缓存，无缓存显示空态（不在本页主动拉取）
-// - 缓存：开机 EnsureCacheSynced()（若已在本页则 lv_async 刷列表）；进百问等 RequestCacheRefresh()
-// - 页码行右侧「刷新」：未联网则 EnsureNetworkReady；GET 刷新 cache（节流 3s）；结果上屏后再放网启保网计时
-// - 点击 item 操作框：进行中「完成待办」+「删除待办」；已完成仅「删除待办」
-// - 长按 item 进多选并勾选该项；点行或框切换勾选；框内「取消/移除/完成」批量（已完成 Tab 无完成）
-// - 顶部 Tab；列表无滚动，vk_prev/vk_next 翻页（长按连翻）；多选时首页 vk_prev 取消多选；vk_home 回首页
-// - 操作提示与标题同行稍后（不盖列表、不占页码），成功/错误约 2s 收起；空列表错误只显示一条
-// - 无返回按钮；点弹框外网点遮罩关闭
-// - 底栏：外框包住待办列表+刷新/批量；页码在框外
+// - Shows checklist_cache; entering the page reads only the cache, shows the empty state without cache (no active fetch on this page)
+// - Cache: EnsureCacheSynced() at boot (lv_async list refresh if already on this page); RequestCacheRefresh() when entering Baiwen etc.
+// - "Refresh" on the right of the page-number row: EnsureNetworkReady if offline; GET refreshes the cache (3s throttle); release the network and start the keep-net timer after the result is on screen
+// - Tapping an item opens an action box: in progress shows "Complete todo" + "Delete todo"; completed shows only "Delete todo"
+// - Long press an item to enter multi-select and select it; tap a row or box to toggle; in-frame "Cancel/Remove/Complete" batch (no Complete on the Completed tab)
+// - Top tabs; list does not scroll, vk_prev/vk_next turn pages (long press for continuous paging); in multi-select vk_prev on the first page cancels multi-select; vk_home goes home
+// - Action hints appear later on the title line (not covering the list or the page number), success/error hide after about 2s; empty-list errors show only one line
+// - No back button; tap the dot-pattern mask outside the dialog to close
+// - Bottom bar: the outer frame wraps the todo list + refresh/batch; page number outside the frame
 // ---------------------------------------------------------------------------
 class TaskScreen {
 public:
     static lv_obj_t* Create();
     /**
-     * @brief 当前是否在每日清单页
+     * @brief Whether currently on the daily checklist page
      */
     static bool IsActive();
     /**
-     * @brief 后台 GET 清单并写入 checklist_cache（可不在清单页调用）
-     * @note 须在 DRAM 栈上下文触发（如 Application::Schedule），勿在 LVGL/PSRAM 栈直接 Ensure 网络
+     * @brief GET the checklist in the background and write checklist_cache (may be called outside the checklist page)
+     * @note Must be triggered from a DRAM-stack context (e.g. Application::Schedule); do not Ensure the network directly on the LVGL/PSRAM stack
      */
     static void RequestCacheRefresh();
     /**
-     * @brief 同步 GET 清单写入 cache（开机联网成功后调用）
+     * @brief Synchronously GET the checklist into the cache (call after boot network connection succeeds)
      */
     static void EnsureCacheSynced();
     /**
-     * @brief 从 checklist_cache 刷新本页列表（无网络）
+     * @brief Refresh this page's list from checklist_cache (no network)
      */
     static void ReloadFromCache();
     /**
-     * @brief 待机唤醒后：若仍在清单页则从缓存重载
+     * @brief After standby wakeup: reload from the cache if still on the checklist page
      */
     static void OnResumeFromStandby();
 };

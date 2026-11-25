@@ -106,7 +106,7 @@ void StandbyClassic_BuildUi(lv_obj_t* root) {
     lv_obj_set_style_pad_row(center, 0, 0);
     lv_obj_clear_flag(center, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(center, LV_OBJ_FLAG_CLICKABLE);
-    // 猫图宽=可绘区，略宽于 center 侧边距；允许溢出绘制
+    // Cat image width = drawable area, slightly wider than the center side margins; overflow drawing allowed
     lv_obj_add_flag(center, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
 
     lv_obj_t* spacer = lv_obj_create(center);

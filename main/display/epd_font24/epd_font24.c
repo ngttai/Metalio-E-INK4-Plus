@@ -1,6 +1,6 @@
 /**
  * @file epd_font24.c
- * @brief font_data 分区 mmap + ebook 点阵绘制
+ * @brief font_data partition mmap + ebook bitmap drawing
  */
 
 #include "epd_font24.h"
@@ -170,7 +170,7 @@ void epd_font24_draw_char_scaled(uint8_t* fb, int x, int y, uint16_t unicode, ui
         }
     }
 
-    // 每种 unicode 只打一次，避免刷屏
+    // Log each unicode only once to avoid log flooding
     static uint16_t s_logged[8];
     static int s_nlog = 0;
     bool seen = false;

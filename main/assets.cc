@@ -117,7 +117,7 @@ bool Assets::Apply() {
         }
     }
     
-    // ponytail: S31 用 fontpack + resources mmap，跳过 assets 分区主题/表情注入
+    // ponytail: S31 uses fontpack + resources mmap, skip theme/emoji injection from the assets partition
     (void)ptr;
     (void)size;
 
@@ -127,7 +127,7 @@ bool Assets::Apply() {
 
 bool Assets::Download(std::string url, std::function<void(int progress, size_t speed)> progress_callback) {
     
-    // 取消当前资源分区的内存映射
+    // Unmap the current assets partition
     if (mmap_handle_ != 0) {
         esp_partition_munmap(mmap_handle_);
         mmap_handle_ = 0;
@@ -136,7 +136,7 @@ bool Assets::Download(std::string url, std::function<void(int progress, size_t s
     checksum_valid_ = false;
     assets_.clear();
 
-    // 下载新的资源文件
+    // Download the new assets file
     auto network = Board::GetInstance().GetNetwork();
     auto http = network->CreateHttp(0);
     
@@ -161,17 +161,17 @@ bool Assets::Download(std::string url, std::function<void(int progress, size_t s
         return false;
     }
 
-    // 定义扇区大小为4KB（ESP32的标准扇区大小）
+    // Define sector size as 4KB (standard ESP32 sector size)
     const size_t SECTOR_SIZE = esp_partition_get_main_flash_sector_size();
     
-    // 计算需要擦除的扇区数量
-    size_t sectors_to_erase = (content_length + SECTOR_SIZE - 1) / SECTOR_SIZE; // 向上取整
+    // Compute the number of sectors to erase
+    size_t sectors_to_erase = (content_length + SECTOR_SIZE - 1) / SECTOR_SIZE; // Round up
     size_t total_erase_size = sectors_to_erase * SECTOR_SIZE;
     
     ESP_LOGI(TAG, "Sector size: %u, content length: %u, sectors to erase: %u, total erase size: %u", 
              SECTOR_SIZE, content_length, sectors_to_erase, total_erase_size);
     
-    // 写入新的资源文件到分区，一边erase一边写入
+    // Write the new assets file to the partition, erasing while writing
     char buffer[512];
     size_t total_written = 0;
     size_t recent_written = 0;
@@ -189,16 +189,16 @@ bool Assets::Download(std::string url, std::function<void(int progress, size_t s
             break;
         }
 
-        // 检查是否需要擦除新的扇区
+        // Check whether a new sector needs to be erased
         size_t write_end_offset = total_written + ret;
         size_t needed_sectors = (write_end_offset + SECTOR_SIZE - 1) / SECTOR_SIZE;
         
-        // 擦除需要的新扇区
+        // Erase the required new sector
         while (current_sector < needed_sectors) {
             size_t sector_start = current_sector * SECTOR_SIZE;
             size_t sector_end = (current_sector + 1) * SECTOR_SIZE;
             
-            // 确保擦除范围不超过分区大小
+            // Make sure the erase range does not exceed the partition size
             if (sector_end > partition_->size) {
                 ESP_LOGE(TAG, "Sector end (%u) exceeds partition size (%lu)", sector_end, partition_->size);
                 return false;
@@ -214,7 +214,7 @@ bool Assets::Download(std::string url, std::function<void(int progress, size_t s
             current_sector++;
         }
 
-        // 写入数据到分区
+        // Write data to the partition
         esp_err_t err = esp_partition_write(partition_, total_written, buffer, ret);
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "Failed to write to assets partition at offset %u: %s", total_written, esp_err_to_name(err));
@@ -224,17 +224,17 @@ bool Assets::Download(std::string url, std::function<void(int progress, size_t s
         total_written += ret;
         recent_written += ret;
 
-        // 计算进度和速度
+        // Compute progress and speed
         if (esp_timer_get_time() - last_calc_time >= 1000000 || total_written == content_length || ret == 0) {
             size_t progress = total_written * 100 / content_length;
-            size_t speed = recent_written; // 每秒的字节数
+            size_t speed = recent_written; // Bytes per second
             ESP_LOGI(TAG, "Progress: %u%% (%u/%u), Speed: %u B/s, Sectors erased: %u", 
                      progress, total_written, content_length, speed, current_sector);
             if (progress_callback) {
                 progress_callback(progress, speed);
             }
             last_calc_time = esp_timer_get_time();
-            recent_written = 0; // 重置最近写入的字节数
+            recent_written = 0; // Reset the recently written byte count
         }
     }
     
@@ -248,7 +248,7 @@ bool Assets::Download(std::string url, std::function<void(int progress, size_t s
     ESP_LOGI(TAG, "Assets download completed, total written: %u bytes, total sectors erased: %u", 
              total_written, current_sector);
 
-    // 重新初始化资源分区
+    // Re-initialize the assets partition
     if (!InitializePartition()) {
         ESP_LOGE(TAG, "Failed to re-initialize assets partition");
         return false;

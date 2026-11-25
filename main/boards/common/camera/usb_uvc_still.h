@@ -5,10 +5,10 @@
 
 #include <esp_err.h>
 
-// USB UVC 静拍：页面级 Host 会话，Host 仅装一次并常驻复用。
-// 调用顺序为：切 MUX -> StartSession -> CaptureOne -> StopSession -> 关闭 OTG。
-// 不要与虚拟 U 盘并发；Start/Capture/Detect/Stop 不得在 LVGL 线程调用。
-// 关闭 free_all 后也不能再切 MUX 或关电，否则会触发 IDF hub abort。
+// USB UVC still capture: page-level Host session, Host installed only once and reused residently.
+// Call order: switch MUX -> StartSession -> CaptureOne -> StopSession -> turn off OTG.
+// Do not run concurrently with the virtual USB drive; Start/Capture/Detect/Stop must not be called on the LVGL thread.
+// After free_all completes, do not switch MUX or cut power again, otherwise IDF hub abort is triggered.
 class UsbUvcStill {
 public:
     struct JpegBuffer {
@@ -19,7 +19,7 @@ public:
         bool empty() const { return data == nullptr || len == 0; }
     };
 
-    /** 探测结果：UVC 地址 + 首个分辨率作 ID。 */
+    /** Probe result: UVC address + first resolution as ID. */
     struct DetectInfo {
         bool ok = false;
         uint8_t dev_addr = 0;
@@ -34,22 +34,22 @@ public:
     static bool IsBusy();
     static bool IsSessionActive();
 
-    /** 安装 Host+UVC；Host 已装则只恢复 UVC。enum_wait_ms 内等待 DEVICE_CONNECTED。 */
+    /** Install Host+UVC; if Host is already installed, only restore UVC. Wait for DEVICE_CONNECTED within enum_wait_ms. */
     static esp_err_t StartSession(uint32_t enum_wait_ms = 5000);
 
     /**
-     * 安全停用：关流 + 切回 flash + 等 hub disconnect + 卸 UVC + 等 ALL_FREE。
-     * Host/PHY/usb_lib 常驻（避免 uninstall abort）。
+     * Safe deactivate: close stream + switch back to flash + wait for hub disconnect + uninstall UVC + wait for ALL_FREE.
+     * Host/PHY/usb_lib stay resident (avoids uninstall abort).
      */
     static void StopSession();
 
     /**
-     * 若会话已开：读已连接设备的 format 列表填 out。
-     * 若未开：临时 StartSession 探测后保持会话（调用方仍须 StopSession）。
+     * If the session is open: read the connected device's format list into out.
+     * If not open: temporarily StartSession to probe and keep the session (caller must still StopSession).
      */
     static esp_err_t Detect(DetectInfo& out, uint32_t timeout_ms = 8000);
 
-    /** 阻塞抓取一帧 JPEG（须已 StartSession；假定 MUX 已切到摄像头）。 */
+    /** Blocking capture of one JPEG frame (StartSession required; assumes MUX already switched to the camera). */
     static esp_err_t CaptureOne(JpegBuffer& out, uint32_t timeout_ms = 20000);
 
     static const char* ErrMessage(esp_err_t err);

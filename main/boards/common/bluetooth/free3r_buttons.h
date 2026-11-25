@@ -4,15 +4,15 @@
 #include <cstdint>
 
 namespace Free3RButtons {
-constexpr uint8_t kStandbyKey = 3; // 固定待机键，不参与翻页按键学习
-constexpr uint8_t kInvalid = 0xff; // 不支持或暂未映射的报告
+constexpr uint8_t kStandbyKey = 3; // Fixed standby key, not part of page-turn key learning
+constexpr uint8_t kInvalid = 0xff; // Unsupported or not yet mapped report
 
-/** @brief 判断已采集的 Free3-R 按键输入报告 */
+/** @brief Check for a captured Free3-R key input report */
 inline bool IsButtonReport(uint8_t id, uint8_t type) {
     return id == 3 && type == 1;
 }
 
-/** @brief 解码 Free3-R 短按状态；1/2 为上一页和下一页，3 为待机，0 为松开 */
+/** @brief Decode Free3-R short press state; 1/2 are previous and next page, 3 is standby, 0 is release */
 inline uint8_t Decode(const uint8_t* data, size_t size) {
     if (!data || size != 3 || data[1] || data[2]) return kInvalid;
     switch (data[0]) {

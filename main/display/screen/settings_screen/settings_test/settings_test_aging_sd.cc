@@ -28,47 +28,47 @@
 
 static constexpr const char* TAG = "AgingSd";
 enum class AgingSdStatus {
-    kReady, // 图片读取成功
-    kEmpty, // 没有受支持的壁纸文件
-    kNotReady, // 尚未挂载且没有初始化错误
-    kInitTimeout, // 初始化超时，不据此推断物理插卡状态
-    kMountFailed, // 底层返回分区挂载失败
-    kInitNoMemory, // 初始化资源不足，区别于壁纸解码内存不足
-    kInitFailed, // 其他初始化错误
-    kUsbExported, // 文件系统由电脑占用
-    kBusy, // 介质切换、待机或事务资源暂不可用
-    kDirectoryMissing, // 壁纸目录不存在
-    kDirectoryOpenFailed, // 壁纸目录打开失败
-    kDirectoryReadFailed, // 遍历目录失败
-    kFileStatFailed, // 文件信息读取失败
-    kFileReadFailed, // 文件内容读取失败
-    kImageInvalid, // 图片损坏或不完整
-    kImageUnsupported, // 图片格式、编码或尺寸不支持
-    kDecodeFailed, // 解码失败，具体错误保留在日志
-    kNoMemory, // 解码内存不足
-    kTaskFailed, // 读取任务创建失败
-    kCancelled, // 页面退出或重建，正常取消
+    kReady, // Image read succeeded
+    kEmpty, // No supported wallpaper file
+    kNotReady, // Not yet mounted and no init error
+    kInitTimeout, // Init timed out; do not infer the physical card-inserted state from this
+    kMountFailed, // Lower layer returned partition mount failure
+    kInitNoMemory, // Insufficient init resources, distinct from wallpaper decode out-of-memory
+    kInitFailed, // Other init error
+    kUsbExported, // File system occupied by the computer
+    kBusy, // Media switch, standby, or transaction resources temporarily unavailable
+    kDirectoryMissing, // Wallpaper directory does not exist
+    kDirectoryOpenFailed, // Failed to open the wallpaper directory
+    kDirectoryReadFailed, // Failed to iterate the directory
+    kFileStatFailed, // Failed to read file info
+    kFileReadFailed, // Failed to read file content
+    kImageInvalid, // Image corrupted or incomplete
+    kImageUnsupported, // Image format, encoding or size not supported
+    kDecodeFailed, // Decode failed; the specific error is kept in the log
+    kNoMemory, // Out of memory for decoding
+    kTaskFailed, // Failed to create the read task
+    kCancelled, // Page exited or rebuilt, normal cancellation
 };
 
 struct AgingSdWork {
-    uint32_t generation; // 预览区代次
-    uint32_t session; // 老化循环代次
-    int side; // 本次解码尺寸上限
-    void (*done)(uint32_t); // 界面回收结果后的调度钩子
-    reader::RasterImage image; // 工作任务独占，结果交给界面
-    AgingSdStatus status = AgingSdStatus::kEmpty; // 本轮结果
-    const char* stage = "access"; // 固定阶段名，不包含文件路径
-    esp_err_t init_error = ESP_OK; // SD 初始化原始错误码
-    int system_error = 0; // 失败操作的 errno
-    reader::ImageDecodeError decode_error = reader::ImageDecodeError::kNone; // 解码原始错误码
+    uint32_t generation; // Preview area generation
+    uint32_t session; // Aging loop generation
+    int side; // Max decode size for this run
+    void (*done)(uint32_t); // Scheduling hook after the UI reclaims the result
+    reader::RasterImage image; // Owned exclusively by the worker task, result handed to the UI
+    AgingSdStatus status = AgingSdStatus::kEmpty; // Result of this round
+    const char* stage = "access"; // Fixed stage name, without file path
+    esp_err_t init_error = ESP_OK; // Raw SD init error code
+    int system_error = 0; // errno of the failed operation
+    reader::ImageDecodeError decode_error = reader::ImageDecodeError::kNone; // Raw decode error code
 };
 
-static std::atomic<uint32_t> s_generation{0}; // 退出或重建后作废旧结果
-static std::atomic<unsigned> s_reading{0}; // SD 事务在途数量，自动重启前等待归零
-static bool s_stopping = true; // 界面线程控制是否接收本轮读取
+static std::atomic<uint32_t> s_generation{0}; // Old results invalidated after exit or rebuild
+static std::atomic<unsigned> s_reading{0}; // Number of in-flight SD transactions; wait for zero before auto-reboot
+static bool s_stopping = true; // UI thread controls whether this round's read is accepted
 static lv_obj_t* s_image = nullptr;
 static lv_obj_t* s_notice = nullptr;
-static reader::RasterImage s_pixels; // 仅持有当前显示图片，不供下一轮复用
+static reader::RasterImage s_pixels; // Holds only the currently displayed image, not reused by the next round
 static int s_image_side = 0;
 
 static bool AgingSdCancelled(void* context) {

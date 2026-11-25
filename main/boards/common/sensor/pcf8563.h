@@ -8,8 +8,8 @@
 #include <cstdint>
 
 /**
- * @brief NXP PCF8563 / BM8563 RTC 单例，地址 0x51
- * @note 板级 Begin(bus) 后：ApplyRtcToSystem / SyncSystemToRtc 做系统时间双向同步
+ * @brief NXP PCF8563 / BM8563 RTC singleton, address 0x51
+ * @note After board-level Begin(bus): ApplyRtcToSystem / SyncSystemToRtc do bidirectional system time sync
  */
 class Pcf8563 {
 public:
@@ -21,26 +21,26 @@ public:
     }
 
     /**
-     * @brief 挂到已有旧版 I2C 总线；probe 失败返回 false
+     * @brief Attach to an existing legacy I2C bus; returns false if probe fails
      */
     bool Begin(const power_i2c_t* bus, uint8_t addr = kDefaultAddr);
     bool IsReady() const { return ready_; }
 
     /**
-     * @brief 读日历
-     * @param valid 非空时：false 表示 VL 置位（时间可能不可信）
+     * @brief Read calendar
+     * @param valid If non-null: false means VL is set (time may be unreliable)
      */
     bool GetTime(struct tm& out, bool* valid = nullptr);
     bool SetTime(const struct tm& in);
 
-    /** @brief 芯片时间 → settimeofday */
+    /** @brief Chip time -> settimeofday */
     bool ApplyRtcToSystem();
-    /** @brief localtime(now) → 芯片 */
+    /** @brief localtime(now) -> chip */
     bool SyncSystemToRtc();
 
     /**
-     * @brief 清 Control_status_2 的 AF/TF（闹钟/定时中断标志）
-     * @note INT 为开漏低有效；板级经 MOSFET 反相后 GPIO4 上升沿表示事件
+     * @brief Clear AF/TF (alarm/timer interrupt flags) in Control_status_2
+     * @note INT is open-drain active-low; inverted by a MOSFET on the board, so a GPIO4 rising edge indicates an event
      */
     bool ClearIrqFlags();
 

@@ -19,29 +19,29 @@
 
 #define TAG "MetalioAudio"
 
-static char s_bt_version[64] = {}; // 最近收到的有效版本，由应答互斥锁保护
+static char s_bt_version[64] = {}; // Most recently received valid version, protected by the response mutex
 
 namespace {
-constexpr int kRetries = 3; // 首次失败后的最大重试次数
-constexpr int kAckTimeoutMs = 1000; // 模式成功应答等待上限
-constexpr int64_t kBootSettleUs = 700000; // 重新上电后的稳定时间
-std::atomic<bool> s_powered{true}; // 蓝牙芯片供电状态
-std::atomic<unsigned> s_power_epoch{0}; // 当前电源周期
-std::atomic<unsigned> s_ready_epoch{~0U}; // 已确认模式成功的电源周期
-std::atomic<unsigned> s_completed_epoch{~0U}; // 本轮重试已结束的电源周期
-std::atomic<int64_t> s_power_restored_us{0}; // 最近一次恢复供电时间
-std::atomic<bool> s_requested{false}; // 初始化任务已排队或正在执行
-std::atomic<TaskHandle_t> s_worker{nullptr}; // 模式初始化后台任务
-void (*s_boot_reset_done)() = nullptr; // 启动复位结束后通知板级调度
-bool s_codec_started = false; // 初始输出音量已设置
-std::mutex s_reply_mutex; // 保护跨任务应答状态
-char s_reply_line[128]{}; // 当前串口应答行
-size_t s_reply_length = 0; // 当前应答行长度
-bool s_reply_overflow = false; // 当前应答行超长
-bool s_applying = false; // 正在执行模式配置
-bool s_expect_mode = false; // 已发送模式命令并等待确认
-bool s_mode_ack = false; // 已收到模式1成功应答
-bool s_command_error = false; // 本次配置收到失败应答
+constexpr int kRetries = 3; // Max retries after the first failure
+constexpr int kAckTimeoutMs = 1000; // Wait limit for a mode success response
+constexpr int64_t kBootSettleUs = 700000; // Settling time after power is re-applied
+std::atomic<bool> s_powered{true}; // Bluetooth chip power state
+std::atomic<unsigned> s_power_epoch{0}; // Current power cycle
+std::atomic<unsigned> s_ready_epoch{~0U}; // Power cycle in which mode success was confirmed
+std::atomic<unsigned> s_completed_epoch{~0U}; // Power cycle in which this retry round has ended
+std::atomic<int64_t> s_power_restored_us{0}; // Time power was last restored
+std::atomic<bool> s_requested{false}; // Init task is queued or running
+std::atomic<TaskHandle_t> s_worker{nullptr}; // Mode init background task
+void (*s_boot_reset_done)() = nullptr; // Notify board scheduling when startup reset finishes
+bool s_codec_started = false; // Initial output volume has been set
+std::mutex s_reply_mutex; // Protects cross-task response state
+char s_reply_line[128]{}; // Current UART response line
+size_t s_reply_length = 0; // Current response line length
+bool s_reply_overflow = false; // Current response line too long
+bool s_applying = false; // Mode configuration in progress
+bool s_expect_mode = false; // Mode command sent, waiting for confirmation
+bool s_mode_ack = false; // Mode 1 success response received
+bool s_command_error = false; // Failure response received during this configuration
 
 void OnUartData(const std::vector<uint8_t>& data) {
     PanelVcomOnUartData(data);
@@ -161,7 +161,7 @@ void ModeWorker(void*) {
             const char* stage = "reset";
             bool reset_ok = true;
             if (boot_reset) {
-                // 开机不复位 P14；UART 已在 Init 中启动
+                // Do not reset P14 at boot; UART is already started in Init
                 ESP_LOGI(TAG, "boot P14 BT reset skipped");
                 epoch = s_power_epoch.load();
                 boot_reset = false;
@@ -189,7 +189,7 @@ void ModeWorker(void*) {
         }
         if (s_power_epoch.load() == epoch) {
             s_ready_epoch.store(success ? epoch : ~0U);
-            // 同一电源周期失败后不因轮询重新启动一轮重试。
+            // After a failure in the same power cycle, do not start another retry round due to polling.
             s_completed_epoch.store(epoch);
         }
         NotifyBootResetDone();
@@ -219,7 +219,7 @@ void MetalioAudio_RequestModeInit() {
 void MetalioAudio_Init(void (*on_boot_reset_done)()) {
     s_boot_reset_done = on_boot_reset_done;
     epd_board_metalio_eink4_plus_pa_set(false);
-    // 开机不复位 P14；UART 仍尽早 begin，避免版本查询等依赖串口的路径被 ModeReady 卡住。
+    // Do not reset P14 at boot; UART still begins early so UART-dependent paths such as version query are not blocked by ModeReady.
     auto& uart = SimpleUart::getInstance();
     if (!uart.begin(BT_AUDIO_TX_PIN, BT_AUDIO_RX_PIN, 115200, UART_NUM_1)) {
         s_completed_epoch.store(s_power_epoch.load());

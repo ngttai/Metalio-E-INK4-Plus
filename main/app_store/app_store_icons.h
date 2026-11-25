@@ -7,17 +7,17 @@
 namespace AppStore { struct Item; }
 namespace AppStoreIcons {
 struct Icon {
-    alignas(4) std::array<unsigned char, 2056> pixels{}; // LVGL 调色板及单色像素
-    lv_image_dsc_t image{}; // 引用同一对象中的像素数据
+    alignas(4) std::array<unsigned char, 2056> pixels{}; // LVGL palette and monochrome pixels
+    lv_image_dsc_t image{}; // References pixel data in the same object
 };
-/** @brief 返回应用商店内嵌图标或通用图标 */
+/** @brief Return the app store embedded icon or the generic icon */
 const lv_image_dsc_t* Source(const char* app_id);
-/** @brief 返回应用 ELF 自带图标，缺失时使用通用图标 */
+/** @brief Return the icon bundled in the app ELF, using the generic icon if missing */
 const lv_image_dsc_t* Source(const AppStore::Item& item);
-/** @brief 设置图标源；将 128 像素单色图标预缩放至 1–128 像素，随控件释放 */
+/** @brief Set the icon source; pre-scale the 128-pixel monochrome icon to 1-128 pixels, freed with the widget */
 void SetSource(lv_obj_t* image, const void* source, int edge);
-/** @brief 解码版本 1 的 XZIC 单色图标资源 */
+/** @brief Decode a version 1 XZIC monochrome icon resource */
 std::shared_ptr<const Icon> Decode(const unsigned char* data, size_t size);
-/** @brief 从 ELF 的非执行资源段读取图标，不加载或运行应用 */
+/** @brief Read the icon from the ELF non-executable resource segment without loading or running the app */
 std::shared_ptr<const Icon> ReadElf(FILE* file, size_t size);
 }

@@ -9,18 +9,18 @@
 
 namespace reader {
 struct CachedListThumbnail {
-    std::string path; // 文件标识，仅用于缓存匹配，不输出日志
-    int width = 0, height = 0; // 请求的解码边界
-    size_t bytes = 0; // 文件版本：长度
-    int64_t mtime = 0; // 文件版本：修改时间
-    uint64_t used = 0; // 最近使用次序
-    RasterImage image; // 缓存持有像素，控件使用独立副本
+    std::string path; // File identity, used only for cache matching, never logged
+    int width = 0, height = 0; // Requested decode bounds
+    size_t bytes = 0; // File version: length
+    int64_t mtime = 0; // File version: modification time
+    uint64_t used = 0; // Most recently used order
+    RasterImage image; // Cache owns the pixels; widgets use independent copies
 };
 static std::mutex s_mutex;
 static std::vector<CachedListThumbnail> s_cache;
 static uint64_t s_used = 0;
-static constexpr size_t kReserve = 2 * 1024 * 1024; // 缩略图缓存之外保留的 PSRAM 空间
-static constexpr size_t kCapacity = 2 * 1024 * 1024; // 书架封面与壁纸缩略图共享的像素缓存上限
+static constexpr size_t kReserve = 2 * 1024 * 1024; // PSRAM space reserved outside the thumbnail cache
+static constexpr size_t kCapacity = 2 * 1024 * 1024; // Pixel cache limit shared by bookshelf covers and wallpaper thumbnails
 
 static size_t TrimListThumbnails() {
     size_t used = 0;
@@ -39,7 +39,7 @@ static size_t TrimListThumbnails() {
 }
 
 bool CanPrefetchListThumbnail(size_t pixels) {
-    // 连续空间由实际分配结果判断，避免整堆遍历阻塞扫描中断。
+    // Contiguous space is judged by the actual allocation result, avoiding a full heap walk that blocks scan interrupts.
     const size_t free = heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     return pixels && pixels <= kCapacity && free > kReserve && pixels <= (free - kReserve) / 2 &&
            heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= 50 * 1024;

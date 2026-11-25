@@ -2,47 +2,47 @@
 
 #include <lvgl.h>
 
-/** @brief 钳制 TTF 转换字号 */
+/** @brief Clamp TTF conversion size */
 void ClampTtfSizePx();
-/** @brief 刷新 TTF 确认区文案 */
+/** @brief Refresh TTF confirm area text */
 void RefreshTtfConfirmTexts();
-/** @brief 启动 TTF→epdfont 转换 */
+/** @brief Start TTF -> epdfont conversion */
 void TtfStartConvert();
-/** @brief TTF 转换进度轮询 */
+/** @brief TTF conversion progress polling */
 void TtfPollTimerCb(lv_timer_t* t);
-/** @brief 点击导入字体 */
+/** @brief Import font click */
 void OnFontImportClick(lv_event_t* e);
-/** @brief TTF 列表行点击 */
+/** @brief TTF list row click */
 void OnTtfRowClick(lv_event_t* e);
-/** @brief 长按源字体进入多选或切换选中状态。 */
+/** @brief Long press a source font to enter multi-select or toggle its selection. */
 void OnTtfRowLongPressed(lv_event_t* e);
-/** @brief 获取已选源字体数量。 */
+/** @brief Get the number of selected source fonts. */
 int TtfSelectedCount();
-/** @brief 退出源字体多选。 */
+/** @brief Exit source font multi-select. */
 void OnTtfMultiCancel(lv_event_t* e);
-/** @brief 全选或清空源字体选择。 */
+/** @brief Select all or clear source font selection. */
 void OnTtfMultiSelectAll(lv_event_t* e);
-/** @brief 删除所选源字体，先替换正在使用的字体。 */
+/** @brief Delete selected source fonts, replacing the font in use first. */
 void OnTtfMultiRemove(lv_event_t* e);
-/** @brief 减小 TTF 字号 */
+/** @brief Decrease TTF size */
 void OnTtfSizeDec(lv_event_t* e);
-/** @brief 增大 TTF 字号 */
+/** @brief Increase TTF size */
 void OnTtfSizeInc(lv_event_t* e);
-/** @brief TTF 列表上一页 */
+/** @brief TTF list previous page */
 void OnTtfPagePrev(lv_event_t* e);
-/** @brief TTF 列表下一页 */
+/** @brief TTF list next page */
 void OnTtfPageNext(lv_event_t* e);
-/** @brief 确认并启动转换 */
+/** @brief Confirm and start conversion */
 void OnTtfConfirmYes(lv_event_t* e);
-/** @brief 按选定字号直接加载 TTF/OTF 并应用于阅读。 */
+/** @brief Directly load TTF/OTF at the chosen size and apply it to reading. */
 void OnTtfApply(lv_event_t* e);
-/** @brief 取消转换确认 */
+/** @brief Cancel conversion confirm */
 void OnTtfConfirmNo(lv_event_t* e);
-/** @brief 返回上一级字体页面并取消在途转换 */
+/** @brief Return to the previous font page and cancel in-flight conversion */
 void OnTtfClose(lv_event_t* e);
 
-/** @brief 取消转换并返回 TTF 文件列表。 */
+/** @brief Cancel conversion and return to the TTF file list. */
 void ReturnToTtfList();
 
-/** @brief 查询当前页源字体是否已被选中 */
+/** @brief Check whether a source font on the current page is selected */
 bool TtfItemSelected(int idx);

@@ -70,7 +70,7 @@ Ml307Mqtt::~Ml307Mqtt() {
 bool Ml307Mqtt::Connect(const std::string broker_address, int broker_port, const std::string client_id, const std::string username, const std::string password) {
     EventBits_t bits;
     if (IsConnected()) {
-        // 断开之前的连接
+        // Disconnect the previous connection
         Disconnect();
         bits = xEventGroupWaitBits(event_group_handle_, MQTT_DISCONNECTED_EVENT, pdTRUE, pdFALSE, pdMS_TO_TICKS(MQTT_CONNECT_TIMEOUT_MS));
         if (!(bits & MQTT_DISCONNECTED_EVENT)) {
@@ -109,14 +109,14 @@ bool Ml307Mqtt::Connect(const std::string broker_address, int broker_port, const
     }
 
     xEventGroupClearBits(event_group_handle_, MQTT_CONNECTED_EVENT | MQTT_DISCONNECTED_EVENT);
-    // 创建MQTT连接
+    // Create MQTT connection
     std::string command = "AT+MQTTCONN=" + std::to_string(mqtt_id_) + ",\"" + broker_address + "\"," + std::to_string(broker_port) + ",\"" + client_id + "\",\"" + username + "\",\"" + password + "\"";
     if (!at_uart_->SendCommand(command)) {
         ESP_LOGE(TAG, "Failed to create MQTT connection");
         return false;
     }
 
-    // 等待连接完成
+    // Wait for connection to complete
     bits = xEventGroupWaitBits(event_group_handle_, MQTT_CONNECTED_EVENT | MQTT_DISCONNECTED_EVENT, pdTRUE, pdFALSE, pdMS_TO_TICKS(MQTT_CONNECT_TIMEOUT_MS));
     if (!(bits & MQTT_CONNECTED_EVENT)) {
         ESP_LOGE(TAG, "Failed to connect to MQTT broker");
@@ -126,7 +126,7 @@ bool Ml307Mqtt::Connect(const std::string broker_address, int broker_port, const
 }
 
 bool Ml307Mqtt::IsConnected() {
-    // 检查这个 id 是否已经连接
+    // Check whether this id is already connected
     at_uart_->SendCommand(std::string("AT+MQTTSTATE=") + std::to_string(mqtt_id_));
     auto bits = xEventGroupWaitBits(event_group_handle_, MQTT_INITIALIZED_EVENT, pdTRUE, pdFALSE, pdMS_TO_TICKS(MQTT_CONNECT_TIMEOUT_MS));
     if (!(bits & MQTT_INITIALIZED_EVENT)) {

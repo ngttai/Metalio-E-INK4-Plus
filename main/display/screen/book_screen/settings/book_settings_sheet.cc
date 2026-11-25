@@ -155,7 +155,7 @@ lv_obj_t* MakeSheetIconBtn(lv_obj_t* parent, const char* txt, lv_event_cb_t cb, 
     lv_obj_set_style_border_color(btn, lv_color_black(), 0);
     lv_obj_set_style_radius(btn, kSheetIconBtn / 2, 0);
     Book_DisableScroll(btn);
-    // 始终挂事件，原地 SetSheetBtnEnabled 切换可点态（勿依赖重建）
+    // Always attach events; toggle clickable state in place with SetSheetBtnEnabled (do not rely on rebuild)
     HapticAttachClick(btn);
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_event_cb(
@@ -355,14 +355,14 @@ void RebuildSettingsSheet() {
 
 namespace {
 constexpr int kDurationTab = 4;
-constexpr int kReadingCardSideInset = 4; // 主卡片左右内收的物理像素
-constexpr int kReadingCardBorderWidth = 2; // 顶部及导航横向分隔线宽度
+constexpr int kReadingCardSideInset = 4; // Physical pixels the main card is inset on left/right
+constexpr int kReadingCardBorderWidth = 2; // Width of the top and navigation horizontal dividers
 struct SheetBinding { lv_obj_t* button;lv_event_cb_t event;int value;bool mask; };
 static std::vector<SheetBinding> s_sheet_bindings;
 static int s_toc_count = 0;
-constexpr int kSheetProgressBase = 10000; // 进度跳转编码起点，与目录索引区分
-static int s_toc_items = 0; // 包含各页首页入口的显示项总数
-static bool s_toc_home = false; // 目录页是否为首页入口预留一行
+constexpr int kSheetProgressBase = 10000; // Start of progress-jump encoding, distinct from TOC indices
+static int s_toc_items = 0; // Total displayed items including the first-page entry of each page
+static bool s_toc_home = false; // Whether the TOC page reserves a row for the first-page entry
 static bool s_toc_building = false;
 static lv_obj_t* s_live_body=nullptr;
 static lv_obj_t *s_bookmark_button=nullptr,*s_bookmark_icon=nullptr,*s_duration_value=nullptr,*s_progress_value=nullptr,*s_progress_slider=nullptr,*s_chapter_prev=nullptr,*s_chapter_next=nullptr;
@@ -378,7 +378,7 @@ static bool ReadingCardStyle() {
     const int tab = Book_State().settings.reader_tab;
     return tab == 1 || tab == 3 || tab == kDurationTab;
 }
-// 阅读菜单沿用现有界面字，不新增字号或字重。
+// Reading menu reuses existing UI fonts; no new sizes or weights added.
 static const lv_font_t* SheetUiFont(int size, bool bold = false, const char* text = nullptr) {
     (void)size;
     (void)bold;
@@ -512,7 +512,7 @@ static void SheetScrollMove(lv_event_t* e) {
     auto* list = static_cast<lv_obj_t*>(lv_event_get_target(e));
     static bool adjusting = false;
     if (adjusting || !settings.reader_sheet_scrolling || list != settings.reader_sheet_scroll || !TouchUiFingerIsDown()) return;
-    // 仅加速当前输入设备实际拖动的列表，恢复位置和按钮翻页不参与加速。
+    // Accelerate only the list actually dragged by the current input device; position restore and button paging are not accelerated.
     auto* indev = lv_indev_active();
     if (!indev || lv_indev_get_scroll_obj(indev) != list) return;
     const int current = lv_obj_get_scroll_y(list);
@@ -669,13 +669,13 @@ enum SettingsPage { kSettingsHome, kSettingsRotation, kSettingsFooter, kSettings
 constexpr int kAdjustFont = 100;
 constexpr int kAdjustAutoTurn = 101;
 constexpr int kAdjustShake = 102;
-static BookTextOption s_margin_option = BookTextOption::MarginTop; // 当前选中的阅读边距
+static BookTextOption s_margin_option = BookTextOption::MarginTop; // Currently selected reading margin
 struct NumericRow {
-    int option = 0, value = 0, original = 0, minimum = 0, maximum = 0, step = 1; // 手势内的参数快照
-    lv_obj_t* label = nullptr; // 数值显示，重建前清理
-    bool active = false; // 按住期间不重建控件
-    lv_obj_t *unit = nullptr, *decrease = nullptr, *increase = nullptr; // 数值单位和调节按钮
-    bool adjustable = true; // EF 字体不允许改变字号
+    int option = 0, value = 0, original = 0, minimum = 0, maximum = 0, step = 1; // Param snapshot within the gesture
+    lv_obj_t* label = nullptr; // Value display, cleaned before rebuild
+    bool active = false; // Do not rebuild widgets while held
+    lv_obj_t *unit = nullptr, *decrease = nullptr, *increase = nullptr; // Value unit and adjust buttons
+    bool adjustable = true; // EF fonts do not allow changing the size
 };
 static std::vector<NumericRow> s_numeric_rows;
 static void UpdateNumericValue(NumericRow& row) {

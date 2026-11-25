@@ -51,7 +51,7 @@ bool WriteSidecarBytes(const char* sidecar_path, const std::vector<uint8_t>& byt
     return WriteFileAtomic(sidecar_path, bytes.data(), bytes.size());
 }
 
-/** 仅当新图像素面积更大时覆盖（只升不降） */
+/** Overwrite only when the new image has a larger pixel area (upgrade only, never downgrade) */
 bool ShouldUpgradeSidecar(const char* sidecar_path, int new_w, int new_h) {
     if(std::strstr(sidecar_path,".a2i1") && access(sidecar_path,F_OK)==0) return false;
     int old_w = 0;
@@ -195,7 +195,7 @@ bool SaveBookCoverSidecar(const char* book_path) {
         return false;
     }
 
-    // 已有权威档足够则跳过 Open，加快二次进入
+    // Skip Open if an authoritative tier is already sufficient, to speed up re-entry
     if (BookCoverSidecarAdequate(book_path, kCoverSidecarTargetW, kCoverSidecarTargetH)) {
         ESP_LOGD(TAG, "sidecar retained reason=adequate");
         return true;

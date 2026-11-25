@@ -1,7 +1,7 @@
 #include "assets/lang_screen.h"
 #include "http_download_file.h"
 
-// xtensa-g++：本文件在 -Os 下曾 ICE
+// xtensa-g++: this file has hit an ICE under -Os
 #pragma GCC optimize("O1")
 
 #include "api_endpoints.h"
@@ -33,7 +33,7 @@ namespace reader {
 namespace {
 constexpr const char* TAG = "HttpDlFile";
 constexpr int kHttpTimeoutMs = 30000;
-// 大块读写少 syscall；数据在 PSRAM（栈仍须内 DRAM，写 SD 关 cache）
+// Large-block reads/writes for fewer syscalls; data in PSRAM (stack must still be internal DRAM, SD writes disable cache)
 constexpr size_t kIoBytes = 32 * 1024;
 constexpr size_t kIoFallback = 2048;
 
@@ -366,7 +366,7 @@ bool CommitDownloadedFile(const std::string& tmp_path, const std::string& final_
                           bool overwrite, std::string& err_out) {
     struct stat st {};
     const std::string backup = final_path + ".cloud-backup";
-    // 掉电后目标缺失时先恢复原文件；已有目标时保留备份，交由用户处理。
+    // After power loss, if the target is missing restore the original file first; if a target exists, keep the backup for the user to handle.
     if (stat(backup.c_str(), &st) == 0) {
         if (!S_ISREG(st.st_mode) || stat(final_path.c_str(), &st) == 0 || errno != ENOENT ||
             rename(backup.c_str(), final_path.c_str()) != 0) {

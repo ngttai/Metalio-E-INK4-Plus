@@ -14,8 +14,8 @@
 #include <freertos/semphr.h>
 
 namespace {
-constexpr size_t kDecodeBudget = reader::jpeg::kDecodeBudget; // 单次渐进式解码预算
-constexpr size_t kPsramReserve = reader::jpeg::kPsramReserve; // 显示及其他业务预留
+constexpr size_t kDecodeBudget = reader::jpeg::kDecodeBudget; // Per-call progressive decode budget
+constexpr size_t kPsramReserve = reader::jpeg::kPsramReserve; // Reserved for display and other tasks
 StaticSemaphore_t s_mutex_storage;
 SemaphoreHandle_t DecodeMutex() {
     static SemaphoreHandle_t mutex = xSemaphoreCreateMutexStatic(&s_mutex_storage);
@@ -34,14 +34,14 @@ public:
     ~DecodeLock() { if (acquired_) xSemaphoreGive(mutex_); }
     explicit operator bool() const { return acquired_; }
 private:
-    SemaphoreHandle_t mutex_ = nullptr; // 共享解码互斥量
-    bool acquired_ = false; // 当前调用已取得互斥量
+    SemaphoreHandle_t mutex_ = nullptr; // Shared decode mutex
+    bool acquired_ = false; // The current call has acquired the mutex
 };
 
 struct ProgressiveInfo {
-    int width = 0; // 原图宽度
-    int height = 0; // 原图高度
-    uint64_t bytes = 0; // stb 完整系数、平面及输出的保守峰值
+    int width = 0; // Original image width
+    int height = 0; // Original image height
+    uint64_t bytes = 0; // Conservative peak of stb full coefficients, planes and output
 };
 
 bool ReadInfo(const uint8_t* data, FILE* input, size_t len, ProgressiveInfo& info,
@@ -92,20 +92,20 @@ bool ReadInfo(const uint8_t* data, FILE* input, size_t len, ProgressiveInfo& inf
     return false;
 }
 struct DecodeContext {
-    reader::ImageDecodeCancelled cancelled; // 调用方取消条件
-    void* user; // 调用方状态
-    const uint8_t* data; // 借用输入 JPEG
-    size_t length; // 输入长度
-    size_t position = 0; // 输入游标
-    size_t used = 0; // 当前已分配字节数
-    size_t limit = 0; // 本次可用预算
-    bool failed = false; // 取消或预算不足后不再读取
-    bool no_memory = false; // 分配失败或超出 PSRAM 预算
-    TickType_t last_yield = 0; // 防止持续解码饿死同核空闲任务
+    reader::ImageDecodeCancelled cancelled; // Caller cancel condition
+    void* user; // Caller state
+    const uint8_t* data; // Borrowed input JPEG
+    size_t length; // Input length
+    size_t position = 0; // Input cursor
+    size_t used = 0; // Bytes currently allocated
+    size_t limit = 0; // Budget available for this call
+    bool failed = false; // Stop reading after cancel or insufficient budget
+    bool no_memory = false; // Allocation failed or PSRAM budget exceeded
+    TickType_t last_yield = 0; // Prevent continuous decoding from starving the idle task on the same core
 };
-DecodeContext* s_decode = nullptr; // 仅在持有解码互斥量期间访问
+DecodeContext* s_decode = nullptr; // Accessed only while holding the decode mutex
 struct alignas(16) Allocation {
-    size_t size; // 含分配头的字节数
+    size_t size; // Byte count including the allocation header
 };
 bool Cancelled(DecodeContext& ctx) {
     return ctx.failed || (ctx.cancelled != nullptr && ctx.cancelled(ctx.user));
@@ -194,7 +194,7 @@ int Eof(void* user) {
 #define STBI_MALLOC(size) JpegMalloc(size)
 #define STBI_REALLOC(ptr, size) JpegRealloc(ptr, size)
 #define STBI_FREE(ptr) JpegFree(ptr)
-// 仅启用 JPEG 后，上游仍声明被裁掉功能的静态接口。
+// With only JPEG enabled, upstream still declares static interfaces for the stripped features.
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
 #include "stb_image.h"
@@ -238,7 +238,7 @@ bool DecodeProgressiveJpeg(const uint8_t* data, size_t len, int max_w, int max_h
     DecodeContext ctx{cancelled, context, data, len};
     const size_t free = heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     ProgressiveInfo info;
-    // 缺少直接结束标记时使用严格解析，避免 stb 将截断扫描当作完整图片。
+    // Use strict parsing when the end marker is missing, so stb does not treat a truncated scan as a complete image.
     const bool ended = len >= 2 && data[len - 2] == 0xff && data[len - 1] == 0xd9;
     if (!ended || (ReadInfo(data, nullptr, len, info, cancelled, context) &&
         (info.bytes > kDecodeBudget || free < kPsramReserve || info.bytes > free - kPsramReserve))) {
@@ -258,7 +258,7 @@ bool DecodeProgressiveJpeg(const uint8_t* data, size_t len, int max_w, int max_h
         const double scale = std::min({1.0, double(max_w) / width, double(max_h) / height});
         const int w = std::max(1, int(width * scale));
         const int h = std::max(1, int(height * scale));
-        // 沿用 RasterImage 的 L8 容器；拒绝大块像素落入内部 RAM。
+        // Reuse RasterImage's L8 container; refuse large pixel blocks landing in internal RAM.
         const size_t bytes = static_cast<size_t>(w) * h;
         const size_t psram = heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
         ok = bytes <= ctx.limit - ctx.used && psram >= kPsramReserve && bytes <= psram - kPsramReserve;

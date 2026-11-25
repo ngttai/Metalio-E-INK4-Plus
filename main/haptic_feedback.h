@@ -9,35 +9,35 @@
 extern "C" {
 #endif
 
-// 震动偏好：NVS namespace "display" / key "haptic"，默认开启。
-// 强度：key "haptic_lvl"（0 弱 / 1 中 / 2 强），默认弱。
-// 读 RAM 缓存；写内存后由后台任务异步落盘，不要在 LVGL 任务直接写 flash。
+// Vibration preference: NVS namespace "display" / key "haptic", enabled by default.
+// Intensity: key "haptic_lvl" (0 weak / 1 medium / 2 strong), weak by default.
+// Reads the RAM cache; after writing memory, a background task persists asynchronously; do not write flash directly in the LVGL task.
 bool HapticIsEnabled(void);
 void HapticSetEnabled(bool enabled);
 
-/** 震动强度：0 弱(默认) / 1 中 / 2 强 */
+/** Vibration intensity: 0 weak (default) / 1 medium / 2 strong */
 int HapticGetIntensity(void);
 void HapticSetIntensity(int intensity);
 
-// 开关开启时触发 Board::PulseVibration()；无马达板为空操作。
+// Triggers Board::PulseVibration() when enabled; no-op on boards without a motor.
 void HapticPulseIfEnabled(void);
 
-// 一次新的按下边沿：touch_feed 在 try/震前调用，递增 press_seq 并清理占位状态。
+// A new press edge: touch_feed calls this before try/vibrate, incrementing press_seq and clearing placeholder state.
 void HapticBeginPress(void);
 
-// 当前按下已判定要震：占位并脉冲，避免重复触发。
+// Current press already decided to vibrate: take the placeholder and pulse, avoiding repeated triggers.
 void HapticPulseOnFingerDown(void);
 
-// 屏内按下：命中热区才早震，不抢 LVGL 锁；须先 HapticBeginPress。
+// On-screen press: vibrate early only on hot zone hit, without taking the LVGL lock; HapticBeginPress must be called first.
 bool HapticTryPulseAtUiPoint(int16_t x, int16_t y);
 
-// 热区早震总开关：全屏遮罩页可关闭，避免误震。
+// Master switch for hot zone early vibration: can be disabled on full-screen mask pages to avoid false vibration.
 void HapticSetZoneEarlyPulseEnabled(bool enabled);
 
-// 挂 PRESSED 兜底短震，并登记控件屏幕矩形供 touch_feed 早震。
+// Attach a PRESSED fallback short vibration and register the widget's screen rect for touch_feed early vibration.
 void HapticAttachClick(lv_obj_t* obj);
 
-// 解除 HapticAttachClick：撤热区与事件，避免整页残留误震。
+// Undo HapticAttachClick: remove hot zone and events to avoid leftover false vibration across the page.
 void HapticDetachClick(lv_obj_t* obj);
 
 #ifdef __cplusplus

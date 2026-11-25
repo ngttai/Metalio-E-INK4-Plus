@@ -2,8 +2,8 @@
 
 #include <lvgl.h>
 
-/** @brief 注册 touch_feed 采样回调（盖板键 / 屏内早震） */
+/** @brief Register the touch_feed sampling callback (cover keys / on-screen early vibration) */
 void LvAdapterEpdiy_TouchBind(void);
 
-/** @brief LVGL indev 读点（锁存，无 I2C） */
+/** @brief LVGL indev read point (latched, no I2C) */
 void LvAdapterEpdiy_TouchReadCb(lv_indev_t* indev, lv_indev_data_t* data);

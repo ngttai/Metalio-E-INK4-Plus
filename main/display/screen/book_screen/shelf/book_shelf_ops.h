@@ -7,78 +7,78 @@
 
 #include "reader/reader.h"
 
-// 书架列表 / 删除 / 多选（实现分 book_shelf_*.cc）
+// Bookshelf list / delete / multi-select (implemented in book_shelf_*.cc)
 
-/** @brief 当前书架目录是否为书库根 */
+/** @brief Whether the current shelf directory is the library root */
 bool ShelfDirIsRoot();
-/** @brief 取父目录路径 */
+/** @brief Get parent directory path */
 std::string ShelfParentDir(const std::string& dir);
-/** @brief 按路径查找书库下标；未找到返回 -1 */
+/** @brief Find library index by path; returns -1 if not found */
 int FindBookIndexByPath(const std::string& path);
-/** @brief 刷新封面/列表视图切换按钮态 */
+/** @brief Refresh cover/list view toggle button state */
 void RefreshShelfViewToggleUi();
-/** @brief 刷新书架标题（当前目录名） */
+/** @brief Refresh shelf title (current directory name) */
 void UpdateShelfTitleLabel();
-/** @brief 重新加载当前目录条目 */
+/** @brief Reload current directory entries */
 void ReloadShelfDirListing();
-/** @brief 确保当前目录页已请求，未就绪时返回 false */
+/** @brief Ensure the current directory page is requested; returns false if not ready */
 bool EnsureShelfDirectoryPage();
-/** @brief 返回当前目录已知页数 */
+/** @brief Return known page count of the current directory */
 int ShelfDirectoryPages();
-/** @brief 释放目录分页任务和句柄 */
+/** @brief Release directory paging task and handle */
 void CancelShelfDirectory();
-/** @brief 扫盘 + 刷列表；须在 LVGL/异步任务跑，禁止 touch_feed 同步调用 */
+/** @brief Scan disk + refresh list; must run in LVGL/async task, never synchronously from touch_feed */
 void ShelfReloadAndRenderAsync(void* user_data);
-/** @brief 按视图模式应用列表分页大小 */
+/** @brief Apply list page size according to view mode */
 void ApplyShelfListPageSize();
-/** @brief 文件夹行点击进入子目录 */
+/** @brief Folder row click enters subdirectory */
 void OnShelfFolderClicked(lv_event_t* e);
-/** @brief 列表条目长按（进多选） */
+/** @brief List entry long press (enter multi-select) */
 void OnShelfListEntryLongPressed(lv_event_t* e);
-/** @brief 列表书籍点击打开详情 */
+/** @brief List book click opens details */
 void OnShelfListBookClicked(lv_event_t* e);
-/** @brief 切换到封面视图 */
+/** @brief Switch to cover view */
 void OnShelfViewCoverClicked(lv_event_t* e);
-/** @brief 切换到列表视图 */
+/** @brief Switch to list view */
 void OnShelfViewListClicked(lv_event_t* e);
-/** @brief 渲染书架列表视图当前页 */
+/** @brief Render current page of shelf list view */
 void RenderBookshelfListPage();
 
-/** @brief 后台删除当前已选书籍和文件夹，不阻塞 UI */
+/** @brief Delete currently selected books and folders in background without blocking UI */
 void StartShelfDelete();
-/** @brief 请求在当前单书清理完成后停止删除 */
+/** @brief Request deletion to stop after the current book's cleanup finishes */
 void CancelShelfDelete();
-/** @brief 查询书架删除任务是否尚未完成 */
+/** @brief Query whether the shelf delete task is still unfinished */
 bool ShelfDeleteBusy();
 
-/** @brief 请求刷书架勾选 */
+/** @brief Request shelf checkmark refresh */
 void RequestShelfCheckMarksPaint();
-/** @brief 书架已选数量 */
+/** @brief Shelf selected count */
 int ShelfSelectedCount();
-/** @brief 书架项是否已选 */
+/** @brief Whether shelf item is selected */
 bool ShelfItemSelected(int idx);
-/** @brief 切换书架项选中 */
+/** @brief Toggle shelf item selection */
 void ToggleShelfItemSelected(int idx);
-/** @brief 刷新书架底栏（多选/普通） */
+/** @brief Refresh shelf bottom bar (multi-select/normal) */
 void RefreshShelfFooterMode();
-/** @brief 退出书架多选 */
+/** @brief Exit shelf multi-select */
 void ExitShelfMultiMode(bool rebuild);
-/** @brief 进入书架多选 */
+/** @brief Enter shelf multi-select */
 void EnterShelfMultiModeSelect(int idx);
-/** @brief 刷新单行勾选标记 */
+/** @brief Refresh single row checkmark */
 void PatchShelfRowCheckMark(int index);
-/** @brief 刷新可见行勾选标记 */
+/** @brief Refresh checkmarks of visible rows */
 void PatchShelfVisibleCheckMarks();
-/** @brief 书架多选取消 */
+/** @brief Shelf multi-select cancel */
 void OnShelfMultiCancel(lv_event_t* e);
-/** @brief 书架多选全选 */
+/** @brief Shelf multi-select select all */
 void OnShelfMultiSelectAll(lv_event_t* e);
-/** @brief 书架多选删除 */
+/** @brief Shelf multi-select delete */
 void OnShelfMultiRemove(lv_event_t* e);
-/** @brief 书架行长按 */
+/** @brief Shelf row long press */
 void OnBookRowLongPressed(lv_event_t* e);
-/** @brief 书架行点击 */
+/** @brief Shelf row click */
 void OnBookRowClicked(lv_event_t* e);
 
-/** @brief 将当前页后台读取的文件属性和进度更新到对应控件 */
+/** @brief Apply file attributes and progress read in background for the current page to their widgets */
 void ApplyShelfEntryMetadata(const reader::BookInfo& info, lv_obj_t* host, bool progress_ready);

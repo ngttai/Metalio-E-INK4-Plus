@@ -31,9 +31,9 @@ private:
     bool disconnect_notified_ = false;
 
     void ReceiveTask();
-    // 只关 socket、回收接收任务。不碰回调，供 Connect 复用同一对象。
+    // Only close the socket and reclaim the receive task. Callbacks untouched so Connect can reuse the same object.
     void ShutdownAndJoin();
-    // 每个连接世代最多通知一次；拷贝回调，不断开注册。
+    // Notify at most once per connection generation; copy the callback, do not unregister it.
     void NotifyDisconnected();
 };
 

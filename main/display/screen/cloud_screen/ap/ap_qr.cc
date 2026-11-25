@@ -10,7 +10,7 @@
 namespace {
 
 constexpr int kQrSide = kApQrSide;
-constexpr int kQuietPx = 8; // 画布内静区像素，另有外框留白
+constexpr int kQuietPx = 8; // Quiet zone pixels inside the canvas, plus outer frame margin
 constexpr int kMaxVer = 8;
 
 void FreeDrawBufAsync(void* buf) {
@@ -18,7 +18,7 @@ void FreeDrawBufAsync(void* buf) {
 }
 
 void OnCanvasDelete(lv_event_t* e) {
-    // 析构还要读 draw_buf，等这次删除返回后再释放
+    // Destructor still reads draw_buf; free it only after this delete returns
     auto* buf = static_cast<lv_draw_buf_t*>(lv_event_get_user_data(e));
     if (buf != nullptr) {
         lv_async_call(FreeDrawBufAsync, buf);
@@ -37,7 +37,7 @@ lv_draw_buf_t* BufFor(lv_obj_t* canvas) {
     lv_obj_set_user_data(canvas, created);
     lv_obj_add_event_cb(canvas, OnCanvasDelete, LV_EVENT_DELETE, created);
     lv_canvas_set_draw_buf(canvas, created);
-    // I1 的 set_px 用颜色 blue 低位当色号：黑是 0，白是 1
+    // I1 set_px uses the low bits of color blue as the color index: black is 0, white is 1
     lv_canvas_set_palette(canvas, 0, lv_color_to_32(lv_color_black(), LV_OPA_COVER));
     lv_canvas_set_palette(canvas, 1, lv_color_to_32(lv_color_white(), LV_OPA_COVER));
     return created;
@@ -71,7 +71,7 @@ void ApQrPaint(lv_obj_t* canvas, const char* text) {
     uint8_t qr[qrcodegen_BUFFER_LEN_FOR_VERSION(kMaxVer)];
     const bool encoded = qrcodegen_encodeText(text, temp, qr, qrcodegen_Ecc_LOW, 1, kMaxVer,
                                                qrcodegen_Mask_AUTO, true);
-    // 直接写色号。fill_bg / set_px 会按像素 invalidate，两张码能把界面线程卡住数秒
+    // Write color indices directly. fill_bg / set_px invalidate per pixel; two codes could stall the UI thread for seconds
     auto* px = static_cast<uint8_t*>(lv_draw_buf_goto_xy(buf, 0, 0));
     const uint32_t stride = buf->header.stride;
     for (int y = 0; y < kQrSide; ++y) {

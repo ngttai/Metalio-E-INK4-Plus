@@ -2,19 +2,19 @@
 
 #include "lvgl.h"
 
-// 外置蓝牙音频模块控制页，使用 SimpleUart 与 BT 芯片交互。
+// External Bluetooth audio module control page, talks to the BT chip via SimpleUart.
 class BluetoothScreen {
 public:
-    /** @brief 把蓝牙页控件构建进 parent */
+    /** @brief Build the Bluetooth page widgets into parent */
     static void BuildInto(lv_obj_t* parent);
-    /** @brief 复位蓝牙页 UI 状态 */
+    /** @brief Reset the Bluetooth page UI state */
     static void ResetUi();
-    /** @brief Tab/页激活时启动轮询或刷新 */
+    /** @brief Start polling or refresh when the tab/page is activated */
     static void OnActivated();
-    /** @brief Tab/页停用时停止轮询 */
+    /** @brief Stop polling when the tab/page is deactivated */
     static void OnDeactivated();
-    /** @brief 逐级收起名称弹窗、键盘或设备管理页；已处理返回 true */
+    /** @brief Close the name dialog, keyboard or device management page level by level; returns true if handled */
     static bool DismissOverlay();
-    /** @brief 开机默认应用模式 1，适用于 UART 初始化后、UI 未启动时场景。 */
+    /** @brief Apply mode 1 by default at boot, for when the UART is initialized but the UI has not started. */
     static void ApplyDefaultMode();
 };

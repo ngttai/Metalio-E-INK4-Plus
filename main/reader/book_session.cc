@@ -76,19 +76,19 @@ const char* UiIllustration() { return "[Illustration]"; }
 #endif
 
 constexpr const char* TAG = "BookSession";
-std::atomic<uint32_t> s_txt_work_id{0}; // 区分异步回收期间重叠的 TXT 会话工作文件
-constexpr size_t kMaxTxtBytes = static_cast<size_t>(INT32_MAX) - 1; // 源偏移和 fseek 的表示边界
+std::atomic<uint32_t> s_txt_work_id{0}; // Distinguish TXT session work files that overlap during async reclamation
+constexpr size_t kMaxTxtBytes = static_cast<size_t>(INT32_MAX) - 1; // Representable range of source offsets and fseek
 constexpr size_t kTxtReadChunk = 1024;
 constexpr uint32_t kMaxLineSourceBytes = 512;
-constexpr uint32_t kTxtIdxVersion = 24; // 中英文标题与副标题样式写入行索引
+constexpr uint32_t kTxtIdxVersion = 24; // Chinese/English title and subtitle styles written into the line index
 constexpr uint16_t kTxtLineParaStart = 0x8000u;
 constexpr uint16_t kTxtLineJustify = 0x4000u;
 constexpr uint16_t kTxtLineHeading = 0x2000u;
 constexpr uint16_t kTxtLineSubtitle = 0x1000u;
 constexpr uint16_t kTxtLineLenMask = 0x0FFFu;
 constexpr size_t kMaxTocEntries = 8000;
-// 单章解压合计上限：与 tools/ebook/epdbook/format.py DEVICE_CHAPTER_MAX_UNCOMP 一致。
-// 超限拒绝加载；分页 OOM 软失败。转换默认拆到 DEFAULT_CHAPTER_MAX_BYTES(256KB)。
+// Per-chapter total decompressed limit: matches DEVICE_CHAPTER_MAX_UNCOMP in tools/ebook/epdbook/format.py.
+// Loading is refused when exceeded; pagination OOM is a soft failure. Conversion splits at DEFAULT_CHAPTER_MAX_BYTES(256KB) by default.
 
 #pragma pack(push, 1)
 struct TxtIdxHeader {
@@ -137,7 +137,7 @@ bool IsTxtParaIndentWs(uint32_t cp) {
 }
 
 lv_coord_t TxtParaIndentWidth(const lv_font_t* font) {
-    // 与渲染侧一致：优先用「一」字宽（字库必有），勿依赖 U+3000
+    // Same as the renderer: prefer the width of the glyph for "yi" (U+4E00, always in the font), do not rely on U+3000
     lv_coord_t w = GlyphWidth(font, 0x4E00u);
     if (w <= 1) {
         w = GlyphWidth(font, 0x3000u);
@@ -214,7 +214,7 @@ std::string FormatChapterOrdinalTitle(int n) {
     return std::string(buf);
 }
 
-// 仅改首行：序数与章节名分行；其余正文不动
+// Change only the first line: ordinal and chapter name on separate lines; the rest of the body is untouched
 void FormatChapterTitleFirstLine(std::string& text) {
     if (text.empty()) {
         return;
@@ -228,9 +228,9 @@ void FormatChapterTitleFirstLine(std::string& text) {
     text = FormatChapterHeadingDisplay(first) + text.substr(nl);
 }
 
-// EBOOK 首段兼容处理；EPUB 仅复用旧源位置映射，不显示生成的标题。
-// 有明确 meta（如「第18章」）时不因正文里另一行「第N章…」而改名。
-// 展示：「第N章」单独一行，有章节名则换行紧跟居中。
+// Compatibility handling for the EBOOK first paragraph; EPUB only reuses the old source-position mapping and does not show the generated title.
+// When there is explicit meta (e.g. "Chapter 18"), do not rename because of another "Chapter N..." line in the body.
+// Display: "Chapter N" on its own line; if there is a chapter name, it follows centered on the next line.
 void EnsureChapterTitleInBlocks(std::string title, int display_1based,
                                 std::vector<ContentBlock>& blocks, bool* inserted = nullptr) {
     if (inserted) *inserted = false;
@@ -267,13 +267,13 @@ void EnsureChapterTitleInBlocks(std::string title, int display_1based,
         }
     }
 
-    // 正文首行与 meta 相同：只打标并分成序数/章名两行
+    // Body first line equals meta: only tag it and split into ordinal/chapter-name lines
     if (!first.empty() && !IsPlaceholderChapterTitle(title) && first == title) {
         blocks[0].chapter_title = true;
         FormatChapterTitleFirstLine(blocks[0].text);
         return;
     }
-    // meta 为空/占位时，才用正文「第N章…」当章名
+    // Only when meta is empty/placeholder, use the body's "Chapter N..." as the chapter name
     if (IsPlaceholderChapterTitle(title) && !first.empty() && IsTxtChapterTitleLine(first)) {
         blocks[0].chapter_title = true;
         FormatChapterTitleFirstLine(blocks[0].text);
@@ -307,7 +307,7 @@ static uint32_t EpubFirstSourceOffset(const std::string& raw, const std::string&
     return static_cast<uint32_t>(target);
 }
 
-// 过滤缺少正文且后续重复出现的密集目录；保留不重复的卷章层级和短章节。
+// Filter dense TOCs that lack body text and repeat later; keep non-repeating volume/chapter hierarchy and short chapters.
 void FilterDenseTxtToc(std::vector<TocEntry>& entries,
                        const std::vector<uint32_t>& title_end_chars, uint32_t total_chars) {
     auto body_chars = [&](size_t index) {
@@ -345,7 +345,7 @@ void FilterDenseTxtToc(std::vector<TocEntry>& entries,
                 repeated = repeated_later(i, end);
             }
             if (repeated) {
-                // 末项可能带有卷名等短附文，仍须确认后文存在对应章首。
+                // The last entry may carry short trailing text such as a volume name; still confirm a matching chapter start exists later.
                 read = end;
                 if (body_chars(end) < 80 && repeated_later(end, end + 1)) ++read;
                 continue;
@@ -358,16 +358,16 @@ void FilterDenseTxtToc(std::vector<TocEntry>& entries,
     entries.resize(write);
 }
 
-// 带回填缓冲的源文件字节流，按码点推进并记录绝对文件偏移。
-// 读缓冲必须在堆上：与 StreamPaginateTxt 栈上溢出变量相邻时，1KB 栈 buf 会被编译器
-// 与局部/lambda 状态重叠，fread 满缓冲即踩坏分页状态（表现为 epdfont intervals UAF/空指针）。
+// Source file byte stream with a refill buffer; advances by code point and records absolute file offsets.
+// The read buffer must be on the heap: next to StreamPaginateTxt's stack-spilled variables, a 1KB stack buf gets overlapped by the compiler
+// with local/lambda state, and fread filling the buffer corrupts pagination state (shows as epdfont intervals UAF/null pointer).
 struct TxtByteStream {
     FILE* fp = nullptr;
     bool as_gb18030 = false;
     uint8_t* buf = nullptr;
     size_t pos = 0;
     size_t end = 0;
-    uint32_t file_base = 0;  // buf[0] 对应的文件偏移
+    uint32_t file_base = 0;  // File offset corresponding to buf[0]
     bool eof = false;
 
     TxtByteStream() = default;
@@ -446,7 +446,7 @@ struct TxtByteStream {
         return true;
     }
 
-    // 跳过 UTF-8 BOM（仅文件开头）
+    // Skip UTF-8 BOM (only at file start)
     void SkipBomIfAny() {
         if (file_base != 0 || pos != 0) {
             return;
@@ -459,8 +459,8 @@ struct TxtByteStream {
         }
     }
 
-    // 取下一显示字符。skip_cr：吃掉 \r 不产出。返回 false=EOF。
-    // out_off/out_len：该字符在源文件中的字节区间（不含被跳过的 \r）。
+    // Get the next display character. skip_cr: consume \r without emitting it. Returns false=EOF.
+    // out_off/out_len: byte range of the character in the source file (excluding skipped \r).
     bool NextGlyph(uint32_t* cp, uint32_t* out_off, uint16_t* out_len, bool* is_newline) {
         *is_newline = false;
         for (;;) {
@@ -498,7 +498,7 @@ struct TxtByteStream {
                 return true;
             }
             uint32_t uni = 0;
-            // UTF-8 最多 4 字节
+            // UTF-8 is at most 4 bytes
             if (!Ensure(4) && end - pos < 1) {
                 return false;
             }
@@ -511,7 +511,7 @@ struct TxtByteStream {
     }
 };
 
-// 在现有回填缓冲内有界探测逻辑行，结束后恢复当前位置，不另开源文件。
+// Probe a logical line within the existing refill buffer with bounds, then restore the current position, without opening the source file again.
 static bool ProbeTxtParagraph(TxtByteStream& stream, uint32_t start, std::string& text, bool& complete) {
     const uint32_t saved = stream.Tell();
     text.clear(); complete = true;
@@ -640,7 +640,7 @@ bool MagicHasDaily(const char magic[4]) {
     return std::memcmp(magic, "POS3", 4) == 0;
 }
 
-/** 单次 fold 上限：防 checkpoint 挂掉 / 浅睡异常导致一次灌入数天秒数 */
+/** Per-fold limit: prevents a hung checkpoint / abnormal light sleep from injecting days of seconds at once */
 constexpr int64_t kMaxFoldDeltaUs = 6LL * 3600LL * 1000000LL;
 
 #pragma pack(push, 1)
@@ -652,7 +652,7 @@ struct Pos3Blob {
     uint32_t reading_seconds;
     uint32_t day_id;
     uint32_t daily_seconds;
-    uint32_t anchor_magic, txt_anchor, txt_para; // POS3 可选扩展：TXT 字节锚点
+    uint32_t anchor_magic, txt_anchor, txt_para; // POS3 optional extension: TXT byte anchor
 };
 #pragma pack(pop)
 static_assert(sizeof(Pos3Blob) == 40, "POS3 plus TXT anchor size");
@@ -670,10 +670,10 @@ void LogProgressFailure(const char* stage, const char*) {
 
 #ifndef EBOOK_EMULATOR
 struct ProgressWrite {
-    sd_access::DeferredTransaction access; // 排队期间阻止卸卡
+    sd_access::DeferredTransaction access; // Block card unmount while queued
     std::string path, book;
     Pos3Blob blob{};
-    std::atomic<bool> cancelled{false}; // 删除书籍后禁止已出队任务重新写回进度
+    std::atomic<bool> cancelled{false}; // After a book is deleted, prevent dequeued tasks from writing progress back
 };
 std::mutex book_file_mu;
 std::vector<std::pair<const BookSession*, std::string>> open_books;
@@ -787,7 +787,7 @@ BookSession::PosLoadStatus BookSession::LoadPosFileOnce(const char* pos_path, Po
         std::fclose(fp);
         return PosLoadStatus::kInvalid;
     }
-    // 可选尾部：缺字段不视为整文件坏（兼容 POS1 短文件）
+    // Optional tail: missing fields do not mark the whole file as bad (compatible with short POS1 files)
     out.has_pct = std::fread(&out.pct_x10, sizeof(out.pct_x10), 1, fp) == 1;
     if (out.has_pct) {
         out.has_seconds = std::fread(&out.reading_seconds, sizeof(out.reading_seconds), 1, fp) == 1;
@@ -804,7 +804,7 @@ BookSession::PosLoadStatus BookSession::LoadPosFileOnce(const char* pos_path, Po
     }
     std::fclose(fp);
 
-    // 按 magic 语义收窄：旧版即使误读到多字节也不采用
+    // Narrow by magic semantics: old versions are not used even if extra bytes were misread
     if (!MagicHasLifetime(out.magic)) {
         out.has_seconds = false;
         out.reading_seconds = 0;
@@ -838,7 +838,7 @@ BookSession::PosLoadStatus BookSession::LoadPosFile(const char* pos_path, PosFil
     if (st != PosLoadStatus::kMissing) {
         return st;
     }
-    // 原子写失败窗口：.pos 已 unlink、.pos.tmp 尚未 rename → 从 .tmp 恢复
+    // Atomic write failure window: .pos already unlinked, .pos.tmp not yet renamed -> recover from .tmp
     if (pos_path == nullptr || pos_path[0] == '\0') {
         return PosLoadStatus::kMissing;
     }
@@ -847,7 +847,7 @@ BookSession::PosLoadStatus BookSession::LoadPosFile(const char* pos_path, PosFil
 }
 
 uint32_t BookSession::LocalCalendarDayId() {
-    // 与首页时钟门禁一致：未对时（年 < 2025）不可信，返回 0
+    // Consistent with the home clock gate: unsynced time (year < 2025) is untrusted, return 0
     const time_t now = time(nullptr);
     if (now == static_cast<time_t>(-1)) {
         return 0;
@@ -904,7 +904,7 @@ void BookSession::AddDailySecondsSaturated(uint32_t delta_sec) {
 void BookSession::EnsureDailyBucket() {
     const uint32_t today = LocalCalendarDayId();
     if (today == 0) {
-        // 时钟无效：不换日、不改 day_id，避免把有效日戳冲成 0
+        // Clock invalid: do not roll the day or change day_id, to avoid resetting a valid day stamp to 0
         return;
     }
     if (reading_day_id_ != today) {
@@ -920,7 +920,7 @@ void BookSession::FoldReadingClock() {
     const int64_t now = esp_timer_get_time();
     int64_t delta_us = now - reading_clock_since_us_;
     if (delta_us < 0) {
-        // 时钟回拨：丢弃异常段，从 now 重新计
+        // Clock went backwards: discard the abnormal segment, restart counting from now
         reading_clock_since_us_ = now;
         return;
     }
@@ -931,7 +931,7 @@ void BookSession::FoldReadingClock() {
     }
     const uint32_t sec = static_cast<uint32_t>(delta_us / 1000000LL);
     if (sec > 0) {
-        // 先换日再累加：跨午夜的一小段（≤ checkpoint）记入新日，可接受
+        // Roll the day before accumulating: a short span across midnight (<= checkpoint) counts toward the new day, acceptable
         const uint32_t today = LocalCalendarDayId();
         if (today != 0) {
             if (reading_day_id_ != today) {
@@ -942,13 +942,13 @@ void BookSession::FoldReadingClock() {
             AddDailySecondsSaturated(sec);
 
         } else {
-            // 未对时仍累计时长；首页快照保存待归属秒数。
+            // Duration still accumulates when time is unsynced; the home snapshot keeps the seconds pending attribution.
             AddReadingSecondsSaturated(sec);
         }
 #ifndef EBOOK_EMULATOR
         book_home_snapshot::AddDailyReadingSeconds(today, sec);
 #endif
-        // 保留不足 1 秒的余量，避免多次 fold 丢精度
+        // Keep the sub-second remainder to avoid precision loss across folds
         reading_clock_since_us_ = now - (delta_us % 1000000LL);
     }
 }
@@ -960,7 +960,7 @@ void BookSession::StartReadingClock() {
     if (reading_clock_active_) {
         return;
     }
-    // 开钟前对齐当日桶，避免昨日内存日戳带到今日首段
+    // Align the current day bucket before starting the clock, so yesterday's in-memory day stamp does not carry into today's first segment
     EnsureDailyBucket();
     reading_clock_active_ = true;
     reading_clock_since_us_ = esp_timer_get_time();
@@ -983,7 +983,7 @@ bool BookSession::SaveProgress() {
         return false;
     }
 
-    // 整块写出 + WriteFileAtomic：避免 fopen("wb") 先截断再写失败导致进度/时长归零
+    // Write the whole block + WriteFileAtomic: avoids fopen("wb") truncating first and then a failed write zeroing progress/duration
     Pos3Blob blob{};
     blob.magic[0] = 'P';
     blob.magic[1] = 'O';
@@ -1018,7 +1018,7 @@ int BookSession::PeekReadingProgressX10(const char* book_path) {
     if (LoadPosFile(ProgressPath(book_path).c_str(), data) != PosLoadStatus::kOk) {
         return -1;
     }
-    // 旧版 .pos 无百分比字段：视为尚无可展示进度
+    // Old .pos has no percentage field: treat as no displayable progress yet
     if (!data.has_pct) {
         return -1;
     }
@@ -1135,19 +1135,19 @@ lv_coord_t BookSession::LayoutIndentWidth() const {
 }
 
 uint32_t BookSession::FontFingerprint() const {
-    // 行高、步进及字形边界共同决定断行和安全字距。
+    // Line height, advance and glyph bounds together determine line breaks and safe letter spacing.
     uint32_t h = static_cast<uint32_t>(LayoutLineHeight());
     h = h * 131u + static_cast<uint32_t>(LineLayout().count);
     static const uint32_t kSamples[] = {
-        0x4E2Du,  // 中
-        0x6587u,  // 文
+        0x4E2Du,  // Medium
+        0x6587u,  // Wen (U+6587)
         static_cast<uint32_t>('a'),
         static_cast<uint32_t>('0'),
         0xFF0Cu,  // ，
         0x3002u,  // 。
         0x201Cu,  // “
-        0x3400u,  // 扩展 A 区：扩展字库可用性参与分页指纹
-        0x20000u, // 扩展 B 区
+        0x3400u,  // Extension A block: extended font availability is part of the pagination fingerprint
+        0x20000u, // Extension B block
     };
     for (uint32_t cp : kSamples) {
         h = h * 131u + static_cast<uint32_t>(GlyphWidth(font_, cp));
@@ -1201,7 +1201,7 @@ bool BookSession::TryLoadTxtIndex(const char* txt_path, size_t file_size) {
         ESP_LOGI(TAG, "txt idx stale, will rebuild: %s", idx_path.c_str());
         return false;
     }
-    // 合理上限，防止坏文件拖垮内存
+    // Reasonable limit to prevent a bad file from exhausting memory
     if (hdr.line_count > file_size + 1 || hdr.page_count > hdr.line_count) {
         std::fclose(ifp);
         ESP_LOGW(TAG, "txt idx absurd counts L=%u P=%u", static_cast<unsigned>(hdr.line_count),
@@ -1231,7 +1231,7 @@ bool BookSession::TryLoadTxtIndex(const char* txt_path, size_t file_size) {
     }
     txt_lines_len_ = hdr.line_count;
 
-    // 校验哨兵
+    // Validation sentinel
     if (txt_page_first_line_[0] != 0 ||
         txt_page_first_line_[hdr.page_count] != hdr.line_count || !txt_page_first_line_.Good()) {
         fail_cleanup();
@@ -1315,7 +1315,7 @@ bool BookSession::SaveTxtIndex(const char* txt_path, size_t file_size, const std
 
     auto fail_write = [&]() {
         std::fclose(ofp);
-        std::remove(idx_path.c_str());  // 避免留下半截 .idx 被误加载
+        std::remove(idx_path.c_str());  // Avoid leaving a partial .idx that gets loaded by mistake
     };
 
     if (std::fwrite(&hdr, 1, sizeof(hdr), ofp) != sizeof(hdr)) {
@@ -1375,7 +1375,7 @@ void BookSession::ReportOpenProgress(int percent) {
     if (percent > 100) {
         percent = 100;
     }
-    // 节流：至少 +10% 或到 100，避免墨水屏刷新过密
+    // Throttle: at least +10% or reaching 100, to avoid overly frequent e-ink refreshes
     if (last_progress_pct_ >= 0 && percent < 100 && percent < last_progress_pct_ + 10) {
         return;
     }
@@ -1406,7 +1406,7 @@ void BookSession::DetachSdHandles() {
     ClearPageImageCache();
     sd_handles_detached_ = true;
     CloseSdHandles();
-    txt_view_index_ = -1; // 醒后须重新 Materialize
+    txt_view_index_ = -1; // Must Materialize again after wake
     if (epub_) {
         epub_->DetachSd();
     }
@@ -1445,7 +1445,7 @@ bool BookSession::PrepareClose() {
 
 void BookSession::Close() {
     if (open_ && !close_progress_queued_) {
-        SaveProgress();  // fold 活跃时钟并写 POS3
+        SaveProgress();  // Fold the active clock and write POS3
     }
     StopReadingClock();
     reading_seconds_ = 0;
@@ -1607,11 +1607,11 @@ bool BookSession::OpenImpl(const BookInfo& info) {
     uint32_t prog_daily = 0;
     const bool has_prog =
         ReadProgressPos(prog_ch, prog_page, &prog_seconds, &prog_day_id, &prog_daily);
-    // 尽早恢复时长，避免后续章加载失败走 Close 时把秒数写成 0
+    // Restore duration early, so a later chapter load failure going through Close does not write seconds as 0
     reading_seconds_ = prog_seconds;
     reading_day_id_ = prog_day_id;
     daily_seconds_ = prog_daily;
-    // 懒换日：跨日打开只清内存当日；下次 Save 落盘。终身累计不动。
+    // Lazy day rollover: opening across days only clears today's in-memory value; persisted on next Save. Lifetime total unchanged.
     EnsureDailyBucket();
     reading_clock_active_ = false;
     reading_clock_since_us_ = 0;
@@ -1629,7 +1629,7 @@ bool BookSession::OpenImpl(const BookInfo& info) {
             Close();
             return false;
         }
-        // 全书页表：打开只读 .cpg；未命中则估算，后台 FinishChapterPageTable 补齐
+        // Whole-book page table: open reads only .cpg; on miss estimate, and background FinishChapterPageTable fills it in
         WarmChapterPageTableFromCache();
     }
     if (has_prog && !live_preview_active_) {
@@ -1686,7 +1686,7 @@ int BookSession::BookPageCount() const {
             return static_cast<int>(std::min<int64_t>(sum, INT32_MAX));
         }
     }
-    // 未就绪：沿用「本章页数 × 章数」估算
+    // Not ready: keep estimating with "pages in this chapter x chapter count"
     return static_cast<int>(std::min<int64_t>(static_cast<int64_t>(std::max(1, ChapterCount())) * std::max(1, PageCount()), INT32_MAX));
 }
 
@@ -1695,7 +1695,7 @@ int BookSession::BookCurrentPage() const {
         return CurrentPage();
     }
     if (chapter_page_counts_.size() != static_cast<size_t>(chapter_count_)) {
-        // 估算：假定每章页数=本章
+        // Estimate: assume each chapter's page count = this chapter's
         const int pc = std::max(1, PageCount());
         return static_cast<int>(std::min<int64_t>(static_cast<int64_t>(chapter_index_) * pc + CurrentPage(), INT32_MAX));
     }
@@ -1799,7 +1799,7 @@ bool BookSession::StreamPaginateTxt(FILE* fp, size_t file_size) {
     txt_page_count_ = 0;
     txt_view_index_ = -1;
     txt_view_page_ = Page{};
-    // 编排中保留旧 toc_ 供底栏/目录；新目录写入临时表，结束时再替换
+    // During layout keep the old toc_ for the footer/TOC; the new TOC goes to a temp table and replaces it at the end
     std::vector<TocEntry> built_toc;
     size_t published_toc = 0;
     std::vector<uint32_t> title_end_chars;
@@ -1857,13 +1857,13 @@ bool BookSession::StreamPaginateTxt(FILE* fp, size_t file_size) {
     uint32_t line_len = 0;
     lv_coord_t line_w = 0;
     bool line_started = false;
-    bool line_para_start = false;  // 当前行是否为段首行（写入 len 高位）
-    bool at_para_start = true;     // 下一非空内容为段首（按 \\n 分段）
+    bool line_para_start = false;  // Whether the current line is a paragraph-first line (written to the high bits of len)
+    bool at_para_start = true;     // The next non-empty content starts a paragraph (paragraphs split by \\n)
     bool para_saw_indent_ws = false;
     TxtChapterDetector detector;
     TxtHeadingKind para_kind = TxtHeadingKind::kNone;
     size_t para_bytes = 0;
-    bool prev_para_was_chap = false;  // 上一段为章名 → 下一段多加章后距
+    bool prev_para_was_chap = false;  // Previous paragraph is a chapter title -> next paragraph adds the after-chapter gap
     uint32_t para_first_line = 0;
     std::string para_title;
     const auto finish_paragraph = [&](uint32_t line) {
@@ -1900,7 +1900,7 @@ bool BookSession::StreamPaginateTxt(FILE* fp, size_t file_size) {
         }
         const bool heading = para_kind != TxtHeadingKind::kNone;
         const bool is_chap = line_para_start && para_kind == TxtHeadingKind::kChapter;
-        // 章名另起一页；序数与章节名拆行后立即计入额外行高。
+        // Chapter title starts a new page; after splitting ordinal and chapter name, count the extra line height immediately.
         if (is_chap && txt_lines_len_ > txt_page_first_line_[page_starts_len - 1]) {
             if (!push_page_start(static_cast<uint32_t>(txt_lines_len_))) {
                 return false;
@@ -1970,7 +1970,7 @@ bool BookSession::StreamPaginateTxt(FILE* fp, size_t file_size) {
         if ((++glyph_n & 0x1FFu) == 0u) {
             publish_toc();
             #ifndef EBOOK_EMULATOR
-            // 全量扫描让出时间片，避免饿死 LVGL / 设置卡交互
+            // Full scan yields time slices to avoid starving LVGL / settings-card interaction
             vTaskDelay(1);
             #endif
         }
@@ -2048,8 +2048,8 @@ bool BookSession::StreamPaginateTxt(FILE* fp, size_t file_size) {
             line_off = goff;
             line_started = true;
             if (at_para_start) {
-                // 段间距计入分页高度（与渲染段首 pad_top 一致）；页顶不加
-                // 紧跟章名时再加 kReaderChapterTitleAfterGap
+                // Paragraph spacing counts toward page height (consistent with render paragraph pad_top); not added at page top
+                // Add kReaderChapterTitleAfterGap when directly following a chapter title
                 const lv_coord_t gap =
                     para_kind == TxtHeadingKind::kSubtitle ? 0 : ReaderParagraphGap(para_gap_, prev_para_was_chap);
                 prev_para_was_chap = false;
@@ -2109,7 +2109,7 @@ bool BookSession::StreamPaginateTxt(FILE* fp, size_t file_size) {
     if (!WaitTxtPaginate(paginate_gen)) return false;
     if (!SaveTxtIndex(info_.path.c_str(), file_size, built_toc, paginate_gen) &&
         Error() != BookReadError::kCancelled) ESP_LOGW(TAG, "txt index cache not saved");
-    // 发布两份索引的文件长度，后续导航通过独立句柄读取。
+    // Publish the file lengths of both indexes; later navigation reads them via independent handles.
     if (!txt_lines_.Detach() || !txt_page_first_line_.Detach()) { error_ = BookReadError::kCacheIo; return false; }
     if (!WaitTxtPaginate(paginate_gen)) return false;
     const size_t toc_count = built_toc.size();
@@ -2139,7 +2139,7 @@ bool BookSession::OpenTxt(const char* path, size_t known_size) {
              static_cast<unsigned>(known_size), path);
     ReportOpenProgress(5);
 
-    // FatFS 上部分大文件/长文件名 fseek(END) 会 EIO；优先 stat / 书库已扫到的大小
+    // On FatFS, fseek(END) on some large files/long file names returns EIO; prefer stat / the size already scanned by the library
     size_t sz = 0;
     const char* size_src = "none";
     struct stat st {};
@@ -2213,7 +2213,7 @@ bool BookSession::OpenTxt(const char* path, size_t known_size) {
         return false;
     }
 
-    // fopen 后已在文件头；勿再 SEEK_END（已证实部分 TXT 会 EIO）
+    // After fopen we are already at the file start; do not SEEK_END again (confirmed to EIO on some TXT files)
     uint8_t peek[4096];
     const size_t npeek = std::fread(peek, 1, sizeof(peek), fp);
     txt_as_gb18030_ = !LooksLikeUtf8(peek, npeek);
@@ -2328,7 +2328,7 @@ bool BookSession::OpenEbook(const char* path) {
     chapter_count_ = static_cast<int>(ebook_spine_.size());
     chapter_index_ = 0;
     ClearToc();
-    // 仅当 FLAG_HAS_TOC 时填目录；无原生目录 → TocCount()==0，UI 显示「暂无目录」
+    // Fill the TOC only when FLAG_HAS_TOC is set; no native TOC -> TocCount()==0, UI shows "No table of contents"
     if (ebook_->HasToc()) {
         for (size_t si = 0; si < ebook_spine_.size(); ++si) {
             TocEntry ent;
@@ -2573,7 +2573,7 @@ bool BookSession::PaginateChapter(int chapter, BookPageStore& built, uint32_t ge
         if (!full_image) {
             int width = block.image_width, height = block.image_height;
             if (epub_) {
-                // HTML 流仍占用文档 ZIP，尺寸探测使用独立句柄，避免嵌套锁。
+                // The HTML stream still holds the document ZIP; size probing uses a separate handle to avoid nested locks.
                 if (!image_source.IsOpen() && !image_source.Open(info_.path.c_str())) {
                     error_ = image_source.Error(); return false;
                 }
@@ -2584,7 +2584,7 @@ bool BookSession::PaginateChapter(int chapter, BookPageStore& built, uint32_t ge
                     image_source.CloseEntryStream();
                 }
             }
-            // 未知或不支持的图片保留独立占位，避免影响后续内容边界。
+            // Unknown or unsupported images keep their own placeholder so they do not affect later content boundaries.
             FitImageSize(width, height, physical_w_, physical_h_, &img_w, &img_h);
         }
         if (!cur.items.empty() && (full_image || y + img_h > viewport_h_)) {
@@ -2623,7 +2623,7 @@ bool BookSession::PaginateChapter(int chapter, BookPageStore& built, uint32_t ge
                     (*epub_positions)[i] = {static_cast<uint32_t>(chapter), block, source_offset};
             }
             const BookSourcePosition position{static_cast<uint32_t>(chapter), block, source_offset};
-            // 父目录与子目录可能指向同一位置，只产生一次分页边界。
+            // Parent and child TOC entries may point to the same position; produce only one pagination boundary.
             if (boundary && (epub_breaks.empty() || SourceBefore(epub_breaks.back(), position))) epub_breaks.push_back(position);
         };
     }
@@ -2639,7 +2639,7 @@ bool BookSession::PaginateChapter(int chapter, BookPageStore& built, uint32_t ge
         removed = initial.size() == (inserted ? 1u : 0u);
         if (epub_ && !removed) displayed_first = initial[inserted ? 1 : 0].text;
         for (size_t i = 0; i < initial.size(); ++i) {
-            // 保留旧版生成标题所占的源块序号，原有 EPUB 书签仍指向原文。
+            // Keep the source block indices taken by the old generated title, so existing EPUB bookmarks still point to the original text.
             if (epub_ && inserted && i == 0) { ++block_index; continue; }
             if (!consume(std::move(initial[i]))) return false;
         }
@@ -2720,7 +2720,7 @@ struct ChapterPageHdr {
     uint16_t para_gap;
     uint32_t font_fp;
     uint8_t page_images_mode;
-    uint8_t inline_images; // 页内插图开关
+    uint8_t inline_images; // In-page illustration toggle
     uint8_t reserved[2];
 };
 #pragma pack(pop)
@@ -2771,7 +2771,7 @@ bool BookSession::TryLoadChapterPageCache() {
     }
     chapter_page_counts_.swap(counts);
     chapter_pages_ready_ = true;
-    // 与当前已加载章对齐（缓存可能略旧于二次分页）
+    // Aligned with the currently loaded chapter (the cache may be slightly older than the re-pagination)
     if (!pages_.empty() && chapter_index_ >= 0 &&
         static_cast<size_t>(chapter_index_) < chapter_page_counts_.size()) {
         NoteChapterPageCount(chapter_index_, static_cast<int>(pages_.size()));
@@ -2831,7 +2831,7 @@ bool BookSession::RebuildChapterPageTable() {
         ESP_LOGE(TAG, "RebuildChapterPageTable OOM");
         return false;
     }
-    // 前台导航已结束，当前章节的分页与扫描参数一致，可直接复用。
+    // Foreground navigation has finished and the current chapter's pagination matches the scan parameters; reuse directly.
     if (!chapter_relayout_pending_ && chapter_index_ >= 0 && chapter_index_ < chapter_count_ && !pages_.empty() && pages_.Good()) {
         chapter_scan_counts_[static_cast<size_t>(chapter_index_)] = static_cast<uint32_t>(pages_.size());
     }
@@ -2855,7 +2855,7 @@ bool BookSession::RebuildChapterPageTable() {
         if (gen == chapter_pages_gen_ && pending_chapter_counts_.size() < 32) pending_chapter_counts_.emplace_back(ch, n);
     }
     if (gen != chapter_pages_gen_) {
-        // 扫表期间又换了排版：作废本次结果，留给 again 再跑
+        // Layout changed again during the table scan: discard this result and let 'again' rerun
         chapter_pages_ready_ = false;
         return true;
     }
@@ -2928,7 +2928,7 @@ size_t BookSession::PageImageCacheBudgetLocked() const {
     #else
     const size_t available = 64 * 1024 * 1024;
     #endif
-    // 留出一半可用空间供解码和其他业务使用，并保持至少 2 MiB PSRAM 余量。
+    // Reserve half of the available space for decoding and other tasks, keeping at least 2 MiB of PSRAM headroom.
     constexpr size_t reserve = 2 * 1024 * 1024;
     return available > reserve ? std::min({available / 2, available - reserve, frame * 21}) : 0;
 }
@@ -2994,7 +2994,7 @@ void BookSession::SetCachedPageImage(const std::string& href, int max_w, int max
     cached_page_images_.push_back({href, max_w, max_h, std::move(img)});
     cached_page_images_.back().image.BindDsc();
 } catch (const std::bad_alloc&) {
-    // 缓存为可选加速，分配失败不影响当前页显示。
+    // The cache is an optional speedup; allocation failure does not affect current page display.
 }
 
 bool BookSession::LoadPageImage(const std::string& href, int max_w, int max_h, RasterImage& out) {
@@ -3172,10 +3172,10 @@ bool BookSession::NextPage() {
                 live_preview_hist_.push_back(
                     LivePreviewHistEnt{live_preview_byte_off_, live_preview_at_para_start_});
             } catch (const std::bad_alloc&) {
-                // 栈满则仍翻下一页，只是更早无法回退
+                // If the stack is full, still turn to the next page, just unable to go back as far
             }
         } else if (!live_preview_hist_.empty()) {
-            // ponytail: 满则丢最旧，保近期回退
+            // ponytail: when full drop the oldest, keep recent back-history
             live_preview_hist_.erase(live_preview_hist_.begin());
             live_preview_hist_.push_back(
                 LivePreviewHistEnt{live_preview_byte_off_, live_preview_at_para_start_});
@@ -3240,7 +3240,7 @@ int BookSession::PageIndexForLine(uint32_t line) const {
     if (!txt_mode_ || !txt_page_first_line_.IsOpen() || txt_page_count_ == 0) {
         return 0;
     }
-    // 最大的 p 使得 first_line[p] <= line < first_line[p+1]
+    // The largest p such that first_line[p] <= line < first_line[p+1]
     size_t lo = 0;
     size_t hi = txt_page_count_;
     while (lo + 1 < hi) {
@@ -3420,7 +3420,7 @@ bool BookSession::FillTxtLivePreview(uint32_t byte_off, bool at_para_start) {
     VerticalBreakState breaks;
     TextSpacingState spacing;
     auto flush_line = [&](bool justify = false) -> int {
-        // 1=ok, 0=page full, -1=oom；标志与 MaterializeTxtPage 对齐
+        // 1=ok, 0=page full, -1=oom; flags aligned with MaterializeTxtPage
         if (line.empty()) {
             line_started = false;
             line_para_start = false;
@@ -3436,7 +3436,7 @@ bool BookSession::FillTxtLivePreview(uint32_t byte_off, bool at_para_start) {
             line_w = 0;
             return 1;
         }
-        // 与 Materialize 一致：章名另起一页，折行分别加粗居中。
+        // Same as Materialize: chapter title starts a new page, wrapped lines each bold and centered.
         const bool heading = para_kind != TxtHeadingKind::kNone;
         const bool is_chap = line_para_start && para_kind == TxtHeadingKind::kChapter;
         if (is_chap && !live_preview_page_.items.empty()) {
@@ -3455,7 +3455,7 @@ bool BookSession::FillTxtLivePreview(uint32_t byte_off, bool at_para_start) {
             }
             need_y += gap;
         }
-        // 章名有副标题时展示两行，预留高度
+        // When the chapter title has a subtitle, show two lines and reserve height
         lv_coord_t chap_extra = 0;
         if (is_chap && !vertical_writing_) {
             std::string ord;
@@ -3754,7 +3754,7 @@ void BookSession::CommitLiveRelayout(const LayoutAnchor& anchor) {
         chapter_relayout_pending_ = false;
         return;
     }
-    // 优先用当前预览锚点（编排中可能已翻页/换参）
+    // Prefer the current preview anchor (pages/params may already have changed during layout)
     const uint32_t off = live_preview_active_
                              ? live_preview_byte_off_
                              : (anchor.valid ? anchor.txt_byte_off : 0);
@@ -3774,7 +3774,7 @@ void BookSession::CommitLiveRelayout(const LayoutAnchor& anchor) {
 void BookSession::FinalizeTocPages() {
     const auto& starts = txt_page_first_line_;
     size_t page = 0;
-    // 目录按章首行有序，顺序读取页表，避免每章二分引发 SD 窗口反复切换。
+    // TOC is ordered by chapter first line; read the page table sequentially to avoid per-chapter binary search thrashing the SD window.
     for (auto& ent : toc_) {
         while (page + 1 < txt_page_count_ && starts[page + 1] <= ent.first_line) ++page;
         ent.first_page = static_cast<int>(page);
@@ -3867,7 +3867,7 @@ int BookSession::TocCount() const {
         return static_cast<int>(toc_.size());
     }
     if (ebook_) {
-        // 无原生目录标记时不回退成「按章数造目录」
+        // Without a native TOC flag, do not fall back to "building a TOC from chapter count"
         return ebook_->HasToc() ? static_cast<int>(toc_.size()) : 0;
     }
     if (IsChapteredBook()) {
@@ -3920,7 +3920,7 @@ const TocEntry* BookSession::TocAt(int index) const {
     if (static_cast<size_t>(index) >= toc_.size()) {
         return nullptr;
     }
-    // TXT / EPUB / EBOOK 均可能填 toc_
+    // TXT / EPUB / EBOOK may all fill toc_
     if (txt_mode_ || IsChapteredBook()) {
         return &toc_[static_cast<size_t>(index)];
     }
@@ -3952,7 +3952,7 @@ int BookSession::CurrentTocIndex() const {
         if (toc_.empty()) {
             return -1;
         }
-        // 编排预览：按字节锚点；页码在全量重建中不可靠
+        // Layout preview: by byte anchor; page numbers are unreliable during a full rebuild
         if (live_preview_active_) {
             const uint32_t off = live_preview_byte_off_;
             int best = 0;

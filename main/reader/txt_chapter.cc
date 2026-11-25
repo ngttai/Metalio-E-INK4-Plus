@@ -13,23 +13,23 @@ bool IsAsciiDigit(uint32_t cp) {
 
 bool IsCnNumeral(uint32_t cp) {
     switch (cp) {
-        case 0x96F6u:  // 零
+        case 0x96F6u:  // zero
         case 0x3007u:  // 〇
         case 0x25CBu:  // ○
-        case 0x4E00u:  // 一
-        case 0x4E8Cu:  // 二
-        case 0x4E09u:  // 三
-        case 0x56DBu:  // 四
-        case 0x4E94u:  // 五
-        case 0x516Du:  // 六
-        case 0x4E03u:  // 七
-        case 0x516Bu:  // 八
-        case 0x4E5Du:  // 九
-        case 0x5341u:  // 十
-        case 0x767Eu:  // 百
-        case 0x5343u:  // 千
-        case 0x4E07u:  // 万
-        case 0x4E24u:  // 两
+        case 0x4E00u:  // one
+        case 0x4E8Cu:  // two
+        case 0x4E09u:  // three
+        case 0x56DBu:  // four
+        case 0x4E94u:  // five
+        case 0x516Du:  // six
+        case 0x4E03u:  // seven
+        case 0x516Bu:  // eight
+        case 0x4E5Du:  // nine
+        case 0x5341u:  // ten
+        case 0x767Eu:  // hundred
+        case 0x5343u:  // thousand
+        case 0x4E07u:  // ten thousand
+        case 0x4E24u:  // two (liang)
             return true;
         default:
             return false;
@@ -41,10 +41,10 @@ bool IsNumeral(uint32_t cp) {
 }
 
 bool IsWs(uint32_t cp) {
-    return cp == ' ' || cp == '\t' || cp == 0x3000u;  // 全角空格
+    return cp == ' ' || cp == '\t' || cp == 0x3000u;  // Full-width space
 }
 
-// 消耗一段数字（阿拉伯或中文），至少 1 个；返回消耗字节数，失败 0。
+// Consume a run of digits (Arabic or Chinese), at least 1; returns bytes consumed, 0 on failure.
 size_t ConsumeNumerals(const uint8_t* data, size_t len, size_t i) {
     size_t start = i;
     size_t n_cp = 0;
@@ -76,15 +76,15 @@ size_t SkipWs(const uint8_t* data, size_t len, size_t i) {
 }
 
 bool IsChapterUnit(uint32_t cp) {
-    // 中文章节单位
+    // Chinese chapter units
     switch (cp) {
-        case 0x7AE0u:  // 章
-        case 0x56DEu:  // 回
-        case 0x8282u:  // 节
-        case 0x8BB2u:  // 讲
-        case 0x7BC7u:  // 篇
-        case 0x8BDDu:  // 话
-        case 0x96C6u:  // 集
+        case 0x7AE0u:  // zhang (chapter)
+        case 0x56DEu:  // hui (chapter)
+        case 0x8282u:  // jie (section)
+        case 0x8BB2u:  // jiang (lecture)
+        case 0x7BC7u:  // pian (part)
+        case 0x8BDDu:  // hua (episode)
+        case 0x96C6u:  // ji (episode)
             return true;
         default:
             return false;
@@ -92,15 +92,15 @@ bool IsChapterUnit(uint32_t cp) {
 }
 
 bool IsVolumeUnit(uint32_t cp) {
-    return cp == 0x5377u /*卷*/ || cp == 0x90E8u /*部*/;
+    return cp == 0x5377u /*juan (volume)*/ || cp == 0x90E8u /*bu (part)*/;
 }
 
-// ^第 <ws>? <num> <ws>? <章|回|…> ；成功返回前缀字节长，否则 0
+// ^di <ws>? <num> <ws>? <zhang|hui|...> ; returns prefix byte length on success, otherwise 0
 size_t DiNUnitPrefixLen(const uint8_t* data, size_t len) {
     size_t i = 0;
     uint32_t cp = 0;
     size_t n = Utf8Next(data + i, len - i, &cp);
-    if (n == 0 || cp != 0x7B2Cu) {  // 第
+    if (n == 0 || cp != 0x7B2Cu) {  // di (ordinal prefix)
         return 0;
     }
     i += n;
@@ -118,12 +118,12 @@ size_t DiNUnitPrefixLen(const uint8_t* data, size_t len) {
     return i + n;
 }
 
-// ^卷 <ws>? <num> ；成功返回前缀字节长，否则 0
+// ^juan <ws>? <num> ; returns prefix byte length on success, otherwise 0
 size_t JuanNPrefixLen(const uint8_t* data, size_t len) {
     size_t i = 0;
     uint32_t cp = 0;
     size_t n = Utf8Next(data + i, len - i, &cp);
-    if (n == 0 || cp != 0x5377u) {  // 卷
+    if (n == 0 || cp != 0x5377u) {  // juan (volume)
         return 0;
     }
     i += n;
@@ -197,7 +197,7 @@ static size_t EnglishHeadingPrefixLen(const uint8_t* data, size_t len) {
     return RomanHeadingPrefixLen(data, len);
 }
 
-// 序章/楔子/番外…（整词前缀，后可接短副标题）
+// Prologue/wedge/extra... (whole-word prefix, may be followed by a short subtitle)
 bool MatchSpecialHeading(const uint8_t* data, size_t len) {
     static const char* kWords[] = {
         "序章", "序言", "楔子", "引子", "引言", "前言", "绪论", "后记", "尾声", "终章",
@@ -229,7 +229,7 @@ bool MatchSpecialHeading(const uint8_t* data, size_t len) {
         if (n == 0) {
             return false;
         }
-        // 后接空白或常见分隔符
+        // Followed by whitespace or a common separator
         if (IsWs(cp) || cp == ':' || cp == 0xFF1Au /*：*/ || cp == '-' || cp == 0x2014u ||
             cp == 0x2013u) {
             return true;
@@ -269,7 +269,7 @@ bool MatchNumericShort(const uint8_t* data, size_t len) {
     uint32_t cp = 0;
     Utf8Next(data + i, len - i, &cp);
     if (cp == '(' || cp == 0xFF08u) {
-        // 兼容仅用编号加括号附注的章名，不接受括号数字列表。
+        // Accept chapter titles that use only a number plus a parenthesized note; parenthesized number lists are rejected.
         const size_t n = Utf8Next(data + i, len - i, &cp);
         uint32_t first = 0, last = 0;
         if (i + n >= len) return false;
@@ -278,12 +278,12 @@ bool MatchNumericShort(const uint8_t* data, size_t len) {
         while (j < len) j += Utf8Next(data + j, len - j, &last);
         return !IsAsciiDigit(first) && (last == ')' || last == 0xFF09u);
     }
-    // 数字章名必须跟文字，日期、时间、小数、列表标点及百分比均不匹配。
+    // Numeric chapter titles must be followed by text; dates, times, decimals, list punctuation and percentages do not match.
     return (cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z') ||
            (cp >= 0x3400u && cp <= 0x9FFFu) || (cp >= 0x20000u && cp <= 0x323AFu);
 }
 
-// 去掉首尾常见包裹符后的视图（不改原串，只调指针范围）
+// View after stripping common leading/trailing wrapper characters (original string unchanged, only the pointer range is adjusted)
 void StripWrap(const uint8_t*& data, size_t& len) {
     auto peel = [&](uint32_t open_cp, uint32_t close_cp) {
         if (len < 2) {
@@ -294,7 +294,7 @@ void StripWrap(const uint8_t*& data, size_t& len) {
         if (na == 0 || a != open_cp) {
             return;
         }
-        // 找最后码点
+        // Find the last code point
         size_t i = 0;
         size_t last = 0;
         size_t last_n = 0;
@@ -347,7 +347,7 @@ bool IsTxtChapterTitleLine(const char* utf8, size_t len) {
         } else if ((cp == ')' || cp == 0xFF09u) && parentheses > 0) {
             --parentheses;
         } else if (parentheses == 0) {
-            // 括号内可带作者附注；括号外的句末标点和分号视为正文特征。
+            // Author notes are allowed inside parentheses; sentence-final punctuation and semicolons outside parentheses are treated as body-text features.
             if (cp == 0x3002u || cp == ';' || cp == 0xFF1Bu) prose_punctuation = true;
             if (cp == '.' && i == n &&
                 ((previous >= 'A' && previous <= 'Z') || (previous >= 'a' && previous <= 'z'))) {
@@ -357,7 +357,7 @@ bool IsTxtChapterTitleLine(const char* utf8, size_t len) {
         previous = cp;
     }
 
-    // 明确序数允许标题标点及网页实体；紧接序数的语法成分视为正文引用。
+    // Explicit ordinals allow title punctuation and HTML entities; grammatical elements directly after the ordinal are treated as body-text references.
     const size_t ordinal = DiNUnitPrefixLen(data, n);
     if (ordinal > 0) {
         uint32_t next = 0;
@@ -378,7 +378,7 @@ bool IsTxtChapterTitleLine(const char* utf8, size_t len) {
     if (MatchSpecialHeading(data, n)) {
         return true;
     }
-    // 数字短章名（如「1清和宫上」）
+    // Short numeric chapter title (e.g. "1 Qinghe Palace, Part 1")
     if (MatchNumericShort(data, n)) {
         return true;
     }

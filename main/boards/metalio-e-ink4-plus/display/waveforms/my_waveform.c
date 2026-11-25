@@ -1,5 +1,5 @@
 /**
- * @brief MY_WAVEFORM：均衡完整波形与快速裁剪波形
+ * @brief MY_WAVEFORM: balanced full waveforms and fast trimmed waveforms
  */
 
 #include "my_waveform.h"
@@ -41,7 +41,7 @@ static inline int lut_get(const uint8_t (*data)[16][4], int f, int to, int from)
     return (data[f][to][from / 4] >> (6 - 2 * (from % 4))) & 3;
 }
 
-// 源 DU 只认目标 0/15；中间灰 50/50，暗→黑、亮→白
+// Source DU only recognizes targets 0/15; mid grays split 50/50, dark → black, light → white
 static uint8_t s_du_data[MY_FULL_DU_FRAMES][16][4];
 static const EpdWaveformPhases s_du_phases = {
     .phases = MY_FULL_DU_FRAMES,
@@ -68,13 +68,13 @@ static void complete_du_build(void) {
             }
         }
     }
-    // 在末尾四相为黑→黑补黑，不增加总相数。
+    // Add black for black→black in the last four phases, without increasing the total phase count.
     for (int f = MY_FULL_DU_FRAMES - 4; f < MY_FULL_DU_FRAMES; ++f) {
         lut_or(s_du_data, f, 0, 0, 1);
     }
 }
 
-// 白底 15→15 源表全保持：挂在已有往白推的一相上再推 1 帧
+// White background 15→15 is all hold in the source table: piggyback one extra frame on an existing white-push phase
 static void gl16_white_tick(uint8_t (*data)[16][4], int frames) {
     int tick = -1;
     for (int f = frames - 1; f >= 0; f--) {
@@ -200,7 +200,7 @@ static const EpdWaveform s_gray8_waveform = {
 };
 const EpdWaveform* my_waveform_gray8(void) { return &s_gray8_waveform; }
 
-// 黑白转换推黑七相、推白八相；黑→黑在末尾四相补黑，其余同色保持。
+// Black/white transitions push black for seven phases and white for eight; black→black adds black in the last four phases, other same-color pixels hold.
 static uint8_t s_short_du_data[8][16][4];
 static const EpdWaveformPhases s_short_du_phases = {
     .phases=8, .phase_times=NULL, .luts=(const uint8_t*)s_short_du_data,
@@ -253,7 +253,7 @@ static const EpdWaveform s_reveal_short_waveform = {
 };
 const EpdWaveform* my_waveform_wipe_reveal_short(void) { return s_reveal_short_data ? &s_reveal_short_waveform : NULL; }
 const EpdWaveform* my_waveform_wipe_gl(int profile) {
-    enum { PROFILE_COUNT = 3 }; // 清晰、均衡、快速
+    enum { PROFILE_COUNT = 3 }; // Sharp, balanced, fast
     static uint8_t (*data[PROFILE_COUNT])[16][4];
     static EpdWaveformPhases phases[PROFILE_COUNT];
     static const EpdWaveformPhases* ranges[PROFILE_COUNT];

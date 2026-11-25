@@ -161,14 +161,14 @@ int esp_elf_relocate(esp_elf_t *elf, const uint8_t *pbuf, size_t size);
 int esp_elf_relocate_source(esp_elf_t *elf, const elf_source_t *src);
 
 /**
- * @brief 执行重定位后的 ELF 入口并保留返回结果。
+ * @brief Execute the relocated ELF entry and keep its return value.
  *
  * @param elf  - ELF object pointer
  * @param opt  - Request options
  * @param argc - Arguments number
  * @param argv - Arguments value array
  *
- * @return 入口返回值；对象或入口无效时返回 -EINVAL。
+ * @return Entry return value; -EINVAL if the object or entry is invalid.
  */
 int esp_elf_request(esp_elf_t *elf, int opt, int argc, char *argv[]);
 

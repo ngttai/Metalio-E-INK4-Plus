@@ -1,6 +1,6 @@
 /**
  * @file metalio_vibe.cc
- * @brief 震动马达：TCA P0.3，强度 0–3（软 PWM），短震 / 连续
+ * @brief Vibration motor: TCA P0.3, strength 0-3 (soft PWM), short buzz / continuous
  */
 
 #include "metalio_vibe.h"

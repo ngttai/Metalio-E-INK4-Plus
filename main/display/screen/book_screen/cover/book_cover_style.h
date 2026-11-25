@@ -2,5 +2,5 @@
 
 #include <lvgl.h>
 
-/** @brief 统一封面外框样式 */
+/** @brief Unified cover frame style */
 void StyleBookCoverFrame(lv_obj_t* obj);

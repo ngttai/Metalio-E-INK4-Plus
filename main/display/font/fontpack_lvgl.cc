@@ -22,13 +22,13 @@ constexpr const char* TAG = "fontpack_lv";
 
 struct FontpackLvFont {
     lv_font_t lv{};
-    lv_font_t sd{}; // 与主字库同规格的 SD 回退字体
+    lv_font_t sd{}; // SD fallback font with the same spec as the main font library
     uint16_t size = 0;
     uint16_t bpp = 0;
     bool inited = false;
 };
 
-// UI 30@2（397=25@2，字库取最近档）+ 百问AI 30@4 + Math 18/28/36@2
+// UI 30@2 (397=25@2, library picks nearest level) + Baiwen AI 30@4 + Math 18/28/36@2
 constexpr int kMaxFonts = 12;
 FontpackLvFont s_fonts[kMaxFonts];
 std::mutex s_fonts_mutex;
@@ -38,10 +38,10 @@ bool s_flash_ok = false;
 using font_bitmap_expand::UnpackToA8;
 
 struct SdGlyphCacheEntry {
-    uint64_t key; // 字符、字号和灰度组合
-    TickType_t loaded; // 缓存有效期起点
-    int result; // 成功或正常缺字
-    GlyphData glyph; // 单字位图，不向 LVGL 暴露缓存地址
+    uint64_t key; // Character, size and grayscale combination
+    TickType_t loaded; // Start of cache validity period
+    int result; // Success or normal missing glyph
+    GlyphData glyph; // Single glyph bitmap; cache address not exposed to LVGL
 };
 
 static bool GetSdGlyph(uint32_t letter, uint16_t size, uint16_t bpp, GlyphData* glyph) {
@@ -78,7 +78,7 @@ static bool GetSdGlyph(uint32_t letter, uint16_t size, uint16_t bpp, GlyphData* 
     }
     const int err = font_loader_read_sd(SD_PATH_FONT_EXT, letter, size, bpp, glyph);
     if (err != FONT_LOADER_OK && err != FONT_LOADER_ERR_NOT_FOUND) {
-        // 缺少可选文件保持静默；损坏及 I/O 原因已在读取层记录，延后重试避免刷屏。
+        // Missing optional files stay silent; corruption and I/O causes are logged at the read layer, retry is delayed to avoid log flooding.
         retry = true;
         retry_at = now;
         last_error = err;
@@ -142,7 +142,7 @@ bool GetGlyphDscCb(const lv_font_t* font, lv_font_glyph_dsc_t* dsc_out, uint32_t
     }
     dsc_out->adv_w = g.advance;
     if (letter == ' ' || letter == '\t') {
-        // 空格可能无位图，仍要有步进
+        // Space may have no bitmap but still needs an advance
         if (dsc_out->adv_w == 0) {
             dsc_out->adv_w = f->size / 3;
         }
@@ -154,7 +154,7 @@ bool GetGlyphDscCb(const lv_font_t* font, lv_font_glyph_dsc_t* dsc_out, uint32_t
     dsc_out->stride = 0;
     dsc_out->format = FormatForBpp(f->bpp);
     dsc_out->is_placeholder = 0;
-    dsc_out->gid.index = letter;  // 位图回调按同一字符查询 Flash 或 SD 缓存
+    dsc_out->gid.index = letter;  // Bitmap callback queries Flash or SD cache for the same character
     return true;
 }
 
@@ -200,18 +200,18 @@ const void* GetGlyphBitmapCb(lv_font_glyph_dsc_t* g_dsc, lv_draw_buf_t* draw_buf
 }
 
 void EstimateMetrics(FontpackLvFont* f) {
-    // 用若干典型字估算行高 / 基线
+    // Estimate line height / baseline from several typical glyphs
     int16_t max_ascent = 0;
     int16_t max_descent = 0;
-    const uint32_t probes[] = {0x0048u, 0x0067u, 0x4F60u, 0x56FDu, 0x0041u, 0x0079u};  // H g 你 国 A y
+    const uint32_t probes[] = {0x0048u, 0x0067u, 0x4F60u, 0x56FDu, 0x0041u, 0x0079u};  // H, g, two CJK sample glyphs, A, y
     for (uint32_t cp : probes) {
         GlyphInfo g{};
         if (!get_glyph(cp, f->size, f->bpp, &g) || g.height == 0) {
             continue;
         }
-        // y_offset = bitmap_top - height → 顶相对基线 = y_offset + height
+        // y_offset = bitmap_top - height -> top relative to baseline = y_offset + height
         const int16_t top = static_cast<int16_t>(g.y_offset + g.height);
-        const int16_t bottom = g.y_offset;  // 盒底相对基线（常 ≤0）
+        const int16_t bottom = g.y_offset;  // Box bottom relative to baseline (usually <= 0)
         if (top > max_ascent) {
             max_ascent = top;
         }
@@ -255,7 +255,7 @@ FontpackLvFont* FindOrCreate(uint16_t size, uint16_t bpp) {
     slot->lv.release_glyph = nullptr;
     slot->lv.subpx = LV_FONT_SUBPX_NONE;
     slot->lv.kerning = LV_FONT_KERNING_NONE;
-    slot->lv.static_bitmap = 1;  // mmap 指针稳定
+    slot->lv.static_bitmap = 1;  // mmap pointer is stable
     slot->lv.underline_position = -1;
     slot->lv.underline_thickness = 1;
     slot->lv.dsc = slot;
@@ -295,8 +295,8 @@ void FontpackMmapTask(void* arg) {
 }  // namespace
 
 bool fontpack_lv_ensure_ready(void) {
-    // LVGL worker 栈在 PSRAM；esp_partition_mmap 冻结 cache 时要求当前栈在内部 DRAM。
-    // 因此 mmap 一律丢到短命内部栈任务里做。
+    // LVGL worker stack is in PSRAM; esp_partition_mmap freezes cache and requires the current stack in internal DRAM.
+    // So mmap is always done in a short-lived internal-stack task.
     static SemaphoreHandle_t s_lock = nullptr;
     if (s_lock == nullptr) {
         s_lock = xSemaphoreCreateMutex();
@@ -322,7 +322,7 @@ bool fontpack_lv_ensure_ready(void) {
         return false;
     }
 
-    // xTaskCreate 默认栈在内部 RAM（非 PSRAM）
+    // xTaskCreate default stack is in internal RAM (not PSRAM)
     const BaseType_t created =
         xTaskCreate(FontpackMmapTask, "fp_mmap", 4096, &job, tskIDLE_PRIORITY + 5, nullptr);
     if (created != pdPASS) {
@@ -354,9 +354,9 @@ const lv_font_t* fontpack_lv_font_get(uint16_t size, uint16_t bpp) {
     if (!fontpack_lv_ensure_ready()) {
         return nullptr;
     }
-    // 冒烟：确认该规格在包内
+    // Smoke test: confirm this spec is in the pack
     GlyphInfo g{};
-    if (!get_glyph(0x4E2Du /* 中 */, size, bpp, &g) && !get_glyph(0x0041u /* A */, size, bpp, &g)) {
+    if (!get_glyph(0x4E2Du /* CJK sample glyph */, size, bpp, &g) && !get_glyph(0x0041u /* A */, size, bpp, &g)) {
         ESP_LOGW(TAG, "no glyphs for size=%u bpp=%u", size, bpp);
         return nullptr;
     }
@@ -375,7 +375,7 @@ uint16_t fontpack_lv_font_bpp(const lv_font_t* font) {
         return 0;
     }
     std::lock_guard<std::mutex> lock(s_fonts_mutex);
-    // dsc 指向 FontpackLvFont（lv 为首成员）
+    // dsc points to FontpackLvFont (lv is the first member)
     for (int i = 0; i < kMaxFonts; ++i) {
         if (s_fonts[i].inited && (&s_fonts[i].lv == font || &s_fonts[i].sd == font)) {
             return s_fonts[i].bpp;

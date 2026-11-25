@@ -10,34 +10,34 @@ namespace {
 #include "stb_jpeg_core.h"
 
 struct Progressive {
-    stbi__jpeg decoder; // 上游熵解码与 IDCT 状态
-    stbi__context input; // 有界压缩输入读取状态
-    DecodeContext* context; // 当前请求
-    uint32_t position; // 输入游标
-    uint32_t base[4]; // 各分量系数在 SD 工作文件中的偏移
-    uint8_t levels[4][64]; // 各频谱系数已完成的精度，255 表示尚无扫描
-    short block[64]; // 当前系数块
-    uint8_t tile[64]; // 当前灰度块
-    uint32_t scans; // 已完成扫描数
-    uint64_t ac_spectral_mask; // 当前扫描频谱对应的自然顺序显著性位
-    uint32_t block_checks; // 每 32 个系数块检查取消，输入和换页仍独立检查
-    alignas(8) uint8_t pages[3 * 8192 + 32768]; // 三个显著性位图页及一个亮度系数页，均位于 PSRAM
-    uint32_t page[4]; // 当前缓存页的字节偏移
-    uint32_t work_size[4]; // 各存储区已初始化的末尾
-    bool dirty[4]; // 当前页有未落盘写入
-    uint32_t raw_base; // 紧排亮度系数区起点
-    uint16_t target_w, target_h; // 最终目标尺寸
-    uint16_t selected_w, selected_h; // 参与输出的亮度块网格
-    bool banded; // 当前请求使用扫描游标与 MCU 行条带
-    bool output_begun; // 输出布局已建立
-    unsigned band_first, band_end; // 当前条带的 MCU 行范围
-    uint8_t* band_data; // 工作缓存中位于扫描快照之后的条带
-    size_t band_capacity; // 条带可用字节数
-    uint32_t band_base[4]; // 各区域在条带中的字节偏移
-    uint32_t band_start[4]; // 各区域对应的全局工作偏移
-    uint32_t band_length[4]; // 各区域当前条带长度
-    stbi__uint16 final_quantization[4][64]; // 完整标记流解析后的反量化表
-    int final_transform; // 完整标记流解析后的颜色变换
+    stbi__jpeg decoder; // Upstream entropy decoding and IDCT state
+    stbi__context input; // Bounded compressed-input read state
+    DecodeContext* context; // Current request
+    uint32_t position; // Input cursor
+    uint32_t base[4]; // Offset of each component's coefficients in the SD work file
+    uint8_t levels[4][64]; // Completed precision of each spectral coefficient; 255 means no scan yet
+    short block[64]; // Current coefficient block
+    uint8_t tile[64]; // Current grayscale block
+    uint32_t scans; // Number of completed scans
+    uint64_t ac_spectral_mask; // Natural-order significance bits for the current scan's spectrum
+    uint32_t block_checks; // Check for cancel every 32 coefficient blocks; input and page swaps are still checked separately
+    alignas(8) uint8_t pages[3 * 8192 + 32768]; // Three significance bitmap pages and one luma coefficient page, all in PSRAM
+    uint32_t page[4]; // Byte offset of the currently cached page
+    uint32_t work_size[4]; // Initialized end of each storage region
+    bool dirty[4]; // Current page has writes not yet flushed to disk
+    uint32_t raw_base; // Start of the packed luma coefficient region
+    uint16_t target_w, target_h; // Final target size
+    uint16_t selected_w, selected_h; // Grid of luma blocks contributing to the output
+    bool banded; // Current request uses scan cursors and MCU row strips
+    bool output_begun; // Output layout has been set up
+    unsigned band_first, band_end; // MCU row range of the current strip
+    uint8_t* band_data; // Strip in the work cache located after the scan snapshots
+    size_t band_capacity; // Usable bytes in the strip
+    uint32_t band_base[4]; // Byte offset of each region within the strip
+    uint32_t band_start[4]; // Global work offset corresponding to each region
+    uint32_t band_length[4]; // Current strip length of each region
+    stbi__uint16 final_quantization[4][64]; // Dequantization tables after parsing the full marker stream
+    int final_transform; // Color transform after parsing the full marker stream
 };
 
 #include "progressive_entropy.h"
@@ -84,7 +84,7 @@ short* Coefficients(Progressive& state, unsigned component, uint32_t offset) {
     if (page != state.page[component]) {
         if (!Flush(state, component)) return nullptr;
         std::memset(PageData(state, component), 0, size);
-        // 非交错扫描可能跳过尚未写入的页，显式补零避免依赖文件扩展内容。
+        // Non-interleaved scans may skip pages not yet written; zero-fill explicitly instead of relying on file extension contents.
         while (state.work_size[component] < page) {
             if (!StorePage(state, component, state.work_size[component])) return nullptr;
             state.work_size[component] += size;
@@ -230,7 +230,7 @@ bool SelectedOffset(const Progressive& state, unsigned x, unsigned y, uint32_t& 
     const unsigned rows = (state.input.img_y + 7) / 8;
     if (x >= columns || y >= rows) return false;
     const unsigned sx = x, sy = y;
-    // 保持 MCU 内顺序，避免交错 DC 在相邻亮度行之间逐块换页。
+    // Keep in-MCU order so interleaved DC does not swap pages block by block between adjacent luma rows.
     if (plane.h == 1 && plane.v == 1) {
         offset = state.raw_base + (sy * state.selected_w + sx) * sizeof(state.block);
         return true;
@@ -248,7 +248,7 @@ bool Block(Progressive& state, int component, unsigned x, unsigned y) {
     auto& decoder = state.decoder;
     auto& plane = decoder.img_comp[component];
     if ((state.block_checks++ & 31) == 0 && state.context->Cancelled()) return false;
-    // 首次 AC 的延续 EOBRUN 不访问或修改任何系数，重启检查仍由扫描层执行。
+    // A continuing EOBRUN of the first AC scan does not access or modify any coefficients; restart checks are still done by the scan layer.
     if (decoder.spec_start != 0 && decoder.succ_high == 0 && decoder.eob_run > 0) {
         --decoder.eob_run;
         return state.context->error == ImageDecodeError::kNone;
@@ -387,7 +387,7 @@ bool Finish(Progressive& state) {
             const short* coefficients = Coefficients(state, 3, offset);
             if (!coefficients) return false;
             RenderBlock(state, coefficients, decoder.dequant[plane.tq]);
-            // 与原 stb 路径一致：完整 8×8 IDCT 后按原图坐标作最近邻采样。
+            // Same as the original stb path: full 8x8 IDCT, then nearest-neighbor sampling in source-image coordinates.
             uint8_t line[8];
             for (unsigned dy = top; dy < bottom; ++dy) {
                 const unsigned sy = dy * source_h / target_h - y * 8;
@@ -400,24 +400,24 @@ bool Finish(Progressive& state) {
     return true;
 }
 
-constexpr unsigned kScanLimit = 64; // 扫描快照上限，超出时沿用分页策略
+constexpr unsigned kScanLimit = 64; // Scan snapshot limit; beyond it, fall back to the paging strategy
 
 struct ScanCursor {
-    stbi__jpeg decoder; // 该扫描的表、预测器、位缓冲及重启状态
-    uint32_t position; // 下一次输入应消费的压缩字节位置
-    uint32_t end_position; // 索引阶段记录的扫描结束标记之后的位置
-    unsigned sequence; // 下一重启标记序号
-    unsigned end_marker; // 索引阶段记录的后继标记
+    stbi__jpeg decoder; // Tables, predictors, bit buffer and restart state of this scan
+    uint32_t position; // Compressed byte position the next input should consume
+    uint32_t end_position; // Position after the scan end marker recorded during indexing
+    unsigned sequence; // Next restart marker number
+    unsigned end_marker; // Following marker recorded during indexing
 };
 
 enum class BandResult {
-    kDone, // 条带解码完成
-    kFallback, // 工作缓存不足，改用分页策略
-    kFailed, // 输入、取消或文件操作失败
+    kDone, // Strip decode finished
+    kFallback, // Work cache insufficient, switch to the paging strategy
+    kFailed, // Input, cancel or file operation failed
 };
 
 uint32_t InputPosition(const Progressive& state) {
-    // EOF 回填的占位字节不属于输入流。
+    // Placeholder bytes padded at EOF are not part of the input stream.
     return state.position - (state.input.read_from_callbacks
         ? static_cast<uint32_t>(state.input.img_buffer_end - state.input.img_buffer) : 0);
 }
@@ -472,7 +472,7 @@ BandResult IndexScans(Progressive& state, unsigned& count) {
                 return BandResult::kFailed;
             }
             if (!framed || !stbi__process_scan_header(&decoder) || !ValidateScan(state)) return BandResult::kFailed;
-            // 扫描数量及单行条带超出缓存时保留既有分页能力。
+            // When the scan count or a single-row strip exceeds the cache, keep the existing paging capability.
             if (!context.work_cache || count >= kScanLimit ||
                 (count + 1) * sizeof(ScanCursor) >= context.work_cache_size) return BandResult::kFallback;
             auto& cursor = reinterpret_cast<ScanCursor*>(context.work_cache)[count];

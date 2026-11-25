@@ -188,7 +188,7 @@ void Blend(lv_draw_task_t* task,const lv_draw_sw_blend_dsc_t* dsc) {
                     lum=lv_color_luminance(dsc->color);alpha=input[i];break;
                 default: LV_LOG_WARN("Unsupported L8 source format"); break;
             }
-            // 图片只转换本次绘制源像素，原图、透明度和蒙版保持不变。
+            // Image converts only the source pixels for this draw; original image, opacity and mask stay unchanged.
             row[x*2]=darken ? reader::DarkenImagePixel(lum) : (lum>16 ? 255 : 0);
             row[x*2+1]=darken ? alpha : (alpha>127 ? 255 : 0);
         }
@@ -236,7 +236,7 @@ bool EpdVisibleContentNeedsGray(lv_display_t* display) {
 bool EpdContentBlendInit() {
     lv_draw_sw_custom_blend_handler_t handler{LV_COLOR_FORMAT_L8,Blend};
     if(!lv_draw_sw_register_blend_handler(&handler)) return false;
-    // 圆角的上下边带使用 ARGB 图层，图片在入层时应用同一色调，合成时不再压暗。
+    // Top/bottom bands of rounded corners use an ARGB layer; the image gets the same tint when entering the layer and is not darkened again at composite.
     handler.dest_cf=LV_COLOR_FORMAT_ARGB8888;
     return lv_draw_sw_register_blend_handler(&handler);
 }

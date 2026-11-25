@@ -9,12 +9,12 @@
 extern "C" {
 #endif
 
-/** epdfont v1 — SD 卡轻量位图字体（索引常驻，位图按需/按页加载）。 */
+/** epdfont v1 - lightweight SD card bitmap font (index resident, bitmaps loaded on demand/per page). */
 
 #define EPDFONT_MAGIC "EPDFONT\0"
 #define EPDFONT_VERSION 1
 
-/** header.flags 低 4 位为 bpp（1 或 2）。 */
+/** Low 4 bits of header.flags are bpp (1 or 2). */
 #define EPDFONT_FLAG_BPP_MASK 0x000F
 
 #pragma pack(push, 1)
@@ -40,7 +40,7 @@ typedef struct {
     uint32_t glyph_index;
 } epdfont_interval_t;
 
-/** adv_w / ofs 均为像素（非 LVGL 8.4 定点）。 */
+/** adv_w / ofs are both in pixels (not LVGL 8.4 fixed point). */
 typedef struct {
     uint8_t width;
     uint8_t height;
@@ -56,26 +56,26 @@ typedef struct {
 typedef struct epdfont_t epdfont_t;
 
 /**
- * 打开 SD 上的 .ef（POSIX 路径，如 /sdcard/metalio/e-ink/fonts/misans_25.ef）。
- * 成功时返回句柄；失败返回 NULL。
+ * Open a .ef on SD (POSIX path, e.g. /sdcard/metalio/e-ink/fonts/misans_25.ef).
+ * Returns a handle on success; NULL on failure.
  */
 epdfont_t* epdfont_open(const char* path);
 
 void epdfont_close(epdfont_t* font);
 
-/** 对接 LVGL 的字体对象（生命周期与 epdfont_t 相同）。 */
+/** LVGL font object (same lifetime as epdfont_t). */
 const lv_font_t* epdfont_get_lv_font(const epdfont_t* font);
 
 uint8_t epdfont_get_bpp(const epdfont_t* font);
 uint32_t epdfont_glyph_count(const epdfont_t* font);
 
 /**
- * 渲染前预热：从 UTF-8 文本收集码点，批量顺序读入页缓存。
- * 翻页时调用可避免绘制过程中随机 SD seek。
+ * Pre-render warmup: collect code points from UTF-8 text and read them into the page cache sequentially in batch.
+ * Calling on page turn avoids random SD seeks during drawing.
  */
 bool epdfont_prewarm_utf8(epdfont_t* font, const char* utf8, size_t len);
 
-/** 清空页缓存（保留 metrics；下一次 prewarm 重建位图）。 */
+/** Clear the page cache (keeps metrics; next prewarm rebuilds bitmaps). */
 void epdfont_clear_page_cache(epdfont_t* font);
 
 #ifdef __cplusplus

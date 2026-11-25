@@ -45,7 +45,7 @@ bool AudioService::StartOpusCapture(std::function<bool(const uint8_t*, size_t, s
 void AudioService::StopOpusCapture() {
     xEventGroupClearBits(event_group_, AS_EVENT_OPUS_CAPTURE_RUNNING);
     audio_queue_cv_.notify_all();
-    // 先封闭输入，再排空编码队列；停止期间仍交付已采集的尾帧。
+    // Seal input first, then drain the encode queue; tail frames already captured are still delivered during stop.
     std::lock_guard<std::mutex> feed_lock(capture_feed_mutex_);
     if (capture_processor_) {
         capture_processor_->Stop();

@@ -6,26 +6,26 @@
 
 #include "ui_scale.h"
 
-constexpr int64_t kFontSuppressRowClickUs = 1200000;  // 设置卡刷行更慢，松手假点击窗更宽
-// 源值对齐 397 book_screen；经 UiSx/UiSy 同比例到 470
-constexpr lv_coord_t kTocCoverW = UiSx(194);  // 目录页封面（约原 216×0.9）
+constexpr int64_t kFontSuppressRowClickUs = 1200000;  // Settings card refreshes rows more slowly, so the spurious click window on release is wider
+// Source values aligned with 397 book_screen; scaled proportionally to 470 via UiSx/UiSy
+constexpr lv_coord_t kTocCoverW = UiSx(194);  // TOC page cover (about original 216x0.9)
 constexpr lv_coord_t kTocCoverH = UiSy(259);
-constexpr lv_coord_t kTocHeadGap = UiSy(16);  // 封面与书名间距
-constexpr lv_coord_t kTocRowH = UiSy(44);     // 目录章行（底部分隔线）
-constexpr lv_coord_t kTocRowGap = UiSy(6);    // 字号列表行距；目录列表用底线不用此值
+constexpr lv_coord_t kTocHeadGap = UiSy(16);  // Spacing between cover and title
+constexpr lv_coord_t kTocRowH = UiSy(44);     // TOC chapter row (bottom divider)
+constexpr lv_coord_t kTocRowGap = UiSy(6);    // Font size list row spacing; TOC list uses a bottom line instead of this value
 constexpr lv_coord_t kTocRowPad = UiSx(6);
-constexpr lv_coord_t kTocHeadListGap = UiSy(12); // 书头与章节列表间距
-constexpr lv_coord_t kTocBelowStatus = UiSy(12); // 封面与顶栏之间留白
-constexpr lv_coord_t kTocLineThin = 2;     // 章间分隔线（≥2px 减轻 DU 残影）
-constexpr lv_coord_t kTocLineCur = UiSy(3);      // 当前章上下分隔线
-constexpr lv_coord_t kSheetSidePad = UiSx(12);      // 悬浮设置卡片左右边距
+constexpr lv_coord_t kTocHeadListGap = UiSy(12); // Spacing between book header and chapter list
+constexpr lv_coord_t kTocBelowStatus = UiSy(12); // Gap between cover and top bar
+constexpr lv_coord_t kTocLineThin = 2;     // Divider between chapters (>=2px reduces DU ghosting)
+constexpr lv_coord_t kTocLineCur = UiSy(3);      // Top and bottom dividers of the current chapter
+constexpr lv_coord_t kSheetSidePad = UiSx(12);      // Left/right margins of the floating settings card
 constexpr lv_coord_t kSheetInnerPad = UiSx(12);
 constexpr lv_coord_t kSheetGap = UiSy(10);
 constexpr lv_coord_t kSheetIconBtn = UiSy(36);
 constexpr lv_coord_t kSheetRadius = UiSx(16);
-constexpr lv_coord_t kSheetBorderW = UiSx(2);       // 卡片描边（加粗）
-constexpr lv_coord_t kFontListRowH = UiSy(44);     // 与目录行高一致，列表总高固定
-constexpr lv_coord_t kSettingsOptsRowH = UiSy(48); // 设置卡选项行高
+constexpr lv_coord_t kSheetBorderW = UiSx(2);       // Card border (thickened)
+constexpr lv_coord_t kFontListRowH = UiSy(44);     // Same as TOC row height; total list height fixed
+constexpr lv_coord_t kSettingsOptsRowH = UiSy(48); // Settings card option row height
 constexpr lv_coord_t kSegPad = UiSx(2);
 constexpr lv_coord_t kSegBtnH = UiSy(32);
 constexpr lv_coord_t kSegBtnW = UiSx(68);
@@ -38,23 +38,23 @@ constexpr int kTtfConvertSizeMin = 20;
 constexpr int kTtfConvertSizeMax = 80;
 constexpr int kTtfConvertSizeDefault = 40;
 
-/** @brief 沉浸阅读：默认藏顶栏，正文占满状态栏区域 */
+/** @brief Immersive reading: hide the top bar by default; body fills the status bar area */
 void SetReadStatusVisible(bool visible);
-/** @brief 状态栏中央（时钟位）：有文案则显示，nullptr/空则藏起 */
+/** @brief Status bar center (clock position): show if text present, hide on nullptr/empty */
 void SetReadStatusCenterTitle(const char* title);
-/** @brief 显示/隐藏排版设置卡 */
+/** @brief Show/hide the layout settings card */
 void SetReadSettingsSheetVisible(bool visible);
-/** @brief 设置卡片打开时点正文只收起，不走分区动作 */
+/** @brief While the settings card is open, tapping the body only closes it, without zone actions */
 void HideReadChrome();
-/** @brief 显示排版设置卡 */
+/** @brief Show the layout settings card */
 void ShowReadSettingsSheet(bool default_duration = true);
-/** @brief 打开目录页 */
+/** @brief Open the TOC page */
 void OpenReadToc();
-/** @brief 直接打开书签 / 字体 / 阅读设置面板 */
+/** @brief Directly open the bookmark / font / reading settings panel */
 void OpenReadBookmarks();
 void OpenReadFontSettings();
 void OpenReadSettings();
-/** @brief 异步隐藏阅读顶栏/设置等 chrome */
+/** @brief Asynchronously hide reading chrome such as top bar/settings */
 void AsyncHideReadChrome(void* user_data);
-/** @brief BOOT 短按：正文弹出/收起悬浮排版卡片（须 LVGL 任务，禁止 touch_feed 同步改树）。 */
+/** @brief BOOT short press: show/hide the floating layout card over the body (must be on the LVGL task; touch_feed must not modify the tree synchronously). */
 void ToggleReadSettingsSheetAsync(void* user_data);

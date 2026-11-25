@@ -10,37 +10,37 @@
 namespace reader {
 
 /**
- * @brief 解码图片为 L8；max_w、max_h 均为 0 时保留原始尺寸，支持取消回调
- * @param error 可选错误码输出，成功时为 kNone
+ * @brief Decode an image to L8; keeps original size when max_w and max_h are both 0; supports cancel callback
+ * @param error Optional error code output, kNone on success
  */
 bool DecodeImageToL8(const uint8_t* data, size_t len, int max_w, int max_h, RasterImage& out,
                      ImageDecodeCancelled cancelled = nullptr, void* context = nullptr,
                      ImageDecodeError* error = nullptr);
 
 /**
- * @brief 从文件解码为 L8；max_w、max_h 均为 0 时保留原始尺寸，支持取消回调
- * @param error 可选错误码输出，成功时为 kNone
+ * @brief Decode from a file to L8; keeps original size when max_w and max_h are both 0; supports cancel callback
+ * @param error Optional error code output, kNone on success
  */
 bool DecodeImageFileToL8(const char* path, int max_w, int max_h, RasterImage& out,
                      ImageDecodeCancelled cancelled = nullptr, void* context = nullptr,
                      ImageDecodeError* error = nullptr);
 
-/** @brief 等比缩小图片并保留文件透明度；不放大小图，不去除白底。 */
+/** @brief Scale down an image proportionally, keeping the file's alpha; never upscales small images, does not remove white background. */
 bool DecodeImageFileOverlay(const char* path, int max_w, int max_h, RasterImage& out,
                            std::vector<uint8_t>& alpha, ImageDecodeCancelled cancelled = nullptr,
                            void* context = nullptr, ImageDecodeError* error = nullptr);
 
-/** @brief 窥探旧 A2I1 缓冲宽高；失败返回 false */
+/** @brief Peek the width/height of an old A2I1 buffer; returns false on failure */
 bool PeekA2i1Size(const uint8_t* data, size_t len, int* w, int* h);
 
-/** @brief 将已有 L8 缩小贴入 max 框（不放大）；src/out 可同对象 */
+/** @brief Scale an existing L8 down to fit the max box (no upscaling); src/out may be the same object */
 bool ScaleRasterToFit(const RasterImage& src, int max_w, int max_h, RasterImage& out);
 
-// A2I1 文件/缓冲校验（与 tools/a2i1、a2ui 布局一致）。
+// A2I1 file/buffer validation (consistent with the tools/a2i1, a2ui layout).
 bool ValidateA2i1Bytes(const uint8_t* data, size_t len);
 
-// 原子写文件：path.tmp → fflush → unlink(path) → rename；写失败清 .tmp；
-// rename 失败保留 .tmp（勿删），便于调用方回退读取。
+// Atomic file write: path.tmp -> fflush -> unlink(path) -> rename; on write failure clear .tmp;
+// on rename failure keep .tmp (do not delete), so the caller can fall back to reading it.
 bool WriteFileAtomic(const char* path, const uint8_t* data, size_t len);
 
 // Gray content envelope, compatible with the existing A2UI A2L8 payload.

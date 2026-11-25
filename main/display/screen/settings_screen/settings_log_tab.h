@@ -2,7 +2,7 @@
 
 #include "lvgl.h"
 
-/** @brief 构建设置→日志页（开关 + 上传入口） */
+/** @brief Build Settings -> Log page (switch + upload entry) */
 void SettingsLogTab_Build(lv_obj_t* page);
-/** @brief 重置日志页；若在上传则中断并拆全屏进度 */
+/** @brief Reset the Log page; if uploading, abort and tear down the full-screen progress */
 void SettingsLogTab_Reset();

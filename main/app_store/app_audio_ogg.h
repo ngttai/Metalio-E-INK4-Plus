@@ -9,7 +9,7 @@
 
 class AppAudioOggReader {
 public:
-    using Read = bool (*)(void*, uint64_t, void*, size_t); // 有界随机读取，不保留目标缓冲
+    using Read = bool (*)(void*, uint64_t, void*, size_t); // Bounded random read; does not retain the target buffer
 
     int Open(Read read, void* context, uint64_t size, uint64_t known_duration = 0) {
         read_ = read;
@@ -144,7 +144,7 @@ private:
     }
 
     int FindDuration() {
-        // Ogg 页最大 65307 字节；只检查文件尾部，不扫描整首音乐。
+        // Max Ogg page is 65307 bytes; only the file tail is checked, the whole track is not scanned.
         const uint64_t start = size_ > 65307 ? size_ - 65307 : 0;
         std::array<uint8_t, 515> chunk;
         for (uint64_t offset = start; offset + 4 <= size_;) {
@@ -170,21 +170,21 @@ private:
         return XZ_APP_ERR_INVALID;
     }
 
-    Read read_ = nullptr; // 宿主读取函数，不引用 ELF 代码
-    void* context_ = nullptr; // 宿主文件上下文
-    uint64_t size_ = 0; // 音频区域字节数
-    uint64_t offset_ = 0; // 下一页起始位置
-    uint64_t body_ = 0; // 当前页下一段的位置
-    uint64_t final_granule_ = UINT64_MAX; // 已读 EOS 页的 48kHz 结束采样位置
-    uint64_t duration_48k_ = 0; // 扣除 pre-skip 后的有效采样数
-    uint32_t sequence_ = 0; // 下一页序号
-    uint32_t serial_ = 0; // 当前逻辑流编号
-    uint16_t pre_skip_ = 0; // Opus 头声明的 48kHz 起始裁剪量
-    int16_t gain_ = 0; // Opus 输出增益，Q8 dB
-    unsigned segments_ = 0; // 当前页段数
-    unsigned index_ = 0; // 下一段索引
-    bool serial_known_ = false; // 已读取首个逻辑流
-    bool eos_ = false; // 当前页是流结束页
-    std::array<uint8_t, 255> laces_ {}; // 当前页段表
-    std::vector<uint8_t> packet_; // 单个包，限制为 8192 字节
+    Read read_ = nullptr; // Host read function; does not reference ELF code
+    void* context_ = nullptr; // Host file context
+    uint64_t size_ = 0; // Audio region byte count
+    uint64_t offset_ = 0; // Start position of the next page
+    uint64_t body_ = 0; // Position of the next segment in the current page
+    uint64_t final_granule_ = UINT64_MAX; // 48kHz end sample position of the EOS page read
+    uint64_t duration_48k_ = 0; // Valid sample count after subtracting pre-skip
+    uint32_t sequence_ = 0; // Next page sequence number
+    uint32_t serial_ = 0; // Current logical stream serial number
+    uint16_t pre_skip_ = 0; // 48kHz start trim amount declared in the Opus header
+    int16_t gain_ = 0; // Opus output gain, Q8 dB
+    unsigned segments_ = 0; // Segment count of the current page
+    unsigned index_ = 0; // Next segment index
+    bool serial_known_ = false; // First logical stream has been read
+    bool eos_ = false; // Current page is the end-of-stream page
+    std::array<uint8_t, 255> laces_ {}; // Segment table of the current page
+    std::vector<uint8_t> packet_; // Single packet, limited to 8192 bytes
 };

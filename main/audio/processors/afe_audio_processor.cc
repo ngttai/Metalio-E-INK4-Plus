@@ -107,7 +107,7 @@ void AfeAudioProcessor::Deinitialize() {
     xEventGroupClearBits(event_group_, kRunning);
     xEventGroupSetBits(event_group_, kExit);
 
-    // 任务可能堵在 fetch；喂一帧静音尽量唤醒，再用短超时轮询退出
+    // The task may be blocked in fetch; feed one silent frame to try to wake it, then poll for exit with a short timeout
     if (afe_iface_ != nullptr && afe_data_ != nullptr) {
         const size_t feed = afe_iface_->get_feed_chunksize(afe_data_);
         if (feed > 0) {
@@ -198,7 +198,7 @@ void AfeAudioProcessor::AudioProcessorTask() {
             continue;
         }
 
-        // 短超时：Deinitialize 设 kExit 后不必永远堵在 fetch
+        // Short timeout: after Deinitialize sets kExit, no need to block in fetch forever
         auto res = afe_iface_->fetch_with_delay(afe_data_, pdMS_TO_TICKS(100));
         if (xEventGroupGetBits(event_group_) & kExit) {
             break;

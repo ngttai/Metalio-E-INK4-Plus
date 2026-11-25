@@ -1,6 +1,6 @@
 #pragma once
 
-/** @brief esp-sr types stub（S31 无 AFE） */
+/** @brief esp-sr types stub (S31 has no AFE) */
 typedef struct srmodel_list {
     int dummy;
 } srmodel_list_t;

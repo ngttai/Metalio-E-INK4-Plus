@@ -1,6 +1,6 @@
 #pragma once
 
-// 像素视界文案独立声明，避免依赖本地生成的 lang_config.h。
+// Pixel Vision strings declared separately to avoid depending on the locally generated lang_config.h.
 namespace Lang::Strings {
 extern const char* SETTINGS_THEME_PIXEL;
 extern const char* SETTINGS_THEME_CURRENT_PIXEL;

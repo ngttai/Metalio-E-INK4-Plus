@@ -2,15 +2,15 @@
 
 #include "standby_classic_priv.h"
 
-/** @brief 通知天气 UI 监听者 */
+/** @brief Notify weather UI listeners */
 void StandbyClassic_NotifyWeatherListeners();
-/** @brief 解析天气 JSON */
+/** @brief Parse weather JSON */
 bool StandbyClassic_ParseWeatherJson(const std::string& body, WeatherSnap& out, std::string& err);
-/** @brief HTTP 拉取天气 body */
+/** @brief Fetch the weather body via HTTP */
 bool StandbyClassic_HttpGetWeather(std::string& body_out, std::string& err_out);
-/** @brief 持锁确保当日天气已缓存 */
+/** @brief Ensure today's weather is cached while holding the lock */
 void StandbyClassic_EnsureWeatherCachedLocked();
-/** @brief 调度天气拉取 worker */
+/** @brief Schedule the weather fetch worker */
 void StandbyClassic_ScheduleWeatherEnsure();
-/** @brief 投递天气 UI 刷新到 LVGL */
+/** @brief Post a weather UI refresh to LVGL */
 void StandbyClassic_PostWeatherUi();

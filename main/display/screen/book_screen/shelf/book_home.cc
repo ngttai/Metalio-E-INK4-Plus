@@ -55,7 +55,7 @@ void RenderReadingHome() {
                           LV_FLEX_ALIGN_START);
     lv_obj_set_style_pad_row(st.shelf.list_body, 0, 0);
 
-    // 先拆控件再释放封面，避免 lv_image 引用失效
+    // Tear down widgets before freeing the cover, avoiding stale lv_image references
     lv_obj_clean(st.shelf.list_body);
     st.shelf.recent_covers.clear();
     Book_DisableScroll(st.shelf.list_body);
@@ -81,7 +81,7 @@ void RenderReadingHome() {
     const lv_coord_t nh =
         (num_font != nullptr && num_font->line_height > 0) ? num_font->line_height : lh;
 
-    // 继续阅读黑卡略抬；余量留给最近阅读封面下单行书名
+    // Continue reading black card raised slightly; remaining space goes to the single-line title under recent covers
     const lv_coord_t dash_h = UiSy(164);
 
     lv_obj_t* dash = lv_obj_create(st.shelf.list_body);
@@ -94,7 +94,7 @@ void RenderReadingHome() {
     lv_obj_clear_flag(dash, LV_OBJ_FLAG_CLICKABLE);
     Book_DisableScroll(dash);
 
-    // 继续阅读 / 阅读数据 对半
+    // Continue reading / reading data split in half
     const lv_coord_t cont_w = content_w * 49 / 100;
     const lv_coord_t stats_w = content_w - kHomeGap - cont_w;
 
@@ -125,7 +125,7 @@ void RenderReadingHome() {
         std::snprintf(prog_txt, sizeof(prog_txt), "%s", Lang::Strings::BOOK_NO_CONTINUE);
     }
 
-    // 百分比 + 进度条成组贴顶，避免 SPACE_BETWEEN 把条甩到中间
+    // Percentage + progress bar grouped at the top, so SPACE_BETWEEN does not push the bar to the middle
     lv_obj_t* top_block = lv_obj_create(cont);
     lv_obj_remove_style_all(top_block);
     lv_obj_set_width(top_block, cont_w - kContPad * 2);
@@ -164,7 +164,7 @@ void RenderReadingHome() {
     lv_obj_clear_flag(bar_track, LV_OBJ_FLAG_CLICKABLE);
     Book_DisableScroll(bar_track);
 
-    // 白底轨道 + 黑色已读；内缩留白缝，避免黑填与卡面黑底糊边
+    // White track + black read portion; inset gap so the black fill does not blur into the card's black background
     constexpr lv_coord_t kBarInset = 2;
     if (bar_pct > 0) {
         const lv_coord_t inner_h = kHomeProgBarH - 2 * kBarInset;
@@ -227,7 +227,7 @@ void RenderReadingHome() {
 
     const auto week_stats = reader::book_home_snapshot::LoadWeekStats();
     constexpr uint32_t kDaySeconds = 24u * 60u * 60u;
-    // 本地日历周，周一到周日；零时长使用淡灰基线。
+    // Local calendar week, Monday to Sunday; zero duration uses a light gray baseline.
     lv_obj_t* week = lv_obj_create(dash);
     lv_obj_remove_style_all(week);
     lv_obj_set_size(week, stats_w, dash_h);
@@ -333,7 +333,7 @@ void RenderReadingHome() {
     make_stat_col(2, finished, Lang::Strings::BOOK_FINISHED);
     make_vgap(UiSy(24));
 
-    // 最近阅读：左对齐标题与双封面。
+    // Recent reads: left-aligned title and two covers.
     {
         lv_obj_t* recent_hdr = lv_obj_create(st.shelf.list_body);
         lv_obj_remove_style_all(recent_hdr);
@@ -410,7 +410,7 @@ void RenderReadingHome() {
         make_vgap(kHomeShelfTopGap);
     }
 
-    // —— 底部「我的书架 >」——
+    // -- Bottom "My bookshelf >" --
     lv_obj_t* shelf_btn = lv_obj_create(st.shelf.list_body);
     lv_obj_remove_style_all(shelf_btn);
     lv_obj_set_size(shelf_btn, content_w, kHomeShelfBtnH);

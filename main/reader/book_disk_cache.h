@@ -12,7 +12,7 @@
 
 namespace reader {
 
-/** @brief SD 索引窗口，支持临时工作文件和永久索引只读区段。 */
+/** @brief SD index window, supporting temporary work files and read-only sections of permanent indexes. */
 template <typename T> class BookDiskArray {
 public:
     BookDiskArray() = default;
@@ -20,7 +20,7 @@ public:
     BookDiskArray(const BookDiskArray&) = delete;
     BookDiskArray& operator=(const BookDiskArray&) = delete;
 
-    /** @brief 扩展逻辑记录范围；只分配一个 PSRAM 窗口。 */
+    /** @brief Extend the logical record range; allocates only one PSRAM window. */
     bool Reserve(const std::string& path, size_t count) {
         if (read_only_) return false;
         if (path.empty()) { good_ = false; error_ = BookReadError::kCacheIo; return false; }
@@ -34,7 +34,7 @@ public:
         count_ = std::max(count_, count);
         return good_;
     }
-    /** @brief 以只读窗口访问已有索引区段，不复制或删除源文件。 */
+    /** @brief Access an existing index section via a read-only window, without copying or deleting the source file. */
     bool OpenReadOnly(const std::string& path, size_t offset, size_t count) {
         Reset();
         const size_t limit = static_cast<size_t>(std::numeric_limits<long>::max());
@@ -50,9 +50,9 @@ public:
         if (!cache_) { Reset(); good_ = false; error_ = BookReadError::kNoMemory; return false; }
         return true;
     }
-    /** @brief 查询是否已建立工作索引。 */
+    /** @brief Check whether a work index has been created. */
     bool IsOpen() const { return !path_.empty(); }
-    /** @brief 按实际记录数建立独立只读窗口；源索引须已完成写入。 */
+    /** @brief Create an independent read-only window over the actual record count; the source index must be fully written. */
     bool CloneReadOnly(BookDiskArray& out, size_t count) const {
         if (count > count_) {
             out.Reset(); out.good_ = false; out.error_ = BookReadError::kCacheIo;
@@ -60,13 +60,13 @@ public:
         }
         return out.OpenReadOnly(path_, offset_, count);
     }
-    /** @brief 查询工作缓存是否仍可用。 */
+    /** @brief Check whether the work cache is still usable. */
     bool Good() const { return good_; }
-    /** @brief 获取内存分配或 SD 缓存错误。 */
+    /** @brief Get the memory allocation or SD cache error. */
     BookReadError Error() const { return error_ != BookReadError::kNone ? error_ : good_ ? BookReadError::kNone : BookReadError::kCacheIo; }
     const T& operator[](size_t index) const { Load(index); return cache_ ? cache_[index % kItems] : empty_; }
     T& operator[](size_t index) { Load(index); if (!read_only_) dirty_ = true; return cache_ ? cache_[index % kItems] : empty_; }
-    /** @brief 将脏窗口同步到 SD。 */
+    /** @brief Flush the dirty window to SD. */
     bool Flush() const {
         if (!dirty_) return good_;
         if (!EnsureFile() || std::fseek(fp_, static_cast<long>(base_ * sizeof(T)), SEEK_SET) != 0 ||
@@ -78,13 +78,13 @@ public:
         dirty_ = false;
         return good_;
     }
-    /** @brief 卸卡前关闭句柄，后续访问时按需重开。 */
+    /** @brief Close handles before card unmount; reopen on demand on later access. */
     bool Detach() const {
         const bool ok = Flush();
         if (fp_) { if (std::fclose(fp_) != 0) good_ = false; fp_ = nullptr; }
         return ok && good_;
     }
-    /** @brief 关闭索引并释放窗口；仅删除会话工作文件。 */
+    /** @brief Close the index and release the window; only deletes session work files. */
     void Reset() {
         if (fp_) std::fclose(fp_);
         fp_ = nullptr;
@@ -94,7 +94,7 @@ public:
         count_ = written_ = 0; base_ = SIZE_MAX; dirty_ = false; good_ = true; error_ = BookReadError::kNone;
         offset_ = 0; read_only_ = false;
     }
-    /** @brief 交换索引所有权。 */
+    /** @brief Swap index ownership. */
     void Swap(BookDiskArray& other) {
         using std::swap;
         swap(fp_, other.fp_); swap(path_, other.path_); swap(cache_, other.cache_);
@@ -121,21 +121,21 @@ private:
             std::fread(cache_, sizeof(T), items, fp_) != items)) good_ = false;
         base_ = base;
     }
-    mutable FILE* fp_ = nullptr; // 工作索引句柄，卸卡前关闭
-    std::string path_; // 工作文件或已有永久索引路径
-    mutable T* cache_ = nullptr; // PSRAM 固定窗口
-    size_t count_ = 0; // 允许访问的记录数
-    mutable size_t written_ = 0; // 已落盘记录范围
-    mutable size_t base_ = SIZE_MAX; // 当前窗口首记录
-    mutable bool dirty_ = false; // 窗口是否需要落盘
-    mutable bool good_ = true; // 缓存 I/O 状态
-    BookReadError error_ = BookReadError::kNone; // 缓存分配或文件错误
-    size_t offset_ = 0; // 已有索引区段的文件偏移
-    bool read_only_ = false; // 永久索引不写回、不随会话删除
-    mutable T empty_{}; // 失败访问的安全占位
+    mutable FILE* fp_ = nullptr; // Work index handle, closed before card unmount
+    std::string path_; // Work file or existing permanent index path
+    mutable T* cache_ = nullptr; // PSRAM fixed window
+    size_t count_ = 0; // Number of records allowed to access
+    mutable size_t written_ = 0; // Range of records flushed to disk
+    mutable size_t base_ = SIZE_MAX; // First record of the current window
+    mutable bool dirty_ = false; // Whether the window needs flushing to disk
+    mutable bool good_ = true; // Cache I/O status
+    BookReadError error_ = BookReadError::kNone; // Cache allocation or file error
+    size_t offset_ = 0; // File offset of the existing index section
+    bool read_only_ = false; // Permanent index is not written back and not deleted with the session
+    mutable T empty_{}; // Safe placeholder for failed access
 };
 
-/** @brief 章节分页工作缓存，正文写 SD，内存最多物化两页。 */
+/** @brief Chapter pagination work cache; body text is written to SD, at most two pages materialized in memory. */
 class BookPageStore {
 public:
     BookPageStore() = default;
@@ -144,41 +144,41 @@ public:
     BookPageStore& operator=(const BookPageStore&) = delete;
     BookPageStore(BookPageStore&& other) noexcept { swap(other); }
     BookPageStore& operator=(BookPageStore&& other) noexcept { clear(); swap(other); return *this; }
-    /** @brief 创建分页缓存；仅计页模式不写入 SD。 */
+    /** @brief Create the pagination cache; page-count-only mode does not write to SD. */
     bool Open(const std::string& book_path, bool count_only = false);
-    /** @brief 将一页写入 SD，随后可释放该页正文。 */
+    /** @brief Write one page to SD; the page body can be freed afterwards. */
     bool Push(Page&& page);
-    /** @brief 同步正文及偏移索引，完成分页缓存。 */
+    /** @brief Sync body text and the offset index to finish the pagination cache. */
     bool Finish();
-    /** @brief 建立独立只读句柄和窗口，不取得源工作文件的删除权。 */
+    /** @brief Create an independent read-only handle and window without taking deletion rights over the source work file. */
     bool CloneReadOnly(BookPageStore& out) const;
-    /** @brief 发布同一分页文件的读取缓存，不更换文件所有权或执行 I/O。 */
+    /** @brief Publish a read cache of the same pagination file without changing file ownership or doing I/O. */
     bool TakeReadCache(BookPageStore& other);
-    /** @brief 查询工作缓存是否仍可用。 */
+    /** @brief Check whether the work cache is still usable. */
     bool Good() const { return good_ && offsets_.Good(); }
-    /** @brief 获取内存分配或 SD 缓存错误。 */
+    /** @brief Get the memory allocation or SD cache error. */
     BookReadError Error() const { return error_ != BookReadError::kNone ? error_ : !offsets_.Good() ? offsets_.Error() : good_ ? BookReadError::kNone : BookReadError::kCacheIo; }
     size_t size() const { return count_; }
     bool empty() const { return count_ == 0; }
     const Page& operator[](size_t index) const;
-    /** @brief 删除会话工作文件并释放页面缓存。 */
+    /** @brief Delete session work files and release the page cache. */
     void clear();
-    /** @brief 交换会话分页缓存所有权。 */
+    /** @brief Swap session pagination cache ownership. */
     void swap(BookPageStore& other) noexcept;
-    /** @brief 卸卡前关闭句柄，后续访问时按需重开。 */
+    /** @brief Close handles before card unmount; reopen on demand on later access. */
     bool Detach() const;
 private:
     bool EnsureFile() const;
-    mutable FILE* fp_ = nullptr; // 分页数据文件
-    std::string path_; // 会话私有文件路径
-    BookDiskArray<uint32_t> offsets_; // 页记录偏移，固定窗口访问
-    size_t count_ = 0; // 当前章页数
-    bool count_only_ = false; // 后台仅计页时不写正文
-    bool read_only_ = false; // 借用工作文件，不随游标销毁删除
-    mutable bool good_ = true; // 分页缓存 I/O 状态
-    mutable BookReadError error_ = BookReadError::kNone; // 页面物化失败原因
-    mutable Page cache_[2]; // 当前页和相邻页，避免书签扫描使当前指针失效
-    mutable size_t cached_[2] = {SIZE_MAX, SIZE_MAX}; // 两个槽位对应的页码
+    mutable FILE* fp_ = nullptr; // Pagination data file
+    std::string path_; // Session-private file path
+    BookDiskArray<uint32_t> offsets_; // Page record offsets, accessed via fixed window
+    size_t count_ = 0; // Page count of the current chapter
+    bool count_only_ = false; // Background page-count-only mode does not write body text
+    bool read_only_ = false; // Borrowed work file, not deleted when the cursor is destroyed
+    mutable bool good_ = true; // Pagination cache I/O status
+    mutable BookReadError error_ = BookReadError::kNone; // Page materialization failure reason
+    mutable Page cache_[2]; // Current page and adjacent page, so bookmark scanning does not invalidate the current pointer
+    mutable size_t cached_[2] = {SIZE_MAX, SIZE_MAX}; // Page numbers for the two slots
 };
 
 } // namespace reader

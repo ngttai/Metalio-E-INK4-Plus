@@ -1,7 +1,7 @@
 /**
  * @file epd_board_metalio_eink4_plus.c
- * @brief Metalio ESP32-S31 4.7" 并行墨水屏板级（E0470A14-AF 1216x684）
- * @note 引脚来自板级 config.h / 原理图 V1.5；TPS 控制脚经 TCA9555
+ * @brief Metalio ESP32-S31 4.7" parallel e-ink panel board support (E0470A14-AF 1216x684)
+ * @note Pins come from board config.h / schematic V1.5; TPS control pins go through TCA9555
  */
 
 #include "epd_board_metalio_eink4_plus.h"
@@ -29,13 +29,13 @@
 
 #define TAG "epd_eink4p"
 
-/* I2C：TPS/TCA 同总线；TCA 开漏 INT → ESP */
+/* I2C: TPS/TCA on the same bus; TCA open-drain INT -> ESP */
 #define CFG_SCL I2C_SCL_PIN
 #define CFG_SDA I2C_SDA_PIN
 #define CFG_INTR IO_EXPANDER_INT_GPIO
 #define EPDIY_I2C_PORT I2C_NUM_1
 
-/* TCA 位/口：一律由 config.h 的 EPD_TPS_IO_* / EPD_IO_* 推出 */
+/* TCA bits/ports: always derived from EPD_TPS_IO_* / EPD_IO_* in config.h */
 #define CFG_IO_BIT(io)  (1u << ((unsigned)(io) & 7u))
 #define CFG_IO_PORT(io) ((int)((unsigned)(io) >> 3))
 
@@ -52,20 +52,20 @@
 #define CFG_PIN_PWR_PULSE CFG_IO_BIT(EPD_IO_PWR_PULSE)
 
 #define CFG_PORT_CTRL CFG_IO_PORT(EPD_TPS_IO_VCOM_CTRL) // Port0：VCOM/PWRUP/WAKEUP/PWR_GOOD
-#define CFG_PORT_INT  CFG_IO_PORT(EPD_TPS_IO_INT)       // Port1：TPS_INT / TP_RST / 关机脉冲
+#define CFG_PORT_INT  CFG_IO_PORT(EPD_TPS_IO_INT)       // Port1: TPS_INT / TP_RST / power-off pulse
 
-/* Port0：TPS/Motor/PA/摄像屏电 输出；PWR_GOOD 等为输入 */
+/* Port0: TPS/Motor/PA/camera-display power outputs; PWR_GOOD etc. are inputs */
 #define CFG_P0_TPS_OUT_MASK (CFG_PIN_VCOM_CTRL | CFG_PIN_PWRUP | CFG_PIN_WAKEUP)
 #define CFG_P0_OUTPUT_MASK                                                                 \
     (CFG_P0_TPS_OUT_MASK | CFG_PIN_MOTOR | CFG_PIN_PA_EN | CFG_PIN_CAM_SCR)
 #define CFG_P0_INPUT_MASK ((uint8_t)(~CFG_P0_OUTPUT_MASK))
 
-/* Port1：TP_RST/P14/关机脉冲为输出；P16=RTC_INT 等为输入 */
+/* Port1: TP_RST/P14/power-off pulse are outputs; P16=RTC_INT etc. are inputs */
 #define CFG_P1_RAIL_MASK   (CFG_PIN_TP_RST | CFG_PIN_BT_PA_PWR)
 #define CFG_P1_OUTPUT_MASK (CFG_P1_RAIL_MASK | CFG_PIN_PWR_PULSE)
 #define CFG_P1_INPUT_MASK  ((uint8_t)(~CFG_P1_OUTPUT_MASK))
 
-/* 并行数据 / 控制：板级 config.h */
+/* Parallel data / control: board config.h */
 #define D0 EPD_PIN_D0
 #define D1 EPD_PIN_D1
 #define D2 EPD_PIN_D2
@@ -183,20 +183,20 @@ void epd_board_metalio_eink4_plus_camera_release(void) {
     xSemaphoreGive(shared_reset_mutex());
 }
 static bool s_tps_ok = false;
-static bool s_lcd_bus_held = false;       // 入睡已拆 LCD 并置低总线脚
+static bool s_lcd_bus_held = false;       // On sleep, LCD torn down and bus pins driven low
 typedef struct {
-    uint8_t desired; // 各功能请求合并后的输出锁存值
-    uint8_t confirmed; // 最近一次成功写入的输出锁存值
-    bool valid; // 失败或重新配置后，硬件输出状态不再视为已确认
+    uint8_t desired; // Output latch value merged from all function requests
+    uint8_t confirmed; // Output latch value of the last successful write
+    bool valid; // After failure or reconfiguration, the hardware output state is no longer considered confirmed
 } ioexp_output_t;
 
 static ioexp_output_t s_outputs[2] = {
     [CFG_PORT_CTRL] = {.desired = CFG_PIN_CAM_SCR},
     [CFG_PORT_INT] = {.desired = CFG_PIN_TP_RST | CFG_PIN_BT_PA_PWR},
 };
-static bool s_bt_reset_active; // 复位期间强制 PA 与 P14 低，不阻塞其他输出更新
-static bool s_bt_reset_motor_on; // 复位放电期间强制马达持续置高，屏蔽普通震动 PWM
-static const uint32_t kBtResetLowMs = 3000; // 蓝牙复位的最短断电等待时长 ms
+static bool s_bt_reset_active; // Force PA and P14 low during reset, without blocking other output updates
+static bool s_bt_reset_motor_on; // Force the motor high during reset discharge, masking normal vibration PWM
+static const uint32_t kBtResetLowMs = 3000; // Minimum power-off wait for Bluetooth reset, ms
 static StaticSemaphore_t s_output_mu_storage;
 static SemaphoreHandle_t s_output_mu;
 static portMUX_TYPE s_output_mu_init = portMUX_INITIALIZER_UNLOCKED;
@@ -207,7 +207,7 @@ static void output_lock(void) {
         s_output_mu = xSemaphoreCreateMutexStatic(&s_output_mu_storage);
     }
     portEXIT_CRITICAL(&s_output_mu_init);
-    // 锁次序固定为 shared_reset（需要时）→ output → I2C；不跨硬件等待持有 output。
+    // Lock order is fixed: shared_reset (when needed) -> output -> I2C; never hold output across hardware waits.
     xSemaphoreTake(s_output_mu, portMAX_DELAY);
 }
 
@@ -299,7 +299,7 @@ esp_err_t epd_board_metalio_eink4_plus_bt_power_reset(void) {
             vTaskDelay(pdMS_TO_TICKS(kBtResetLowMs - pulse_ms));
         }
     }
-    // 即使拉低失败也尝试恢复电源，并保持共享端口其他位。
+    // Try to restore power even if pulling low failed, and keep the other bits of the shared port.
     output_lock();
     s_bt_reset_motor_on = false;
     s_outputs[CFG_PORT_CTRL].desired &= (uint8_t)~(CFG_PIN_PA_EN | CFG_PIN_MOTOR);
@@ -354,7 +354,7 @@ esp_err_t epd_board_metalio_eink4_plus_sleep_restore_rails(void) {
 }
 
 bool epd_board_metalio_eink4_plus_ioexp_get_level(int io) {
-    static uint8_t s_last[2] = {0xFF, 0xFF}; // 读失败保持；默认当高
+    static uint8_t s_last[2] = {0xFF, 0xFF}; // Keep on read failure; default treated as high
     if (!s_ioexp_ok || io < 0 || io > 15) {
         return true;
     }
@@ -389,14 +389,14 @@ esp_err_t epd_board_metalio_eink4_plus_tps_enter_sleep(void) {
     if (!s_ioexp_ok) {
         return ESP_ERR_INVALID_STATE;
     }
-    // tip 的 poweroff 往往已把三脚拉低；SLEEP 过渡期勿再打 I2C，只补等待
+    // tip's poweroff often already pulled the three pins low; during the SLEEP transition do not touch I2C, only add the wait
     output_lock();
     const ioexp_output_t* p0 = &s_outputs[CFG_PORT_CTRL];
     const bool already = p0->valid &&
         ((p0->confirmed | p0->desired) & CFG_P0_TPS_OUT_MASK) == 0;
     output_unlock();
     if (!already) {
-        // 手册 8.4：PWRUP/VCOM↓ → WAKEUP↓ → 等 ≥100ms
+        // Datasheet 8.4: PWRUP/VCOM low -> WAKEUP low -> wait >=100ms
         esp_err_t err = output_update(CFG_PORT_CTRL, CFG_PIN_VCOM_CTRL | CFG_PIN_PWRUP, 0);
         if (err != ESP_OK) return err;
         vTaskDelay(pdMS_TO_TICKS(50));
@@ -481,9 +481,9 @@ void epd_board_metalio_eink4_plus_bus_restore(void) {
 }
 
 void epd_board_metalio_eink4_plus_boot_release_holds(void) {
-    static bool peripherals_cleared = false; // app_main 与显示初始化均可调用，外设残留只清理一次
+    static bool peripherals_cleared = false; // Callable from both app_main and display init; peripheral leftovers are cleaned only once
     if (!peripherals_cleared) {
-        // S31 软件复位不复位外设；注册 GPIO 服务前先清除上次运行的中断与握手 DMA。
+        // S31 software reset does not reset peripherals; clear the previous run's interrupts and handshake DMA before registering the GPIO service.
         const gpio_num_t irq_pins[] = {NT26_SRDY_PIN, CFG_INTR, TOUCH_INT_PIN, BOOT_BUTTON_GPIO};
         uint64_t retained = 0;
         for (size_t i = 0; i < sizeof(irq_pins) / sizeof(irq_pins[0]); ++i) {
@@ -507,7 +507,7 @@ void epd_board_metalio_eink4_plus_boot_release_holds(void) {
         }
         peripherals_cleared = true;
     }
-    // 深睡 gpio_hold 跨 CPU 复位仍有效；不解则并行脚锁死为低，TPS 升压易失败
+    // Deep-sleep gpio_hold survives CPU reset; if not released, parallel pins stay locked low and TPS boost easily fails
     for (size_t i = 0; i < sizeof(k_epd_bus_pins) / sizeof(k_epd_bus_pins[0]); ++i) {
         gpio_hold_dis(k_epd_bus_pins[i]);
     }
@@ -524,13 +524,13 @@ esp_err_t epd_board_metalio_eink4_plus_ioexp_mask_for_sleep(void) {
     if (!s_ioexp_ok) {
         return ESP_ERR_INVALID_STATE;
     }
-    // Port0：TPS 三位与 PWR_GOOD 输出低；Motor/PA/P5 保持当前锁存
+    // Port0: TPS three bits and PWR_GOOD output low; Motor/PA/P5 keep current latch
     output_lock();
     s_outputs[CFG_PORT_CTRL].desired &= (uint8_t)~CFG_P0_TPS_OUT_MASK;
     esp_err_t err = output_write_locked(CFG_PORT_CTRL);
     if (err == ESP_OK) err = pca9555_set_config(s_ioexp_port, 0x00, CFG_PORT_CTRL);
 
-    // Port1：P12/P14 锁存保留；音量/电源脚驱空闲高（勿驱低，醒后改输入会假出按下→松开）；P13 低
+    // Port1: keep P12/P14 latch; volume/power pins drive idle high (do not drive low, switching to input after wake would fake a press->release); P13 low
     const uint8_t rail = (uint8_t)(s_outputs[CFG_PORT_INT].desired & CFG_P1_RAIL_MASK);
     const uint8_t keys_idle = (uint8_t)(CFG_IO_BIT(EPD_IO_VOL_UP) | CFG_IO_BIT(EPD_IO_VOL_DOWN) |
                                         CFG_IO_BIT(EPD_IO_POWER));
@@ -556,7 +556,7 @@ bool epd_board_metalio_eink4_plus_ioexp_enable_power_wake_pin(void) {
     if (!s_ioexp_ok) {
         return false;
     }
-    // 切换输入后重新采样，清除方向切换留下的 INT，再由调用方检查共享线。
+    // Resample after switching to input, clearing the INT left by the direction change; the caller then checks the shared line.
     if (pca9555_set_config(s_ioexp_port, CFG_IO_BIT(EPD_IO_POWER), CFG_PORT_INT) != ESP_OK) {
         ESP_LOGW(TAG, "enable P17 input fail");
         return false;
@@ -575,7 +575,7 @@ esp_err_t epd_board_metalio_eink4_plus_ioexp_restore_keys(void) {
     esp_err_t err = output_write_locked(CFG_PORT_CTRL);
     if (err == ESP_OK) err = pca9555_set_config(s_ioexp_port, CFG_P0_INPUT_MASK, CFG_PORT_CTRL);
 
-    // 保留 P12/P14 锁存；清关机脉冲；按键脚改回输入（P16 仍为 RTC_INT 输入）
+    // Keep P12/P14 latch; clear power-off pulse; switch key pins back to input (P16 stays RTC_INT input)
     if (err == ESP_OK) {
         s_outputs[CFG_PORT_INT].desired &= CFG_P1_RAIL_MASK;
         err = output_write_locked(CFG_PORT_INT);
@@ -638,7 +638,7 @@ static esp_err_t i2c_probe_addr(i2c_port_t port, uint8_t addr_7bit) {
 }
 
 static void i2c_scan_log(i2c_port_t port) {
-    // 只 probe：对每个 ACK 地址盲读 0x08/0x0F 会拖死 BQ27220 并触发 clear bus error
+    // Probe only: blindly reading 0x08/0x0F at every ACK address hangs BQ27220 and triggers a clear bus error
     ESP_LOGI(TAG, "I2C scan SDA=%d SCL=%d (probe only):", (int)CFG_SDA, (int)CFG_SCL);
     for (uint8_t addr = 0x08; addr < 0x78; ++addr) {
         if (i2c_probe_addr(port, addr) != ESP_OK) {
@@ -648,7 +648,7 @@ static void i2c_scan_log(i2c_port_t port) {
     }
 }
 
-/** @return true 找到并配置好扩展器 */
+/** @return true if the expander was found and configured */
 static bool probe_and_init_ioexp(i2c_port_t port) {
     static const uint8_t k_candidates[] = {0x20, 0x24, 0x21, 0x22, 0x23, 0x25, 0x26, 0x27};
     for (size_t i = 0; i < sizeof(k_candidates); ++i) {
@@ -659,7 +659,7 @@ static bool probe_and_init_ioexp(i2c_port_t port) {
         pca9555_set_addr(addr);
         ESP_LOGI(TAG, "TCA/PCA9555 ACK at 0x%02X", addr);
 
-        /* Port0：VCOM/PWRUP/WAKEUP/Motor/PA/P05 输出，其余输入（含 PWR_GOOD） */
+        /* Port0: VCOM/PWRUP/WAKEUP/Motor/PA/P05 outputs, the rest inputs (including PWR_GOOD) */
         if (pca9555_set_config(port, CFG_P0_INPUT_MASK, CFG_PORT_CTRL) != ESP_OK) {
             ESP_LOGW(TAG, "set_config port0 fail at 0x%02X", addr);
             continue;
@@ -671,7 +671,7 @@ static bool probe_and_init_ioexp(i2c_port_t port) {
             output_unlock();
             continue;
         }
-        /* Port1：P12/P14 输出拉高、关机脉冲默认低；P16=RTC_INT 输入 */
+        /* Port1: P12/P14 outputs pulled high, power-off pulse default low; P16=RTC_INT input */
         s_outputs[CFG_PORT_INT].desired = CFG_PIN_TP_RST | CFG_PIN_BT_PA_PWR;
         s_outputs[CFG_PORT_INT].valid = false;
         if (output_write_locked(CFG_PORT_INT) != ESP_OK) {
@@ -703,12 +703,12 @@ static void epd_board_init(uint32_t epd_row_width) {
     }
 
     s_ioexp_ok = probe_and_init_ioexp(s_ioexp_port);
-    // 深睡曾关 P14(VOUT)：TCA 锁存仍低，上面已拉高；等轨稳定再启 TPS
+    // Deep sleep turned off P14 (VOUT): TCA latch still low, pulled high above; wait for the rail to settle before starting TPS
     if (s_ioexp_ok) {
         vTaskDelay(pdMS_TO_TICKS(POWER_RAIL_SETTLE_MS));
     }
-    epd_board_metalio_eink4_plus_ana_sw_set(true); // GPIO36 默认高（非虚拟 U 盘）
-    i2c_scan_log(s_ioexp_port); // 启动即扫；此时 TPS 多半仍 SLEEP，可能只有 TCA
+    epd_board_metalio_eink4_plus_ana_sw_set(true); // GPIO36 default high (not virtual USB disk)
+    i2c_scan_log(s_ioexp_port); // Scan at startup; TPS is likely still in SLEEP, possibly only TCA present
     if (!s_ioexp_ok) {
         ESP_LOGE(TAG, "TCA9555 not found; continue (panel power unavailable)");
     }
@@ -730,7 +730,7 @@ static void epd_board_init(uint32_t epd_row_width) {
             ESP_LOGW(TAG, "gpio_isr_handler_add: %s", esp_err_to_name(err));
         }
     }
-    // 读口清 TCA INT，避免上电残留一直拉低
+    // Read the port to clear TCA INT, so leftover power-up state does not keep it low
     if (s_ioexp_ok) {
         pca9555_read_input(s_ioexp_port, CFG_PORT_CTRL);
         pca9555_read_input(s_ioexp_port, CFG_PORT_INT);
@@ -805,8 +805,8 @@ static void epd_board_set_ctrl(epd_ctrl_state_t* state, const epd_ctrl_state_t* 
 }
 
 /**
- * @brief 上电：PWRUP 保持低、WAKEUP 高进 STANDBY；读 REVID → 写 UPSEQ0 → 写 UPSEQ1；
- *        配置成功后拉高 PWRUP（上升沿启动升压）。GPIO PG 后再写 ENABLE/VCOM。
+ * @brief Power-up: keep PWRUP low, WAKEUP high to enter STANDBY; read REVID -> write UPSEQ0 -> write UPSEQ1;
+ *        after successful config, raise PWRUP (rising edge starts boost). Write ENABLE/VCOM after GPIO PG.
  */
 static void epd_board_poweron_once(epd_ctrl_state_t* state) {
     s_tps_ok = false;
@@ -828,9 +828,9 @@ static void epd_board_poweron_once(epd_ctrl_state_t* state) {
     state->ep_stv = true;
     state->ep_mode = false;
 
-    // 1) PWRUP 低 + WAKEUP 高 → STANDBY，I2C 可用
+    // 1) PWRUP low + WAKEUP high -> STANDBY, I2C available
     if (set_ctrl_with_tps(state, &mask, CFG_P0_TPS_OUT_MASK, CFG_PIN_WAKEUP) != ESP_OK) return;
-    // 深睡后 TPS 从 SLEEP 醒：多等一会再碰寄存器
+    // TPS wakes from SLEEP after deep sleep: wait a bit longer before touching registers
     vTaskDelay(pdMS_TO_TICKS(50));
 
     esp_err_t probe = ESP_FAIL;
@@ -840,13 +840,13 @@ static void epd_board_poweron_once(epd_ctrl_state_t* state) {
         return;
     }
 
-    // 2) 先读版本号
+    // 2) Read the version first
     uint8_t revid = 0;
     esp_err_t revid_err = tps_read_register_ex(s_ioexp_port, TPS_REG_REVID, &revid);
     ESP_LOGI(TAG, "STANDBY REVID(%s)=0x%02X probe=%s", esp_err_to_name(revid_err), revid,
              esp_err_to_name(probe));
 
-    // 3) 配置升压时序；写失败交给完整上电重试。
+    // 3) Configure boost sequencing; on write failure, defer to a full power-up retry.
     esp_err_t up0 = tps_write_register(s_ioexp_port, TPS_REG_UPSEQ0, 0xE4);
     esp_err_t up1 = tps_write_register(s_ioexp_port, TPS_REG_UPSEQ1, 0x55);
     ESP_LOGI(TAG, "UPSEQ0 write %s read=0x%02X; UPSEQ1 write %s read=0x%02X", esp_err_to_name(up0),
@@ -858,7 +858,7 @@ static void epd_board_poweron_once(epd_ctrl_state_t* state) {
         return;
     }
 
-    // PWRUP 拉高前：读 INT2(0x08) / PG(0x0F)
+    // Before raising PWRUP: read INT2(0x08) / PG(0x0F)
     uint8_t int2_pre = 0;
     uint8_t pg_pre = 0;
     esp_err_t e_int2_pre = tps_read_register_ex(s_ioexp_port, TPS_REG_INT2, &int2_pre);
@@ -866,13 +866,13 @@ static void epd_board_poweron_once(epd_ctrl_state_t* state) {
     ESP_LOGI(TAG, "before PWRUP: INT2(%s)=0x%02X PG(%s)=0x%02X", esp_err_to_name(e_int2_pre),
              int2_pre, esp_err_to_name(e_pg_pre), pg_pre);
 
-    // 4) 配置成功后拉高 PWRUP（上升沿）
+    // 4) Raise PWRUP after successful config (rising edge)
     if (set_ctrl_with_tps(state, &mask, CFG_PIN_PWRUP | CFG_PIN_VCOM_CTRL,
                           CFG_PIN_PWRUP | CFG_PIN_VCOM_CTRL) != ESP_OK) return;
     ESP_LOGI(TAG, "PWRUP high (after UPSEQ)");
-    vTaskDelay(pdMS_TO_TICKS(50)); // 等升压启动片刻再采一次
+    vTaskDelay(pdMS_TO_TICKS(50)); // Wait briefly for boost to start, then sample again
 
-    // PWRUP 拉高后：再读 INT2 / PG
+    // After raising PWRUP: read INT2 / PG again
     uint8_t int2_post = 0;
     uint8_t pg_post = 0;
     esp_err_t e_int2_post = tps_read_register_ex(s_ioexp_port, TPS_REG_INT2, &int2_post);
@@ -884,7 +884,7 @@ static void epd_board_poweron_once(epd_ctrl_state_t* state) {
     if (set_ctrl_with_tps(state, &mask, CFG_PIN_PWRUP | CFG_PIN_VCOM_CTRL,
                           CFG_PIN_PWRUP | CFG_PIN_VCOM_CTRL) != ESP_OK) return;
 
-    // demo：只等扩展器 GPIO PWR_GOOD，成功前不写 ENABLE
+    // demo: only wait for expander GPIO PWR_GOOD, do not write ENABLE before success
     for (int wait_ms = 0; wait_ms < 200; ++wait_ms) {
         uint8_t p0 = pca9555_read_input(s_ioexp_port, CFG_PORT_CTRL);
         if (p0 & CFG_PIN_PWRGOOD) {
@@ -917,7 +917,7 @@ static void epd_board_poweron_once(epd_ctrl_state_t* state) {
         return;
     }
 
-    // demo：GPIO PG 成功后再写寄存器
+    // demo: write registers after GPIO PG succeeds
     if (probe == ESP_OK) {
         esp_err_t err = tps_write_register(s_ioexp_port, TPS_REG_ENABLE, 0x3F);
         if (err != ESP_OK) {

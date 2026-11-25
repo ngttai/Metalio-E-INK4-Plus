@@ -26,10 +26,10 @@ private:
     std::string name_;
 };
 
-// Idle 时状态栏中部文案策略，由当前 Screen 在进/离页时设置。
+// Idle status bar center text policy, set by the current Screen on page enter/leave.
 enum class IdleStatusMode : uint8_t {
-    kClock = 0,      // 周期刷新 HH:MM
-    kFixedText = 1,  // 固定文案，如会话页的「待命」
+    kClock = 0,      // Periodically refresh HH:MM
+    kFixedText = 1,  // Fixed text, e.g. "Standby" on the chat page
 };
 
 class Display {
@@ -47,28 +47,28 @@ public:
     virtual void UpdateStatusBar(bool update_all = false);
     virtual void SetPowerSaveMode(bool on);
 
-    // 切页时由 Screen 设置 Idle 状态栏策略；离页后恢复为 kClock。
-    // fixed_text 仅在 kFixedText 时生效，空值时回退为「待命」。
+    // Screen sets the Idle status bar policy on page switch; restored to kClock after leaving.
+    // fixed_text only takes effect for kFixedText; empty falls back to "Standby".
     void SetIdleStatusMode(IdleStatusMode mode, const char* fixed_text = nullptr);
     IdleStatusMode GetIdleStatusMode() const { return idle_status_mode_; }
     const char* GetIdleStatusFixedText() const { return idle_status_fixed_text_; }
-    // UpdateStatusBar / ApplyIdle 共用，判断是否允许刷时钟文案。
+    // Shared by UpdateStatusBar / ApplyIdle, decides whether clock text refresh is allowed.
     bool AllowsIdleStatusClock() const;
 
     inline int width() const { return width_; }
     inline int height() const { return height_; }
 
     /**
-     * @brief 墨水落墨临界区：刷屏中置位，供 WiFi 等协作 defer
-     * @note 仅一个闸门；硬冲突在 enter 里 pause，软抢 CPU 看本标志推迟
+     * @brief E-ink inking critical section: set during refresh so WiFi etc. can cooperatively defer
+     * @note Single gate only; hard conflicts pause in enter, soft CPU contention checks this flag to defer
      */
     static void SetPanelBusy(bool busy);
-    /** @brief 是否正在落墨 */
+    /** @brief Whether inking is in progress */
     static bool IsPanelBusy();
     /**
-     * @brief 等到落墨结束或超时
-     * @param timeout_ms 最长等待；0 只探一次
-     * @return true 已空闲
+     * @brief Wait until inking finishes or timeout
+     * @param timeout_ms maximum wait; 0 probes once
+     * @return true if idle
      */
     static bool WaitPanelIdle(int timeout_ms);
 
@@ -102,7 +102,7 @@ public:
 
 private:
     Display *display_;
-    bool locked_; // 仅在本实例成功取得锁后解锁
+    bool locked_; // Unlock only after this instance successfully acquired the lock
 };
 
 class NoDisplay : public Display {

@@ -1,10 +1,10 @@
 #pragma once
 
-/** @brief 获取阅读页实际方向，自动模式使用最近确认的方向 */
+/** @brief Get the actual orientation of the reading page; auto mode uses the most recently confirmed orientation */
 int ReaderDisplayOrient();
 
-/** @brief 按当前偏好启停自动方向判定；须在 LVGL 任务调用 */
+/** @brief Start/stop auto orientation detection per current prefs; must be called on the LVGL task */
 void SyncReaderAutoOrient();
 
-/** @brief 停止自动方向判定并释放采样；须在 LVGL 任务调用 */
+/** @brief Stop auto orientation detection and release sampling; must be called on the LVGL task */
 void StopReaderAutoOrient();

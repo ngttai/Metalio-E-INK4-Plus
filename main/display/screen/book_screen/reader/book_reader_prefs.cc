@@ -30,24 +30,24 @@ static constexpr const char* kNvsShelfPctKey = "shelf_pct";
 static constexpr const char* kNvsOrientKey = "orient";
 static constexpr const char* kNvsTextDirectionKey = "text_dir";
 static constexpr size_t kMaxFileLen = SD_FILE_NAME_MAX_BYTES;
-static constexpr int kDefaultSpacingPreset = 1;  // 标准
-static constexpr int kDefaultParaGapPreset = 1; // 标准，56px
-static constexpr int kDefaultMarginPreset = 1;   // 标准
+static constexpr int kDefaultSpacingPreset = 1;  // Standard
+static constexpr int kDefaultParaGapPreset = 1; // Standard, 56px
+static constexpr int kDefaultMarginPreset = 1;   // Standard
 static constexpr int kDefaultFooterMask = kBookReaderFooterDefault;
 static constexpr int kDefaultShelfView = kBookReaderShelfViewCover;
-static constexpr int kDefaultShelfPct = 0;  // 进度角标默认关
+static constexpr int kDefaultShelfPct = 0;  // Progress badge off by default
 
 struct BookMarginPreset {
-    int left; // 左边距，单位像素
-    int right; // 右边距，单位像素
-    int top; // 上边距，单位像素
-    int bottom; // 下边距，单位像素
+    int left; // Left margin, in pixels
+    int right; // Right margin, in pixels
+    int top; // Top margin, in pixels
+    int bottom; // Bottom margin, in pixels
 };
 
-static constexpr int kSpacingTable[kBookReaderSpacingPresetCount] = {0, 10, 25, 40}; // 行间留白占字体行框的百分比
-static constexpr int kParaGapTable[kBookReaderParaGapPresetCount] = {32, 56, 80, 104}; // 段前额外留白，单位像素
+static constexpr int kSpacingTable[kBookReaderSpacingPresetCount] = {0, 10, 25, 40}; // Inter-line spacing as a percentage of the font line box
+static constexpr int kParaGapTable[kBookReaderParaGapPresetCount] = {32, 56, 80, 104}; // Extra spacing before paragraphs, in pixels
 
-// 成套页边距：与分页 viewport 共用，避免只改 UI pad 导致裁切/留白不一致
+// Margin set: shared with the pagination viewport, avoiding clipping/spacing mismatch from changing only UI pad
 static constexpr BookMarginPreset kMarginTable[kBookReaderMarginPresetCount] = {
     {16, 16, 16, 12},
     {24, 24, 24, 16},
@@ -56,7 +56,7 @@ static constexpr BookMarginPreset kMarginTable[kBookReaderMarginPresetCount] = {
 };
 
 static char s_font_file[kMaxFileLen + 1] = {};
-static int s_font_size = 0; // .ef 为 0；TTF/OTF 为实际像素字号
+static int s_font_size = 0; // 0 for .ef; actual pixel size for TTF/OTF
 static int s_spacing_preset = kDefaultSpacingPreset;
 static int s_para_gap_preset = kDefaultParaGapPreset;
 static int s_margin_preset = kDefaultMarginPreset;
@@ -150,7 +150,7 @@ static void LoadFromNvs() {
     s_spacing_preset = ClampSpacing(settings.GetInt(kNvsSpacingKey, kDefaultSpacingPreset));
     s_para_gap_preset = ClampParaGap(settings.GetInt(kNvsParaGapKey, kDefaultParaGapPreset));
     s_margin_preset = ClampMargin(settings.GetInt(kNvsMarginKey, kDefaultMarginPreset));
-    // foot_msk 优先；无则按旧 hide_prog 迁移
+    // foot_msk takes priority; otherwise migrate from legacy hide_prog
     const int raw_mask = settings.GetInt(kNvsFooterMaskKey, -1);
     if (raw_mask >= 0) {
         s_footer_mask = ClampFooterMask(raw_mask);
@@ -259,7 +259,7 @@ static void PersistOne(BookPrefsPersistArg* p) {
                 break;
             case BookPrefsPersistKind::kFooterMask:
                 settings.SetInt(kNvsFooterMaskKey, p->ival);
-                // 兼容旧键：无位图即隐藏
+                // Legacy key compatibility: no bitmap means hidden
                 settings.SetInt(kNvsHideProgKey, p->ival == 0 ? 1 : 0);
                 ESP_LOGI(TAG, "nvs save foot_msk=0x%x", p->ival);
                 break;
@@ -311,9 +311,9 @@ static void PersistOne(BookPrefsPersistArg* p) {
     }
 }
 
-static std::mutex s_persist_mutex; // 串行交接，避免旧快照晚于新快照写入
-static BookPrefsPersistArg* s_pending[static_cast<unsigned>(BookPrefsPersistKind::kCount)] = {}; // 每类偏好仅保留最新快照
-static bool s_persist_running = false; // 无待写参数时退出任务
+static std::mutex s_persist_mutex; // Serial handoff, so an old snapshot is never written after a newer one
+static BookPrefsPersistArg* s_pending[static_cast<unsigned>(BookPrefsPersistKind::kCount)] = {}; // Keep only the latest snapshot per pref category
+static bool s_persist_running = false; // Exit the task when there are no params to write
 
 static void PersistTask(void*) {
     for (;;) {

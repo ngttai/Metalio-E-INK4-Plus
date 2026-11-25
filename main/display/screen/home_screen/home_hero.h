@@ -2,19 +2,19 @@
 
 #include "lvgl.h"
 
-// 首页上半区域的时钟与天气 Hero，独立于待机 Overlay。
+// Clock and weather Hero in the top half of the home page, independent of the standby Overlay.
 
-/** @brief 在 parent 上挂载经典 Hero；可重复调用，内部会先 teardown 再重建。 */
+/** @brief Mount classic Hero on parent; can be called repeatedly, internally tears down then rebuilds. */
 lv_obj_t* HomeHero_Mount(lv_obj_t* parent, lv_coord_t y_offset);
 
-/** @brief 挂载斜切风格 Hero；可重复调用，内部会先 teardown 再重建。 */
+/** @brief Mount slash-style Hero; can be called repeatedly, internally tears down then rebuilds. */
 lv_obj_t* HomeHero_MountSlash(lv_obj_t* parent, lv_coord_t y_offset);
 
-/** @brief 启动时钟/天气更新和 listener，需在 Mount 后调用。 */
+/** @brief Start clock/weather updates and listener; call after Mount. */
 void HomeHero_Start();
 
-/** @brief 停止 timer 和 listener，可重复调用。 */
+/** @brief Stop timer and listener; can be called repeatedly. */
 void HomeHero_Stop();
 
-/** @brief 释放 UI 资源，适用于首页删除或重建前。 */
+/** @brief Release UI resources; for use before the home page is deleted or rebuilt. */
 void HomeHero_Teardown();

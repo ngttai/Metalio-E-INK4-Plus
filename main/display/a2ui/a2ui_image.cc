@@ -583,8 +583,8 @@ static esp_err_t http_download(const char *url, uint8_t **out_buf, int *out_len,
 }
 
 /**
- * 内容图片以 L8 绑定对象；是否使用灰阶由显示内容策略决定。
- * owned_blob 可为 A2L8（直挂）或 A2I1（解码后释放原包）；成败均接管释放。
+ * Content images are bound as L8 objects; whether grayscale is used is decided by the display content policy.
+ * owned_blob may be A2L8 (attached directly) or A2I1 (original package freed after decoding); ownership is taken over on success or failure.
  */
 static bool apply_image(lv_obj_t *img_obj, uint8_t *owned_blob, int blob_len, uint32_t gen,
                         bool already_locked)
@@ -604,7 +604,7 @@ static bool apply_image(lv_obj_t *img_obj, uint8_t *owned_blob, int blob_len, ui
     uint16_t out_w = 0;
     uint16_t out_h = 0;
     size_t l8_bytes = 0;
-    bool l8_is_owned_blob = false; /* A2L8：surf 持有整包，dsc.data 跳过头 */
+    bool l8_is_owned_blob = false; /* A2L8: surf owns the whole package, dsc.data skips the header */
 
     const uint32_t magic =
         static_cast<uint32_t>(owned_blob[0]) | (static_cast<uint32_t>(owned_blob[1]) << 8) |
@@ -862,9 +862,9 @@ esp_err_t a2ui_image_load_async(lv_obj_t *img_obj, const char *url, int max_w, i
     ESP_RETURN_ON_FALSE(resolved, ESP_ERR_NO_MEM, TAG, "resolve url");
 
     /*
-     * mem://：put_local / put_local_l8 已就绪。须在当前 LVGL 锁内同步上屏，
-     * 否则墨水屏会先局刷空占位，异步上图后不一定再刷。
-     * A2L8 直挂 L8；A2I1 则解码为 L8。调用方已持 Display/adapter lock。
+     * mem://: put_local / put_local_l8 already ready. Must be shown synchronously within the current LVGL lock,
+     * otherwise the e-paper first partially refreshes an empty placeholder and may not refresh again after the async image arrives.
+     * A2L8 attaches L8 directly; A2I1 is decoded to L8. Caller already holds the Display/adapter lock.
      */
     if (strncmp(resolved, "mem://", 6) == 0) {
         uint8_t *buf = NULL;
@@ -921,7 +921,7 @@ esp_err_t a2ui_image_load_async(lv_obj_t *img_obj, const char *url, int max_w, i
         return ESP_OK;
     }
 
-    // 任务内可能写 SD 缓存：栈须 INTERNAL
+    // The task may write the SD cache: stack must be INTERNAL
     if (xTaskCreate(image_task, "a2ui_img", A2UI_IMG_TASK_STACK, job, A2UI_IMG_TASK_PRIO, NULL) !=
         pdPASS) {
         free_job(job);

@@ -42,7 +42,7 @@ Ec801ETcp::Ec801ETcp(std::shared_ptr<AtUart> at_uart, int tcp_id) : at_uart_(at_
                 } else if (arguments[0].string_value == "closed") {
                     if (connected_) {
                         connected_ = false;
-                        // instance_active_ 保持 true，需要发送 QICLOSE 清理
+                        // instance_active_ stays true; QICLOSE must be sent to clean up
                         if (disconnect_callback_) {
                             disconnect_callback_();
                         }
@@ -80,25 +80,25 @@ bool Ec801ETcp::Connect(const std::string& host, int port) {
     // Keep data in one line; Use HEX encoding in response
     at_uart_->SendCommand("AT+QICFG=\"close/mode\",1;+QICFG=\"viewmode\",1;+QICFG=\"sendinfo\",1;+QICFG=\"dataformat\",0,1");
 
-    // 检查这个 id 是否已经连接
+    // Check whether this id is already connected
     std::string command = "AT+QISTATE=1," + std::to_string(tcp_id_);
     at_uart_->SendCommand(command);
 
-    // 断开之前的连接（不触发回调事件）
+    // Disconnect the previous connection (without firing callbacks)
     if (instance_active_) {
         at_uart_->SendCommand("AT+QICLOSE=" + std::to_string(tcp_id_));
         xEventGroupWaitBits(event_group_handle_, EC801E_TCP_DISCONNECTED, pdTRUE, pdFALSE, TCP_CONNECT_TIMEOUT_MS / portTICK_PERIOD_MS);
         instance_active_ = false;
     }
 
-    // 打开 TCP 连接
+    // Open TCP connection
     command = "AT+QIOPEN=1," + std::to_string(tcp_id_) + ",\"TCP\",\"" + host + "\"," + std::to_string(port) + ",0,1";
     if (!at_uart_->SendCommand(command)) {
         ESP_LOGE(TAG, "Failed to open TCP connection");
         return false;
     }
 
-    // 等待连接完成
+    // Wait for connection to complete
     auto bits = xEventGroupWaitBits(event_group_handle_, EC801E_TCP_CONNECTED | EC801E_TCP_ERROR, pdTRUE, pdFALSE, TCP_CONNECT_TIMEOUT_MS / portTICK_PERIOD_MS);
     if (bits & EC801E_TCP_ERROR) {
 

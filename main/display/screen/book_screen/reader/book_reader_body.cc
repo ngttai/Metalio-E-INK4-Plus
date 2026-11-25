@@ -82,7 +82,7 @@ void OnReaderUnderlineDraw(lv_event_t* e) {
     size_t left = std::strlen(txt);
     const int letter_space = lv_obj_get_style_text_letter_space(label, LV_PART_MAIN);
     int width = 0, ink_bottom = -1;
-    // 正文和分行章名均为单行 label；同次字形查询同时取得宽度与最低墨迹边界。
+    // Body and split chapter titles are single-line labels; one glyph query yields both width and lowest ink bound.
     while (left > 0) {
         uint32_t cp = 0, next = 0;
         const size_t n = reader::Utf8Next(p, left, &cp);
@@ -173,7 +173,7 @@ void RenderReaderPage() {
         RenderTocList();
         return;
     }
-    // 设置卡片盖在正文上：重绘正文时保持卡片；其它情况回到沉浸
+    // Settings card covers the body: keep the card when redrawing the body; otherwise return to immersive
     const bool settings_overlay = (st.reader.read_chrome == BookUiState::ReadChrome::kSettings);
     SyncReaderAaForImmersion(true);
     if (!settings_overlay) {
@@ -182,14 +182,14 @@ void RenderReaderPage() {
         SetReadSettingsSheetVisible(false);
     }
     ApplyReaderPageGeometry(ReaderGeomMode::kImmersive);
-    // 目录等会把 content 设成 flex；正文用绝对坐标居中，必须关掉 layout
+    // TOC etc. set content to flex; body is centered with absolute coordinates, so layout must be disabled
     lv_obj_set_style_layout(st.reader.content, LV_LAYOUT_NONE, 0);
 
     const bool page_images = st.reader.session->IsPageImagesMode();
     const lv_coord_t vw = st.reader.session->ViewportWidth();
     const lv_coord_t vh = st.reader.session->ViewportHeight();
     const bool viewport_changed = vw != st.reader.viewport_w || vh != st.reader.viewport_h;
-    // 分页视口与当前几何不一致：重排（宽或高任一过期都会让末行挤进底栏 / 行宽偏短）
+    // Pagination viewport differs from current geometry: reflow (stale width or height pushes the last line into the bottom bar / makes lines short)
     if (st.reader.viewport_w > 40 && st.reader.viewport_h > 40 && vw > 40 && vh > 40 &&
         viewport_changed && !st.reader.opening.load() &&
         !st.reader.layout_busy.load() && !st.reader.session->LiveRelayoutPending()) {
@@ -200,7 +200,7 @@ void RenderReaderPage() {
         return;
     }
 
-    // 视口尚未生效或章节仍在重排时，不能把旧页按新方向重新绘制。
+    // While the viewport is not yet applied or the chapter is still reflowing, do not redraw the old page in the new orientation.
     if (st.reader.layout_again || viewport_changed ||
         (st.reader.session->Info().format != reader::BookFormat::kTxt &&
          st.reader.session->LiveRelayoutPending() && !st.reader.session->NeedsCurrentPagePreview() &&
@@ -317,7 +317,7 @@ void RenderReaderPage() {
         }
     };
 
-    // 正文统一预渲为 L8，插图按同一布局坐标异步填充。
+    // Body is uniformly prerendered as L8; illustrations are filled asynchronously at the same layout coordinates.
     if (!page_images && book_font != nullptr && content_h > 40 &&
         max_w > 40 && !prepared->raster.empty()) {
         const lv_coord_t col_w = prepared->column_width;
@@ -380,7 +380,7 @@ void RenderReaderPage() {
         return;
     }
 
-    // LVGL label/插图路径
+    // LVGL label/illustration path
     if (reuse_raster && st.reader.text_raster_image) {
         lv_obj_clean(st.reader.content);
         AttachReadBodyInput(st.reader.content);
@@ -426,7 +426,7 @@ void RenderReaderPage() {
 
     UpdateReadFooter();
     FinishReaderFirstPaintGate();
-    // 重绘阻塞期间 tick 仍走：复位长按计时，避免恢复后一次判定就 LONG_PRESSED
+    // Tick keeps running while redraw blocks: reset the long-press timer so the first check after resume is not LONG_PRESSED
     ResetPointerLongPress();
     if (settings_overlay) {
         SetReadStatusVisible(true);
@@ -436,7 +436,7 @@ void RenderReaderPage() {
 
 lv_obj_t* CreateReaderScreen(const reader::BookInfo& info) {
     auto& st = Book_State();
-    // 硬护栏：layout/open worker 仍用旧 session 时禁止 make_unique 拆掉（UAF）
+    // Hard guard: forbid make_unique tearing down the session while layout/open worker still uses the old one (UAF)
     if (ReaderWorkersBusy()) {
         WarnReaderWorkersBusy("CreateReaderScreen");
         return BookScreen::Create();
@@ -448,10 +448,10 @@ lv_obj_t* CreateReaderScreen(const reader::BookInfo& info) {
     s_reader_first_paint = true;
     StopReaderAutoOrient();
     DisplayUiSetOrient(ReaderDisplayOrient());
-    // 仅打开正文时加载 SD 字体；界面控件用固件字
+    // Load SD font only when opening the body; UI widgets use firmware fonts
     EnsureBookFont();
     CancelReadFontScan();
-    // 换新 session 前停旧 timer/墙钟，避免回调 UAF 或漏写本段秒数
+    // Stop the old timer/wall clock before switching session, avoiding callback UAF or missing seconds for this segment
     if (!RetireReaderSession()) {
         st.reader.deferred_cleanup = true;
         return BookScreen::Create();
@@ -482,7 +482,7 @@ lv_obj_t* CreateReaderScreen(const reader::BookInfo& info) {
     if (status.notification_label) {
         lv_obj_add_flag(status.notification_label, LV_OBJ_FLAG_HIDDEN);
     }
-    // 沉浸阅读：默认藏顶栏，正文占满状态栏区域
+    // Immersive reading: hide the top bar by default; body fills the status bar area
     SetReadStatusVisible(false);
 
     st.reader.title_label = nullptr;
@@ -498,7 +498,7 @@ lv_obj_t* CreateReaderScreen(const reader::BookInfo& info) {
     st.reader.read_chrome = BookUiState::ReadChrome::kReading;
     st.reader.toc_list_page = 0;
 
-    // 底部阅读浮层（默认隐藏；菜单打开后显示时长页）
+    // Bottom reading overlay (hidden by default; shows the duration page when the menu opens)
     lv_obj_t* sheet = lv_obj_create(scr);
     st.settings.settings_sheet = sheet;
     lv_obj_remove_style_all(sheet);
@@ -516,12 +516,12 @@ lv_obj_t* CreateReaderScreen(const reader::BookInfo& info) {
     lv_obj_set_flex_align(sheet, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     Book_DisableScroll(sheet);
     lv_obj_add_flag(sheet, LV_OBJ_FLAG_CLICKABLE);
-    // 点在卡片空白处不穿透到正文（避免误收）
+    // Taps on blank card area do not pass through to the body (avoid accidental close)
     lv_obj_add_event_cb(
         sheet, [](lv_event_t* ev) { lv_event_stop_bubbling(ev); }, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_flag(sheet, LV_OBJ_FLAG_HIDDEN);
 
-    // 阅读根容器内上下紧接，底栏固定高度，信息标签在槽内居中。
+    // Stacked tightly inside the reading root container; bottom bar has fixed height, info label centered in the slot.
     lv_obj_t* foot_host = lv_obj_create(scr);
     lv_obj_remove_style_all(foot_host);
     lv_obj_set_size(foot_host, LV_HOR_RES, ReaderFooterHeight());
@@ -544,7 +544,7 @@ lv_obj_t* CreateReaderScreen(const reader::BookInfo& info) {
     Book_DisableScroll(footer);
     st.reader.page_label = footer;
 
-    // 建屏时固定层叠顺序：正文、底栏、设置、状态栏；尺寸与显隐不再调整层级。
+    // Fixed stacking order at screen creation: body, bottom bar, settings, status bar; size and visibility no longer change layering.
     lv_obj_move_foreground(sheet);
     lv_obj_move_foreground(status.bar);
     lv_obj_move_foreground(status.overlay);
@@ -560,7 +560,7 @@ lv_obj_t* CreateReaderScreen(const reader::BookInfo& info) {
     SyncFooterClockTimer();
     st.reader.session->SetViewport(st.reader.viewport_w, st.reader.viewport_h);
     ScreenSetIsHome(false);
-    // factory=ResumeReader：进百问压栈后返回依 .pos 续读；短按 HOME 回详情
+    // factory=ResumeReader: after Baiwen is pushed, returning resumes from .pos; short HOME press returns to detail
     VkKey_AttachScreen(scr, kScreenRead, BookAiLongPressDesc(ResumeReaderScreen));
     StartOpenWorker(st.shelf.selected);
     return scr;

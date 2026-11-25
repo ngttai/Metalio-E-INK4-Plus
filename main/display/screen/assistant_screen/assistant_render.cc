@@ -22,7 +22,7 @@ cJSON* MakeComp(const char* id, const char* type) {
     return o;
 }
 
-// 把一页 FlowItem 编成 updateComponents，交给 a2ui 按原样式渲染。
+// Encode one page of FlowItems into updateComponents and hand it to a2ui to render with the original style.
 bool BuildPageJson(const FlowList& page, ChatString& out_json) try {
     cJSON* root = cJSON_CreateObject();
     std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root_owner(root, &cJSON_Delete);
@@ -45,7 +45,7 @@ bool BuildPageJson(const FlowList& page, ChatString& out_json) try {
     };
     auto add_child_to_parent = [&](const std::string& id) {
         if (!open_cards.empty()) {
-            // 挂到当前 Card：在 comps 里找到该 card 的 children 数组
+            // Attach to the current Card: find that card's children array in comps
             const char* card_id = open_cards.back().c_str();
             const cJSON* it = nullptr;
             cJSON_ArrayForEach(it, comps) {
@@ -123,7 +123,7 @@ bool BuildPageJson(const FlowList& page, ChatString& out_json) try {
                                                                                   : kDefaultImgW);
                 };
                 if (item.center) {
-                    // 与 Image 相同：分页扁平化会丢掉嵌套 Column；居中需重建 wrap
+                    // Same as Image: pagination flattening drops nested Columns; centering requires rebuilding the wrap
                     const std::string wrap_id = id;
                     const std::string math_id = next_id();
                     cJSON* wrap = MakeComp(wrap_id.c_str(), "Column");
@@ -231,7 +231,7 @@ bool BuildPageJson(const FlowList& page, ChatString& out_json) try {
                     continue;
                 }
                 if (item.center) {
-                    // 分页扁平化会丢掉嵌套 Column；居中需重建 wrap（gap/pad=0 避免撑高）
+                    // Pagination flattening drops nested Columns; centering requires rebuilding the wrap (gap/pad=0 to avoid extra height)
                     const std::string wrap_id = id;
                     const std::string img_id = next_id();
                     cJSON* wrap = MakeComp(wrap_id.c_str(), "Column");
@@ -268,7 +268,7 @@ bool BuildPageJson(const FlowList& page, ChatString& out_json) try {
         }
     }
 
-    // 未闭合 Card：保持打开即可（跨页卡片下半页）
+    // Unclosed Card: just keep it open (lower half of a card spanning pages)
     char* raw = cJSON_PrintUnformatted(root);
     root_owner.reset();
     if (raw == nullptr) {
@@ -349,7 +349,7 @@ void Assistant_RenderCurrentPage() {
     }
     a2ui_take_pending_refresh();
 
-    // a2ui root 默认 100% 高会拉满；改为随内容，避免裁切
+    // a2ui root defaults to 100% height and stretches; make it fit content to avoid clipping
     if (lv_obj_get_child_cnt(Assistant_State().chrome.content) > 0) {
         lv_obj_t* root = lv_obj_get_child(Assistant_State().chrome.content, 0);
         if (root != nullptr) {

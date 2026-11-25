@@ -105,7 +105,7 @@ void Network_ReleaseUiKeepNet() {
 }
 
 static void Network_DestroyOwnedNetif() {
-    // esp_wifi_init 失败时也可能已 create_default_wifi_sta；须用 default 析构卸驱动挂接
+    // esp_wifi_init may have already called create_default_wifi_sta on failure; use the default destructor to detach the driver
     if (Network_State().netif != nullptr) {
         esp_netif_destroy_default_wifi(Network_State().netif);
         Network_State().netif = nullptr;
@@ -122,7 +122,7 @@ bool Network_WifiInitForScreen() {
     const esp_err_t mode_err = esp_wifi_get_mode(&mode_before);
     Network_State().wifi_station_was_active = (mode_err == ESP_OK && mode_before != WIFI_MODE_NULL);
     if (Network_State().wifi_station_was_active) {
-        // 驱动已初始化时先释放旧 STA；暂停状态无需恢复后再关闭。
+        // If the driver is initialized, release the old STA first; a paused state need not be resumed before shutdown.
         auto& sta = WifiStation::GetInstance();
         sta.Stop();
     }
@@ -170,7 +170,7 @@ bool Network_WifiInitForScreen() {
     esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &Network_WifiEvtHandler, nullptr,
                                               &Network_State().ip_evt_inst);
 
-    // 驱动已 init：后续失败走完整 Teardown（含 deinit），勿只毁 netif
+    // Driver already init: later failures go through full Teardown (including deinit), do not only destroy the netif
     Network_State().wifi_initialized = true;
     err = esp_wifi_set_mode(WIFI_MODE_STA);
     if (err != ESP_OK) {
@@ -189,7 +189,7 @@ bool Network_WifiInitForScreen() {
 }
 
 void Network_WifiTeardownForScreen() {
-    // wifi_initialized=false 时仍可能残留 netif（init 中途失败）
+    // A netif may still remain when wifi_initialized=false (init failed midway)
     if (!Network_State().wifi_initialized) {
         Network_DestroyOwnedNetif();
         return;
@@ -315,7 +315,7 @@ static void ScanOnce() {
         Network_State().scan_results.push_back(std::move(it));
     }
 
-    // 先清 in-progress，再投递 UI：避免排队中的 Rebuild 仍看到扫描中而盖掉结果列表
+    // Clear in-progress first, then post to UI: prevents a queued Rebuild from still seeing scanning and overwriting the result list
     Network_State().nearby_page = 0;
     Network_State().scan_in_progress = false;
 
@@ -565,7 +565,7 @@ void Network_ScheduleConnect(const std::string& ssid, const std::string& passwor
     snprintf(buf, sizeof(buf), Lang::Strings::NETWORK_CONNECTING_FMT, ssid.c_str());
     Network_OpenStatusOverlay(buf);
 
-    // 连接成功后写入 NVS，Flash 缓存关闭期间必须使用内部 RAM 栈。
+    // Write to NVS after a successful connection; an internal RAM stack is required while the flash cache is disabled.
     if (xTaskCreateWithCaps(Network_ConnectTask, "net_conn", 4096, ctx, 5, nullptr,
                             MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) != pdPASS) {
         delete ctx;

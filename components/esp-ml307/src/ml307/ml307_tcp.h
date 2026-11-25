@@ -34,7 +34,7 @@ protected:
     std::list<UrcCallback>::iterator urc_callback_it_;
     int last_error_ = 0;
     
-    // 虚函数允许子类自定义SSL配置
+    // Virtual function lets subclasses customize SSL configuration
     virtual bool ConfigureSsl(int port);
 };
 

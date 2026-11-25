@@ -4,70 +4,70 @@
 #include "reader/book_session.h"
 struct ReaderPageResult;
 
-/** @brief 从 LVGL 事件读取触点坐标 */
+/** @brief Read touch point coordinates from an LVGL event */
 bool ReadEventPoint(lv_event_t* e, lv_point_t* out);
-/** @brief 盖板键与长按提交翻页增量，后台任务准备目标页 */
+/** @brief Cover keys and long press submit page turn deltas; a background task prepares the target page */
 bool QueueReaderPageTurn(int dir);
-/** @brief 请求退回阅读应用首页 */
+/** @brief Request returning to the reader app home page */
 void RequestBackHome();
-/** @brief 完成离开正文后的延迟清理 */
+/** @brief Finish the deferred cleanup after leaving the body */
 void FinishDeferredCleanup();
-/** @brief 提交最终进度并将会话析构交给回收任务；队列满时保留会话供重试。 */
+/** @brief Commit final progress and hand session destruction to the reclaim task; keep the session for retry when the queue is full. */
 bool RetireReaderSession();
-/** @brief 预留 SD 事务并后台销毁会话；成功后取得指针所有权。 */
+/** @brief Reserve an SD transaction and destroy the session in the background; takes ownership of the pointer on success. */
 bool ScheduleReaderSessionCleanup(reader::BookSession* session);
-/** @brief 打开/排版/正文/插图 worker 是否忙碌 */
+/** @brief Whether open/layout/body/illustration workers are busy */
 bool ReaderWorkersBusy();
-/** @brief 阅读相关 worker 占线时打一条，便于串口对照「点了继续阅读却无 StartOpenWorker」 */
+/** @brief Log once when a reading-related worker is busy, to check on the serial console "tapped Continue Reading but no StartOpenWorker" */
 void WarnReaderWorkersBusy(const char* where);
-/** @brief 与进百问同源：open_token 失效 worker 回调；opening 时 deferred_cleanup，避免 UAF/泄漏 */
+/** @brief Same source as entering Baiwen: open_token invalidates worker callbacks; deferred_cleanup while opening, avoiding UAF/leaks */
 void ReleaseReaderSessionForLeave();
-/** @brief 导航真正执行前清理当前活动阅读屏；须在 LVGL 任务调用。 */
+/** @brief Clean up the currently active reader screen before navigation actually runs; must be called on the LVGL task. */
 void ReleaseReaderForSystemHome();
-/** @brief 从目录/设置等返回已有正文屏 */
+/** @brief Return to the existing body screen from TOC/settings etc. */
 lv_obj_t* ResumeReaderScreen();
-/** @brief 从正文请求打开百问 */
+/** @brief Request opening Baiwen from the body */
 void RequestOpenAssistantFromReader();
-/** @brief 打开壁纸应用，并在退出后恢复当前书籍的阅读设置。 */
+/** @brief Open the wallpaper app and restore the current book's reading settings after it exits. */
 void OpenReadingWallpaper();
-/** @brief 与 vk_home 同路：勿在 CLICKED 栈里同步拆 session */
+/** @brief Same path as vk_home: do not tear down the session synchronously in the CLICKED stack */
 bool BookLvAsync(void (*cb)(void*), void* user_data = nullptr);
-/** @brief 注册书库相关异步刷屏入口 */
+/** @brief Register library-related async refresh entries */
 void EnsureBookPaintFns();
-/** @brief 页码已同步改完后调用：序号合并，积压回调跳过已画过的序号。 */
+/** @brief Call after page numbers are synchronously updated: sequence numbers are merged, backlogged callbacks skip already drawn sequences. */
 void RequestRenderBookshelfPage(bool screen_change = false);
-/** @brief 上屏经 ScreenPaintCoalesce：有 pending 则等交完，连点跳到最终页再画 */
+/** @brief Screen updates go through ScreenPaintCoalesce: if pending, wait for it to finish; rapid taps jump to the final page before drawing */
 void RequestRenderReaderPage();
-/** @brief 请求重绘目录列表 */
+/** @brief Request redrawing the TOC list */
 void RequestRenderTocList();
-/** @brief 与 ▲▼/± 同路：合并上屏，勿同步再刷一帧 */
+/** @brief Same path as ▲▼/±: coalesce screen updates, do not refresh another frame synchronously */
 void RequestSettingsSheetPaint();
-/** @brief 目录页不挂正文触摸（不退出/不翻页）；章行自带点击 */
+/** @brief TOC page does not attach body touch (no exit/no page turn); chapter rows have their own click */
 void DetachReadBodyInput(lv_obj_t* obj);
-/** @brief 挂上正文触控（九宫格） */
+/** @brief Attach body touch (3x3 grid) */
 void AttachReadBodyInput(lv_obj_t* obj);
-/** @brief 异步退回系统首页 */
+/** @brief Return to the system home asynchronously */
 void GoHomeFromBookAsync(void* user_data);
-/** @brief 异步打开百问（LVGL 任务） */
+/** @brief Open Baiwen asynchronously (LVGL task) */
 void OpenAssistantFromReaderAsync(void* user_data);
-/** @brief 清空详情封面控件指针 */
+/** @brief Clear the detail cover widget pointer */
 void ClearDetailCoverUiPtrs();
-/** @brief 详情 vk_home / vk_prev → 书架或阅读首页。 */
+/** @brief Detail vk_home / vk_prev -> shelf or reader home. */
 void CancelDetailCoverLoad();
-/** @brief 作废列表/目录封面补全；须在清槽/离页前调用。 */
+/** @brief Invalidate list/TOC cover completion; must be called before clearing slots/leaving the page. */
 void CancelListCoverFill();
-/** @brief 作废正文插图后台解码；翻页 clean 前调用。 */
+/** @brief Invalidate background decoding of body illustrations; call before the page-turn clean. */
 void CancelPageImageLoad();
 
-/** @brief 在 UI 提交导航；相对翻页累加，绝对跳转保留最新目标。 */
+/** @brief Submit navigation on the UI; relative page turns accumulate, absolute jumps keep the latest target. */
 bool RequestReaderNavigation(reader::BookSession::NavigationKind kind, int value = 0);
-/** @brief 在 UI 轮询页面结果，并调度前台导航与后台扫描。 */
+/** @brief Poll page results on the UI and schedule foreground navigation and background scans. */
 void PollReaderPageWork();
-/** @brief 是否存在待执行或正在准备的正文请求。 */
+/** @brief Whether there is a pending or in-preparation body request. */
 bool ReaderPageWorkPending();
-/** @brief 取走已发布的正文结果，由正文绘制函数消费。 */
+/** @brief Take the published body result, consumed by the body drawing function. */
 std::unique_ptr<ReaderPageResult> TakeReaderPageResult();
-/** @brief 离开或换参时作废结果并清空积压输入。 */
+/** @brief On leaving or parameter change, invalidate results and clear backlogged input. */
 void CancelReaderPageWork();
-/** @brief 作废正文邻页预取；在分页索引替换后防止使用旧预览结果。 */
+/** @brief Invalidate body neighbor page prefetch; prevents using stale preview results after the pagination index is replaced. */
 void InvalidateReaderPagePrefetch();

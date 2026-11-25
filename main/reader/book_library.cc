@@ -30,11 +30,11 @@ BookFormat DetectFormatByPath(const char* path) {
     if (ext == ".txt") {
         return BookFormat::kTxt;
     }
-    // .epub 正常；无 LFN 时 8.3 会把扩展名截成 .epu，一并认作 EPUB
+    // .epub is normal; without LFN, 8.3 truncates the extension to .epu, also treated as EPUB
     if (ext == ".epub" || ext == ".epu") {
         return BookFormat::kEpub;
     }
-    // .ebook；8.3 可能截成 .ebo
+    // .ebook; 8.3 may truncate to .ebo
     if (ext == ".ebook" || ext == ".ebo") {
         return BookFormat::kEbook;
     }

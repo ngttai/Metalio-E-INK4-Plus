@@ -7,38 +7,38 @@
 namespace reader {
 
 /**
- * @brief 计算整页阅读方格或点阵背景像素
- * @note 方格和完整灰点均分整页，间距取整误差不超过 1 像素；方格底线内收 1 像素。
+ * @brief Compute the reader grid or dot background pixels for a full page
+ * @note Grids and full gray dots divide the page evenly with at most 1 px rounding error; the grid bottom line is inset by 1 px.
  */
 uint8_t ReadingBackgroundPixel(int mode, int x, int y, int width, int height);
 
 /**
- * @brief 将已分页的正文页画成 L8 位图（白 0xFF / 黑 0x00）
- * @note 按行绘制（PageItem 已是折行结果）；插图保留空位，由现有图片加载流程填充。
- * @param page_h 完整阅读视口高度；内部按实际占用裁剪输出，保留完整视口的行布局
- * @param image_tops 按页内插图顺序返回插图顶部坐标，可为空
- * @param underline_mode kBookReaderUnderline* 同名取值（0/1/2），本头不依赖 book UI
+ * @brief Draw a paginated body page into an L8 bitmap (white 0xFF / black 0x00)
+ * @note Drawn line by line (PageItem is already wrapped); images leave blank slots filled by the existing image loading flow.
+ * @param page_h Full reader viewport height; output is cropped to actual usage internally while keeping the full-viewport line layout
+ * @param image_tops Returns image top coordinates in in-page image order; may be null
+ * @param underline_mode Same values as kBookReaderUnderline* (0/1/2); this header does not depend on the book UI
  */
 bool RasterPageTextToL8(const Page& page, const lv_font_t* font, int spacing_percent,
                         lv_coord_t para_gap, int page_w, int page_h, int underline_mode,
                         RasterImage& out, bool antialias = false, std::vector<int>* image_tops = nullptr, const TextStyle& style = {});
 
 /**
- * @brief 将竖排正文画成 L8 位图，按文字方向排列各列
- * @param right_to_left 为真时列从右往左排列；下划线始终位于列右侧
+ * @brief Draw vertical body text into an L8 bitmap, arranging columns by text direction
+ * @param right_to_left When true, columns run right to left; the underline is always on the right side of a column
  */
 bool RasterPageVerticalTextToL8(const Page& page, const lv_font_t* font, int spacing_percent,
                                 lv_coord_t para_gap, int page_w, int page_h, int rule_mode,
                                 RasterImage& out, bool antialias = false, bool right_to_left = false, const TextStyle& style = {});
 
 /**
- * @brief 按完整视口的共享行单元及插图占位计算已用高度，供裁剪短页输出
- * @return 返回已用高度；页面不适配当前布局或没有内容时返回 0
+ * @brief Compute used height from the full viewport's shared line cells and image placeholders, for cropping short-page output
+ * @return Used height; 0 if the page does not fit the current layout or has no content
  */
 int EstimatePageTextHeight(const Page& page, const lv_font_t* font, int spacing_percent,
                            lv_coord_t para_gap, int max_h, int line_gap = -1);
 
-/** @brief 页内是否仅有文本（可走页光栅） */
+/** @brief Whether the page contains only text (can use the page raster) */
 bool PageIsTextOnly(const Page& page);
 
 }  // namespace reader

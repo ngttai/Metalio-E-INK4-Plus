@@ -216,7 +216,7 @@ esp_err_t UartEthModem::Stop() {
     stop_flag_ = true;
     initializing_ = false;
     if (event_group_) {
-        // 取消尚未收到 Start 的初始化任务，部分任务创建失败也能正常汇合。
+        // Cancel init tasks that have not yet received Start, so joining works even if some task creation failed.
         xEventGroupSetBits(event_group_, kEventStop | kEventStart);
     }
 
@@ -239,7 +239,7 @@ esp_err_t UartEthModem::Stop() {
         for (;;) {
             const auto bits = xEventGroupWaitBits(event_group_, kEventAllTasksDone, pdFALSE, pdTRUE, pdMS_TO_TICKS(10000));
             if ((bits & kEventAllTasksDone) == kEventAllTasksDone) break;
-            // 未退出的任务仍引用队列和 DMA，不能按部分完成位提前释放。
+            // Tasks that have not exited still reference the queue and DMA, so do not release early based on partial completion bits.
             ESP_LOGE(kTag, "Waiting for modem tasks to stop: missing=0x%lx",
                      static_cast<unsigned long>(kEventAllTasksDone & ~bits));
         }
@@ -1781,8 +1781,8 @@ void UartEthModem::ConfigureSrdyInterrupt(bool for_wakeup) {
 
 // ISR handler for SRDY pin changes
 // NOTE: Must stay IRAM-safe (gpio_ll + heap pin copy + FreeRTOS FromISR only).
-// GPIO ISR service 不用 ESP_INTR_FLAG_IRAM：Flash Cache off 时驱动会屏蔽本 ISR，
-// 避免 Cache error；也避免长时间手动关中断导致 TX ACK timeout。
+// GPIO ISR service does not use ESP_INTR_FLAG_IRAM: the driver masks this ISR while Flash Cache is off,
+// avoiding Cache error; also avoids TX ACK timeout from manually disabling interrupts for a long time.
 void IRAM_ATTR UartEthModem::SrdyIsrHandler(void* arg) {
     auto* self = static_cast<UartEthModem*>(arg);
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
@@ -1837,7 +1837,7 @@ void UartEthModem::IpEventHandler(void* arg, esp_event_base_t event_base,
 }
 
 void UartEthModem::CleanupResources(bool cleanup_iot_eth) {
-    // 先断开握手中断，事件队列须保留到所有中断生产者停止之后。
+    // Detach the handshake interrupt first; the event queue must be kept until all interrupt producers have stopped.
     DeinitGpio();
     // Cleanup iot_eth if requested
     if (cleanup_iot_eth) {
@@ -1876,6 +1876,6 @@ void UartEthModem::CleanupResources(bool cleanup_iot_eth) {
         event_queue_ = nullptr;
     }
 
-    // 释放 UART 资源。
+    // Release UART resources.
     DeinitUart();
 }

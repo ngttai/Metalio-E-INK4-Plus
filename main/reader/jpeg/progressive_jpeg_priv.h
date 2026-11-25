@@ -7,30 +7,30 @@
 #include <optional>
 
 namespace reader::jpeg {
-constexpr size_t kPsramReserve = 2 * 1024 * 1024; // 保留给显示和其他业务的 PSRAM
-constexpr size_t kDecodeBudget = 8 * 1024 * 1024; // 解码工作区与结果的单次上限
+constexpr size_t kPsramReserve = 2 * 1024 * 1024; // PSRAM reserved for display and other features
+constexpr size_t kDecodeBudget = 8 * 1024 * 1024; // Per-request limit for the decode workspace and result
 
 struct DecodeContext {
-    const uint8_t* data = nullptr; // 借用内存输入，与 input 二选一
-    FILE* input = nullptr; // 借用文件输入，不接管关闭
-    size_t input_size = 0; // 输入字节数，已检查文件偏移范围
-    int max_width = 0; // 输出宽度上限
-    int max_height = 0; // 输出高度上限
-    ImageDecodeCancelled cancelled = nullptr; // 调用方取消条件
-    void* user = nullptr; // 取消条件上下文
-    ImageDecodeError error = ImageDecodeError::kNone; // 首次错误
-    RasterImage* output = nullptr; // 借用最终 L8 容器
-    uint8_t* arena = nullptr; // 格式工作区，强制 PSRAM
-    size_t arena_size = 0; // 工作区容量
-    size_t used = 0; // 工作区已用字节数
-    uint8_t* work_cache = nullptr; // 扫描快照与中间系数条带，强制 PSRAM
-    size_t work_cache_size = 0; // 条带或分页缓存容量
-    size_t output_bytes = 0; // 最终 L8 预留字节数
-    FILE* work = nullptr; // 按需创建的系数后备文件
-    uint32_t work_size = 0; // 已初始化的工作区末尾
-    char work_path[128] = {}; // 本次请求独占的工作文件
-    std::optional<sd_access::Transaction> transaction; // 覆盖创建、关闭和清理
-    uint32_t last_yield = 0; // 周期性让出 CPU 的时刻
+    const uint8_t* data = nullptr; // Borrowed memory input, mutually exclusive with input
+    FILE* input = nullptr; // Borrowed file input, not closed by the decoder
+    size_t input_size = 0; // Input byte count, file offset range already checked
+    int max_width = 0; // Maximum output width
+    int max_height = 0; // Maximum output height
+    ImageDecodeCancelled cancelled = nullptr; // Caller cancel condition
+    void* user = nullptr; // Cancel condition context
+    ImageDecodeError error = ImageDecodeError::kNone; // First error
+    RasterImage* output = nullptr; // Borrowed final L8 container
+    uint8_t* arena = nullptr; // Format workspace, forced into PSRAM
+    size_t arena_size = 0; // Workspace capacity
+    size_t used = 0; // Workspace bytes used
+    uint8_t* work_cache = nullptr; // Scan snapshots and intermediate coefficient strips, forced into PSRAM
+    size_t work_cache_size = 0; // Strip or paging cache capacity
+    size_t output_bytes = 0; // Bytes reserved for the final L8
+    FILE* work = nullptr; // Coefficient backing file created on demand
+    uint32_t work_size = 0; // Initialized end of the workspace
+    char work_path[128] = {}; // Work file owned exclusively by this request
+    std::optional<sd_access::Transaction> transaction; // Overwrite-create, close and clean up
+    uint32_t last_yield = 0; // Time of the next periodic CPU yield
 
     ~DecodeContext();
     bool Cancelled();
@@ -45,11 +45,11 @@ struct DecodeContext {
     bool WorkWrite(uint32_t offset, const void* bytes, size_t size);
 };
 
-/** @brief 获取有界渐进式格式工作区大小 */
+/** @brief Get the size of the bounded progressive format workspace */
 size_t ProgressiveWorkspaceSize();
-/** @brief 使用扫描条带或系数分页完成渐进式解码 */
+/** @brief Complete progressive decoding using scan strips or coefficient paging */
 bool DecodePagedProgressive(DecodeContext& context);
-/** @brief 在现有 L8 容器中生成有界解码结果，失败时释放工作资源 */
+/** @brief Produce a bounded decode result in the existing L8 container; work resources are freed on failure */
 bool DecodeProgressiveFallback(const uint8_t* data, FILE* input, size_t size, int max_w, int max_h,
                                RasterImage& out, ImageDecodeCancelled cancelled, void* user,
                                ImageDecodeError* error);

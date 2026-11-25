@@ -1,20 +1,20 @@
 #pragma once
 
-/** @brief 即时应用排版预览（可重载字体） */
+/** @brief Apply layout preview immediately (may reload font) */
 void ApplyReaderLayoutLive(bool reload_font);
-/** @brief 取消排版防抖定时器 */
+/** @brief Cancel the layout debounce timer */
 void CancelLayoutDebounce();
-/** @brief 关卡：落盘未完成的 ± 排版；StartChapterPageWorker 自检 Needs（卡上曾推迟） */
+/** @brief On card close: commit pending +/- layout; StartChapterPageWorker self-checks Needs (deferred on the card) */
 void FlushLayoutDebounce();
-/** @brief 防抖调度排版应用 */
+/** @brief Debounced scheduling of layout apply */
 void ScheduleLayoutApply(bool reload_font);
-/** @brief 排版提示是否忙碌 */
+/** @brief Whether the layout hint is busy */
 bool IsLayoutHintBusy();
-/** @brief 标记排版提示忙碌 */
+/** @brief Mark the layout hint busy */
 void MarkLayoutHintBusy();
-/** @brief 标记排版提示完成 */
+/** @brief Mark the layout hint done */
 void MarkLayoutHintDone();
-/** @brief 确保排版提示定时器存在 */
+/** @brief Ensure the layout hint timer exists */
 void EnsureLayoutHintTimer();
-/** @brief 停止排版提示定时器 */
+/** @brief Stop the layout hint timer */
 void StopLayoutHintTimer();

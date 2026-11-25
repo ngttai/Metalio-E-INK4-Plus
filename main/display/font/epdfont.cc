@@ -48,19 +48,19 @@ struct epdfont_t {
     epdfont_interval_t* intervals = nullptr;
     epdfont_glyph_t* glyphs = nullptr;
 
-    // 页级位图缓存（连续缓冲 + 索引）
+    // Page-level bitmap cache (contiguous buffer + index)
     uint8_t* page_bitmap_buf = nullptr;
     size_t page_bitmap_cap = 0;
     size_t page_bitmap_used = 0;
     PageSlot* page_slots = nullptr;
     size_t page_slot_count = 0;
 
-    // 漏字 overflow 环缓冲
+    // Overflow ring buffer for missed glyphs
     OverflowSlot overflow[kOverflowSlots]{};
     size_t overflow_next = 0;
 
     lv_font_t lv{};
-    lv_font_t fallback{}; // 保持当前阅读字体行高与基线的 SD 扩展字体
+    lv_font_t fallback{}; // SD extension font that keeps the current reading font line height and baseline
 };
 
 static bool ReadExact(FILE* fp, void* dst, size_t n) {
@@ -256,8 +256,8 @@ static const void* GetGlyphBitmapCb(lv_font_glyph_dsc_t* g_dsc, lv_draw_buf_t* d
     if (draw_buf == nullptr || draw_buf->data == nullptr) {
         return nullptr;
     }
-    // 必须用调用方 draw_buf 的 stride（page_text_raster 等用大 scratch）；
-    // 若自算 width stride，读侧仍按 header.stride 会错位 → 实心「豆腐块」
+    // Must use the caller draw_buf stride (page_text_raster etc. use a large scratch);
+    // if width stride is computed locally while the reader still uses header.stride, it misaligns -> solid "tofu" blocks
     uint32_t stride_out = draw_buf->header.stride;
     if (stride_out == 0) {
         stride_out = lv_draw_buf_width_to_stride(g.width, LV_COLOR_FORMAT_A8);
@@ -527,7 +527,7 @@ bool epdfont_prewarm_utf8(epdfont_t* font, const char* utf8, size_t len) {
         }
     }
 
-    // 去重后按文件偏移排序，便于顺序 SD 读
+    // Dedupe then sort by file offset for sequential SD reads
     std::sort(needs.begin(), needs.end(),
               [](const Need& a, const Need& b) { return a.gi < b.gi; });
     needs.erase(std::unique(needs.begin(), needs.end(),

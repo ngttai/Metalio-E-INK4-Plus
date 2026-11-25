@@ -2,14 +2,14 @@
 
 #include "assistant_screen_priv.h"
 
-/** @brief 总页超过上限时从 flow 头裁掉旧内容 */
+/** @brief Trim old content from the head of the flow when total pages exceed the limit */
 bool Assistant_TrimFlowToMaxPages();
-/** @brief 追加 flow 分片并视需要跳到新页 */
+/** @brief Append a flow fragment and jump to the new page if needed */
 void Assistant_AppendFlowAndShow(FlowList&& chunk, bool jump_to_new);
-/** @brief 从本地会话存储回放历史到 flow */
+/** @brief Replay history from local session storage into the flow */
 void Assistant_ReplayHistoryFromStore();
-/** @brief 清空当前会话 flow/pages 与相关 UI */
+/** @brief Clear the current session flow/pages and related UI */
 void Assistant_ClearSession();
-/** @brief 流式分片：排队或立即展示 */
+/** @brief Streaming fragment: queue or show immediately */
 void Assistant_QueueOrShowChunk(FlowList&& chunk, bool jump_to_new);
 bool Assistant_ReplaceYunxinSpeech(FlowList&& chunk);

@@ -13,24 +13,24 @@
 #include <esp_heap_caps.h>
 
 namespace {
-constexpr size_t kReadBlock = 4096; // 单个字体读窗口的字节数
-constexpr size_t kReadBlocks = 512; // 同一源字体最多共享 2 MiB 原始文件缓存
-constexpr size_t kCacheWays = 4; // 每组窗口采用最近最少使用淘汰
+constexpr size_t kReadBlock = 4096; // Bytes per font read window
+constexpr size_t kReadBlocks = 512; // Up to 2 MiB raw file cache shared by the same source font
+constexpr size_t kCacheWays = 4; // Each window set uses least-recently-used eviction
 struct ReadBlock {
-    size_t offset = SIZE_MAX; // 文件起点；SIZE_MAX 表示无效
-    uint64_t used = 0; // 最近访问次序
+    size_t offset = SIZE_MAX; // File start offset; SIZE_MAX means invalid
+    uint64_t used = 0; // Most recent access order
 };
 struct FontSource {
-    FILE* file = nullptr; // 同一字体不同字号共享的 SD 文件
-    std::string path; // 源文件完整路径
-    size_t size = 0; // 文件字节数
-    time_t modified = 0; // 用于识别同名源文件替换
-    uint8_t* bytes = nullptr; // 有容量上限的 PSRAM 读窗口
-    size_t block_count = 0; // 实际分配的窗口数量
-    size_t position = SIZE_MAX; // 文件句柄的已知读取位置
-    uint64_t clock = 0; // 窗口访问次序
-    ReadBlock blocks[kReadBlocks]{}; // 四路组相联索引
-    std::mutex mutex; // 串行化多个 FreeType 文件流的定位和读取
+    FILE* file = nullptr; // SD file shared by different sizes of the same font
+    std::string path; // Full source file path
+    size_t size = 0; // File size in bytes
+    time_t modified = 0; // Used to detect replacement of a source file with the same name
+    uint8_t* bytes = nullptr; // Capacity-limited PSRAM read windows
+    size_t block_count = 0; // Number of windows actually allocated
+    size_t position = SIZE_MAX; // Known read position of the file handle
+    uint64_t clock = 0; // Window access order
+    ReadBlock blocks[kReadBlocks]{}; // 4-way set-associative index
+    std::mutex mutex; // Serializes seeks and reads of multiple FreeType file streams
 
     ~FontSource() {
         if (file) std::fclose(file);
@@ -38,9 +38,9 @@ struct FontSource {
     }
 };
 struct FontStream {
-    FT_StreamRec stream{}; // FreeType 文件流，descriptor 指回本包装对象
-    std::shared_ptr<FontSource> source; // 随最后一个字号关闭释放文件和缓存
-    std::atomic<bool>* io_failed = nullptr; // 当前字体实例的读取错误标记
+    FT_StreamRec stream{}; // FreeType file stream; descriptor points back to this wrapper object
+    std::shared_ptr<FontSource> source; // File and cache released when the last size closes
+    std::atomic<bool>* io_failed = nullptr; // Read error flag of the current font instance
 };
 std::mutex source_mutex;
 std::weak_ptr<FontSource> last_source;
@@ -168,7 +168,7 @@ bool TtfOpenFace(FT_Library library, const char* path, FT_Face* face,
         FT_Open_Args args{};
         args.flags = FT_OPEN_STREAM;
         args.stream = &source->stream;
-        // FreeType 的失败路径也会关闭传入的文件流。
+        // FreeType failure paths also close the passed-in file stream.
         const FT_Error result = FT_Open_Face(library, &args, 0, face);
         if (error) *error = result;
         return result == 0;

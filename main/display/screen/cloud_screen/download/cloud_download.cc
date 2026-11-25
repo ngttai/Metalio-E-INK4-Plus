@@ -131,7 +131,7 @@ void AbortCloudSideHttpForDownload() {
     s_dl_owns_http.store(true, std::memory_order_release);
     s_thumb_abort.store(true, std::memory_order_release);
     ++st.data.thumb_epoch;
-    // 打断预览加载任务，详情页保持打开并提示等待
+    // Interrupt preview loading task; detail page stays open and shows a wait hint
     ++st.preview.epoch;
     if (st.preview.open) {
         ClearWallpaperPreviewImage();
@@ -162,7 +162,7 @@ void AsyncDownloadProgress(void* user_data) {
 }
 
 void OnDownloadProgress(int percent, void* /*user*/) {
-    // 仅在 cloud_res_dl 任务调用：禁止碰 Cloud_State()（与 LVGL 并发会踩堆）
+    // Only called in the cloud_res_dl task: never touch Cloud_State() (concurrent with LVGL it corrupts the heap)
     if (s_dl_gate.IsCancelled()) {
         return;
     }
@@ -183,7 +183,7 @@ void OnDownloadProgress(int percent, void* /*user*/) {
 
     auto* msg = new CloudDownloadProgressMsg{};
     msg->percent = percent;
-    // cloud_res_dl 非 LVGL：裸 lv_async_call 会与 timer_handler 竞态踩堆
+    // cloud_res_dl is not LVGL: bare lv_async_call races with timer_handler and corrupts the heap
     if (!ScreenLvAsync(AsyncDownloadProgress, msg)) {
         delete msg;
     }
@@ -288,7 +288,7 @@ void StartResourceDownload(int index, CloudSaveChoice choice) {
             }
             if (n == 9999) save_path.clear();
         }
-        // 遵循统一文件名上限；保留完整 UTF-8 名称，超长时报告失败。
+        // Follow the unified file name limit; keep the full UTF-8 name and report failure if too long.
         if (save_path.size() - slash - 1 > SD_FILE_NAME_MAX_BYTES || save_path == original) save_path.clear();
     } else if ((found != 0 && errno != ENOENT) ||
                (found == 0 && choice == CloudSaveChoice::kReplace && !S_ISREG(info.st_mode))) {

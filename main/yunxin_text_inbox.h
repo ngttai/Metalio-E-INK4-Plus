@@ -9,19 +9,19 @@
 #include <mutex>
 #include <utility>
 
-// 接收端仅更新缓存；快照与句尾在同一锁内投递，保持文本和状态变更顺序。
+// The receiver only updates the cache; snapshots and sentence ends are posted under the same lock to keep text and state changes in order.
 class YunxinTextInbox {
 public:
     struct Snapshot {
-        ChatString text; // 本次展示的文本副本
-        uint32_t generation; // 所属会话代号
-        bool finish; // 是否为句尾
-        uint32_t sequence = 0; // 句尾确认序号，0 表示普通更新
-        std::function<void()> after; // 文本应用后执行的同域状态变更
-        bool queued = false; // 缓存内用于防止重复投递
+        ChatString text; // Copy of the text displayed this time
+        uint32_t generation; // Owning session generation
+        bool finish; // Whether this is a sentence end
+        uint32_t sequence = 0; // Sentence-end acknowledgment sequence; 0 means a normal update
+        std::function<void()> after; // Same-domain state change executed after the text is applied
+        bool queued = false; // Used within the cache to prevent duplicate posting
     };
 
-    /** @brief 更新接收缓存；queue 返回是否接受消息，不得等待业务执行 */
+    /** @brief Update the receive cache; queue returns whether the message was accepted and must not wait for business execution */
     template<class Queue>
     void Push(const char* text, Queue&& queue) {
         if (text == nullptr || text[0] == '\0') { return; }
@@ -43,7 +43,7 @@ public:
         dirty_ = true;
     }
 
-    /** @brief 重试未交付的句尾，再投递最新文本；队列暂满时保留缓存 */
+    /** @brief Retry undelivered sentence ends, then post the latest text; keep the cache when the queue is temporarily full */
     template<class Queue>
     void Update(Queue&& queue) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -52,7 +52,7 @@ public:
         dirty_ = !queue(Snapshot{latest_, generation_.load(), false});
     }
 
-    /** @brief 保存句尾及其状态变更，交付失败后由 Update 重试 */
+    /** @brief Save a sentence end and its state change; Update retries after delivery failure */
     template<class Queue>
     void Finish(Queue&& queue, std::function<void()> after = {}) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -63,7 +63,7 @@ public:
         dirty_ = false;
     }
 
-    /** @brief 失效旧会话并取出残留文本，不再执行旧会话的状态变更 */
+    /** @brief Invalidate the old session and take out residual text; old session state changes are no longer executed */
     ChatVector<Snapshot> Cancel() {
         std::lock_guard<std::mutex> lock(mutex_);
         const auto generation = generation_.fetch_add(1) + 1;
@@ -74,19 +74,19 @@ public:
         }
         if (!latest_.empty()) {
             try { result.push_back(Snapshot{std::move(latest_), generation, true}); }
-            catch (const std::bad_alloc&) { /* 内存不足时仍保留已经缓存的句尾。 */ }
+            catch (const std::bad_alloc&) { /* Keep already cached sentence ends even when memory is low. */ }
         }
         latest_.clear();
         dirty_ = false;
         return result;
     }
 
-    /** @brief 判断快照是否仍属于当前会话 */
+    /** @brief Check whether a snapshot still belongs to the current session */
     bool IsCurrent(const Snapshot& snapshot) const {
         return snapshot.generation == generation_.load();
     }
 
-    /** @brief 确认句尾已应用并归还缓存 */
+    /** @brief Confirm the sentence end has been applied and return the cache */
     void Applied(const Snapshot& snapshot) {
         if (!snapshot.finish || snapshot.sequence == 0) { return; }
         std::lock_guard<std::mutex> lock(mutex_);
@@ -107,14 +107,14 @@ private:
         return true;
     }
     void RememberBoundary(const Snapshot& snapshot) {
-        // 与语音队列容量一致；持续拥塞时保留较新的句尾，避免缓存无界增长。
+        // Same as the voice queue capacity; under sustained congestion keep newer sentence ends to avoid unbounded cache growth.
         if (pending_boundaries_.size() >= 32) pending_boundaries_.erase(pending_boundaries_.begin());
         pending_boundaries_.push_back(snapshot);
     }
-    std::mutex mutex_; // 保护接收缓存和投递顺序
-    ChatString latest_; // 当前句子的最新全文
-    bool dirty_ = false; // 当前全文尚未交付
-    uint32_t sequence_ = 0; // 句尾确认序号
-    ChatVector<Snapshot> pending_boundaries_; // 有界的未确认句尾及其状态变更
-    std::atomic<uint32_t> generation_{0}; // 会话失效代号
+    std::mutex mutex_; // Protects the receive cache and posting order
+    ChatString latest_; // Latest full text of the current sentence
+    bool dirty_ = false; // Current full text not yet delivered
+    uint32_t sequence_ = 0; // Sentence-end acknowledgment sequence
+    ChatVector<Snapshot> pending_boundaries_; // Bounded unacknowledged sentence ends and their state changes
+    std::atomic<uint32_t> generation_{0}; // Session invalidation generation
 };

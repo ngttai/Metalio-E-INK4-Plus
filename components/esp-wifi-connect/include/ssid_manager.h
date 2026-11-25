@@ -6,38 +6,38 @@
 #include <vector>
 
 struct SsidItem {
-    std::string ssid; // 网络名称
-    std::string password; // 网络密码，空串表示开放网络
+    std::string ssid; // Network name
+    std::string password; // Network password; empty string means open network
 };
 
 class SsidManager {
 public:
-    /** @brief 获取无线网络配置管理器 */
+    /** @brief Get the Wi-Fi network configuration manager */
     static SsidManager& GetInstance() {
         static SsidManager instance;
         return instance;
     }
     enum class ReadResult {
-        Ok, // 已读取完整文件
-        Missing, // 文件确实不存在
-        Invalid, // 文件内容非法，可从有效 NVS 修复
-        Error, // 存储不可用或读取失败
+        Ok, // Full file read
+        Missing, // File genuinely does not exist
+        Invalid, // File content invalid; can be repaired from valid NVS
+        Error, // Storage unavailable or read failed
     };
     using ReadStorage = ReadResult (*)(std::string&);
     using WriteStorage = bool (*)(const std::string&);
-    /** @brief 注册存储入口并执行一次开机同步，须在网络启动前调用 */
+    /** @brief Register the storage entry and run one boot-time sync; must be called before networking starts */
     void InitializeStorage(ReadStorage read, WriteStorage write);
-    /** @brief 重试未完成的写卡，不在运行中导入卡配置 */
+    /** @brief Retry pending card writes; does not import card config at runtime */
     void RetryStorage();
-    /** @brief 保存网络，新网络置于列表首位 */
+    /** @brief Save a network; new networks go to the head of the list */
     void AddSsid(const std::string& ssid, const std::string& password);
-    /** @brief 删除指定名称的网络 */
+    /** @brief Delete the network with the given name */
     void RemoveSsid(const std::string& ssid);
-    /** @brief 将指定名称的网络设为默认网络 */
+    /** @brief Make the network with the given name the default */
     void SetDefaultSsid(const std::string& ssid);
-    /** @brief 清空已保存的网络 */
+    /** @brief Clear saved networks */
     void Clear();
-    /** @brief 获取线程安全的网络配置快照 */
+    /** @brief Get a thread-safe snapshot of the network configuration */
     std::vector<SsidItem> GetSsidList() const;
 
 private:

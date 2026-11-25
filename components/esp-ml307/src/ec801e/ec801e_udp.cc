@@ -71,25 +71,25 @@ bool Ec801EUdp::Connect(const std::string& host, int port) {
     // Keep data in one line; Use HEX encoding in response
     at_uart_->SendCommand("AT+QICFG=\"close/mode\",1;+QICFG=\"viewmode\",1;+QICFG=\"sendinfo\",1;+QICFG=\"dataformat\",0,1");
 
-    // 检查这个 id 是否已经连接
+    // Check whether this id is already connected
     std::string command = "AT+QISTATE=1," + std::to_string(udp_id_);
     at_uart_->SendCommand(command);
 
-    // 断开之前的连接（不触发回调事件）
+    // Disconnect the previous connection (without firing callbacks)
     if (instance_active_) {
         at_uart_->SendCommand("AT+QICLOSE=" + std::to_string(udp_id_));
         xEventGroupWaitBits(event_group_handle_, EC801E_UDP_DISCONNECTED, pdTRUE, pdFALSE, UDP_CONNECT_TIMEOUT_MS / portTICK_PERIOD_MS);
         instance_active_ = false;
     }
 
-    // 打开 UDP 连接
+    // Open UDP connection
     command = "AT+QIOPEN=1," + std::to_string(udp_id_) + ",\"UDP\",\"" + host + "\"," + std::to_string(port) + ",0,1";
     if (!at_uart_->SendCommand(command)) {
         ESP_LOGE(TAG, "Failed to open UDP connection");
         return false;
     }
 
-    // 等待连接完成
+    // Wait for connection to complete
     auto bits = xEventGroupWaitBits(event_group_handle_, EC801E_UDP_CONNECTED | EC801E_UDP_ERROR, pdTRUE, pdFALSE, UDP_CONNECT_TIMEOUT_MS / portTICK_PERIOD_MS);
     if (bits & EC801E_UDP_ERROR) {
 
@@ -122,7 +122,7 @@ int Ec801EUdp::Send(const std::string& data) {
         return -1;
     }
 
-    // 在循环外预先分配command
+    // Preallocate command outside the loop
     std::string command = "AT+QISEND=" + std::to_string(udp_id_) + "," + std::to_string(data.size());
     if (!at_uart_->SendCommandWithData(command, 1000, true, data.data(), data.size())) {
         ESP_LOGE(TAG, "Failed to send command");

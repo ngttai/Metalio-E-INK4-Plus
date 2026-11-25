@@ -16,7 +16,7 @@ void Network_RefreshPasswordDisplay() {
     if (Network_State().ui.pwd_lbl == nullptr) {
         return;
     }
-    // 光标仅用于显示，不写入密码缓冲；静态显示避免墨水屏周期刷新。
+    // Cursor is display-only and not written into the password buffer; static display avoids periodic e-ink refreshes.
     const char* tail = Network_State().password;
     const lv_font_t* font = Network_UiFont();
     if (font == nullptr) {
@@ -55,7 +55,7 @@ void Network_BackspacePassword() {
     if (len == 0) {
         return;
     }
-    // UTF-8：退掉末尾完整码点（中文标点等）
+    // UTF-8: remove the last complete code point (Chinese punctuation, etc.)
     do {
         --len;
     } while (len > 0 && (static_cast<unsigned char>(Network_State().password[len]) & 0xC0) == 0x80);
@@ -107,7 +107,7 @@ void Network_BuildPasswordPage(lv_obj_t* parent, lv_coord_t top_y) {
     lv_obj_set_flex_flow(top, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(top, kPwdPageRowGap, 0);
 
-    // 标题行显示连接目标，长 SSID 单行省略。
+    // Title row shows the connection target; long SSID is single-line ellipsized.
     lv_obj_t* title_row = lv_obj_create(top);
     Network_Strip(title_row);
     lv_obj_set_width(title_row, LV_PCT(100));
@@ -117,7 +117,7 @@ void Network_BuildPasswordPage(lv_obj_t* parent, lv_coord_t top_y) {
     lv_obj_set_style_pad_column(title_row, UiSx(4), 0);
     lv_obj_clear_flag(title_row, LV_OBJ_FLAG_SCROLLABLE);
 
-    // 前缀固定宽度，长 SSID 时仍能看见「连接到：」
+    // Fixed-width prefix so "Connect to:" stays visible with long SSIDs
     lv_obj_t* prefix_lbl = lv_label_create(title_row);
     {
         char prefix[40];
@@ -133,7 +133,7 @@ void Network_BuildPasswordPage(lv_obj_t* parent, lv_coord_t top_y) {
 
     Network_State().ui.pwd_ssid_lbl = lv_label_create(title_row);
     lv_label_set_text(Network_State().ui.pwd_ssid_lbl, "");
-    // 宽度由 flex 分配，长 SSID 按实际可用宽度省略。
+    // Width is allocated by flex; long SSID is ellipsized by the actual available width.
     lv_obj_set_flex_grow(Network_State().ui.pwd_ssid_lbl, 1);
     lv_obj_set_width(Network_State().ui.pwd_ssid_lbl, 1);
     lv_obj_set_style_min_width(Network_State().ui.pwd_ssid_lbl, UiSx(24), 0);
@@ -153,7 +153,7 @@ void Network_BuildPasswordPage(lv_obj_t* parent, lv_coord_t top_y) {
         lv_obj_set_style_text_font(hint, ui, 0);
     }
 
-    // 与拨号号码行一致：label + 缓冲，按下即可刷字，无 textarea 光标/布局开销
+    // Same as the dial number row: label + buffer, text refreshes on key press, no textarea cursor/layout overhead
     lv_obj_t* box = lv_obj_create(top);
     Network_Strip(box);
     Network_State().ui.pwd_box = box;
@@ -171,7 +171,7 @@ void Network_BuildPasswordPage(lv_obj_t* parent, lv_coord_t top_y) {
 
     Network_State().ui.pwd_lbl = lv_label_create(box);
     lv_obj_set_width(Network_State().ui.pwd_lbl, 1);
-    // 超长密码显示末尾，保留静态光标，不触发滚动动画。
+    // Overlong passwords show the tail, keeping a static cursor without triggering scroll animation.
     lv_label_set_long_mode(Network_State().ui.pwd_lbl, LV_LABEL_LONG_CLIP);
     if (ui != nullptr) {
         lv_obj_set_style_text_font(Network_State().ui.pwd_lbl, ui, 0);
@@ -202,7 +202,7 @@ void Network_BuildPasswordPage(lv_obj_t* parent, lv_coord_t top_y) {
     lv_obj_set_size(spacer, 1, 0);
     lv_obj_set_flex_grow(spacer, 1);
 
-    // 固定在底部直接显示，避免墨水屏滑动动画连续刷新。
+    // Fixed at the bottom and shown directly, avoiding continuous e-ink refreshes from slide animation.
     Network_State().ui.pwd_keyboard = ScreenKeyboardCreate(page,
         [](ScreenKeyboardEvent event, const char* text, void*) {
             switch (event) {
@@ -223,7 +223,7 @@ void Network_OpenPasswordPage(const std::string& ssid, wifi_auth_mode_t authmode
     Network_State().pending_ssid = ssid;
     Network_State().pending_authmode = authmode;
 
-    // 先清除旧名称，固定标题行仅按实际可用宽度显示新 SSID。
+    // Clear the old name first; fixed title row shows the new SSID only by actual available width.
     lv_label_set_text(Network_State().ui.pwd_ssid_lbl, "");
 
     Network_ClearPassword();
@@ -234,7 +234,7 @@ void Network_OpenPasswordPage(const std::string& ssid, wifi_auth_mode_t authmode
         lv_obj_add_flag(Network_State().ui.list_panel, LV_OBJ_FLAG_HIDDEN);
     }
     lv_obj_clear_flag(Network_State().ui.pwd_page, LV_OBJ_FLAG_HIDDEN);
-    // 先出布局再刷省略，确保按实际分配宽度裁切
+    // Lay out first, then refresh the ellipsis, so clipping uses the actually allocated width
     lv_obj_update_layout(Network_State().ui.pwd_page);
     Book_SetFilenameMiddle(Network_State().ui.pwd_ssid_lbl, ssid.c_str());
     Network_RefreshPasswordDisplay();

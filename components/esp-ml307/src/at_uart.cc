@@ -11,7 +11,7 @@
 #define TAG "AtUart"
 
 
-// AtUart 构造函数实现
+// AtUart constructor implementation
 AtUart::AtUart(gpio_num_t tx_pin, gpio_num_t rx_pin, gpio_num_t dtr_pin, gpio_num_t ri_pin)
     : tx_pin_(tx_pin), rx_pin_(rx_pin), dtr_pin_(dtr_pin), ri_pin_(ri_pin), uart_num_(UART_NUM),
       baud_rate_(115200), initialized_(false), dtr_pin_state_(false),
@@ -58,7 +58,7 @@ void AtUart::Initialize() {
     
     event_group_handle_ = xEventGroupCreate();
     if (!event_group_handle_) {
-        ESP_LOGE(TAG, "创建事件组失败");
+        ESP_LOGE(TAG, "Failed to create event group");
         return;
     }
 
@@ -82,7 +82,7 @@ void AtUart::Initialize() {
         config.intr_type = GPIO_INTR_DISABLE;
         gpio_config(&config);
         gpio_set_level(dtr_pin_, 0);
-        dtr_pin_state_ = false;  // 记录初始状态为低电平
+        dtr_pin_state_ = false;  // Record initial state as low
     }
 
     // Configure RI pin as input with interrupt
@@ -348,7 +348,7 @@ bool AtUart::SetBaudRate(int new_baud_rate, int timeout_ms) {
 
 bool AtUart::SendData(const char* data, size_t length) {
     if (!initialized_) {
-        ESP_LOGE(TAG, "UART未初始化");
+        ESP_LOGE(TAG, "UART not initialized");
         return false;
     }
     
@@ -428,22 +428,22 @@ void AtUart::SetDtrPin(bool high) {
             ESP_LOGI(TAG, "Set DTR pin %d to %d", dtr_pin_, high ? 1 : 0);
         }
         gpio_set_level(dtr_pin_, high ? 1 : 0);
-        dtr_pin_state_ = high;  // 记录DTR pin的状态
+        dtr_pin_state_ = high;  // Record the DTR pin state
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
 
 static const char hex_chars[] = "0123456789ABCDEF";
-// 辅助函数，将单个十六进制字符转换为对应的数值
+// Helper that converts a single hex character to its value
 inline uint8_t CharToHex(char c) {
     if (c >= '0' && c <= '9') return c - '0';
     if (c >= 'A' && c <= 'F') return c - 'A' + 10;
     if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    return 0;  // 对于无效输入，返回0
+    return 0;  // Return 0 for invalid input
 }
 
 void AtUart::EncodeHexAppend(std::string& dest, const char* data, size_t length) {
-    dest.reserve(dest.size() + length * 2 + 4);  // 预分配空间，多分配4个字节用于\r\n\0
+    dest.reserve(dest.size() + length * 2 + 4);  // Preallocate 4 extra bytes for \r\n\0
     for (size_t i = 0; i < length; i++) {
         dest.push_back(hex_chars[(data[i] & 0xF0) >> 4]);
         dest.push_back(hex_chars[data[i] & 0x0F]);
@@ -451,7 +451,7 @@ void AtUart::EncodeHexAppend(std::string& dest, const char* data, size_t length)
 }
 
 void AtUart::DecodeHexAppend(std::string& dest, const char* data, size_t length) {
-    dest.reserve(dest.size() + length / 2 + 4);  // 预分配空间，多分配4个字节用于\r\n\0
+    dest.reserve(dest.size() + length / 2 + 4);  // Preallocate 4 extra bytes for \r\n\0
     for (size_t i = 0; i < length; i += 2) {
         char byte = (CharToHex(data[i]) << 4) | CharToHex(data[i + 1]);
         dest.push_back(byte);

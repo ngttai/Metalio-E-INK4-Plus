@@ -27,7 +27,7 @@ constexpr size_t kMaxPasswordLen = 64;
 constexpr int kPageSizeFallback = 7;
 constexpr int kRestartCountdownSec = 3;
 
-// 源值对齐 397 network_screen；经 UiSx/UiSy 同比例到 470
+// Source values match 397 network_screen; scaled proportionally to 470 via UiSx/UiSy
 constexpr lv_coord_t kBodyPad = UiSx(12);
 constexpr lv_coord_t kBodyRowGap = UiSy(8);
 constexpr lv_coord_t kTabRowH = UiSy(48);
@@ -46,8 +46,8 @@ constexpr lv_coord_t kOverlayBorderW = UiSx(2);
 constexpr lv_coord_t kBtnRadius = UiSx(6);
 constexpr lv_coord_t kBtnBorderW = UiSx(2);
 constexpr lv_coord_t kRowPadHor = UiSx(4);
-constexpr lv_coord_t kRowPadVer = UiSy(6);  // SSID 与底部分割线留缝；单行由对称上下 padding 保证垂直居中
-constexpr lv_coord_t kSavedActionBtnH = UiSy(40);  // 已保存行「设默认/删除」按钮高
+constexpr lv_coord_t kRowPadVer = UiSy(6);  // Gap between SSID and bottom divider; single line vertically centered by symmetric top/bottom padding
+constexpr lv_coord_t kSavedActionBtnH = UiSy(40);  // Height of saved row "Set default/Delete" buttons
 constexpr lv_coord_t kSavedDefBtnW = UiSx(88);
 constexpr lv_coord_t kSavedDelBtnW = UiSx(72);
 constexpr lv_coord_t kPwdPagePad = UiSx(12);
@@ -73,7 +73,7 @@ struct ApItem {
 
 struct UiWidgets {
     lv_obj_t* screen = nullptr;
-    lv_obj_t* list_panel = nullptr;  // 扫网/已保存主面板
+    lv_obj_t* list_panel = nullptr;  // Scan/saved main panel
     lv_obj_t* status_lbl = nullptr;
     lv_obj_t* nearby_tab_btn = nullptr;
     lv_obj_t* saved_tab_btn = nullptr;
@@ -81,11 +81,11 @@ struct UiWidgets {
     lv_obj_t* list = nullptr;
     lv_obj_t* page_lbl = nullptr;
     lv_obj_t* clear_btn = nullptr;
-    // 密码页（全屏，非弹框）：上 SSID+输入，下键盘
+    // Password page (full screen, not a popup): SSID + input on top, keyboard below
     lv_obj_t* pwd_page = nullptr;
     lv_obj_t* pwd_ssid_lbl = nullptr;
-    lv_obj_t* pwd_box = nullptr;   // 输入框边框容器
-    lv_obj_t* pwd_lbl = nullptr;   // 与拨号页一致：label 显示，避免 textarea 重
+    lv_obj_t* pwd_box = nullptr;   // Input box border container
+    lv_obj_t* pwd_lbl = nullptr;   // Same as the dial page: display via label, avoiding heavyweight textarea
     lv_obj_t* pwd_keyboard = nullptr;
     lv_obj_t* status_overlay = nullptr;
     lv_obj_t* status_msg = nullptr;
@@ -97,7 +97,7 @@ struct NearbyClickCtx {
 };
 
 struct SavedActionCtx {
-    std::string ssid; // 按网络名称定位，避免列表重排后下标失效
+    std::string ssid; // Locate by network name, so indices don't become stale after list reordering
 };
 
 struct ConnectCtx {
@@ -106,27 +106,27 @@ struct ConnectCtx {
 };
 
 struct AsyncStatusMsg {
-    uint32_t generation = 0; // 发起页面的代次
+    uint32_t generation = 0; // Generation of the originating page
     char text[160] = {};
 };
 
 struct AsyncFailMsg {
-    uint32_t generation = 0; // 发起页面的代次
+    uint32_t generation = 0; // Generation of the originating page
     std::string title;
     std::string detail;
 };
 
 struct AsyncConnectionMsg {
-    std::string ssid; // 已连接网络名称
-    uint32_t generation = 0; // 发起页面的代次
+    std::string ssid; // Connected network name
+    uint32_t generation = 0; // Generation of the originating page
 };
 
 struct NetworkUiState {
-    std::atomic<uint32_t> generation{0}; // 过滤页面切换前排队的异步结果
+    std::atomic<uint32_t> generation{0}; // Filter async results queued before a page switch
     UiWidgets ui{};
     std::vector<ApItem> scan_results;
-    bool transfer_mode = false; // 连接后提供局域网文件传输
-    ApTransferInfo transfer_info{}; // 已启动服务的网址
+    bool transfer_mode = false; // Provide LAN file transfer after connecting
+    ApTransferInfo transfer_info{}; // URL of the started service
     std::atomic<bool> screen_active{false};
     bool wifi_initialized = false;
     bool ui_net_held = false;
@@ -136,12 +136,12 @@ struct NetworkUiState {
     Tab tab = Tab::kNearby;
     int nearby_page = 0;
     int saved_page = 0;
-    bool transfer_scan_pending = false; // 扫描结果提示结束前暂不显示列表
-    std::string transfer_scan_message; // 居中显示的扫描结果提示
-    lv_timer_t* transfer_scan_timer = nullptr; // 扫描结果提示结束后展开列表
+    bool transfer_scan_pending = false; // Don't show the list until the scan result hint ends
+    std::string transfer_scan_message; // Centered scan result hint
+    lv_timer_t* transfer_scan_timer = nullptr; // Expand the list after the scan result hint ends
     int nearby_page_size = kPageSizeFallback;
     int saved_page_size = kPageSizeFallback;
-    std::string retry_ssid; // 连接失败后允许重新输入已保存网络的密码
+    std::string retry_ssid; // Allow re-entering the saved network's password after connection failure
     std::string pending_ssid;
     wifi_auth_mode_t pending_authmode = WIFI_AUTH_OPEN;
     char password[kMaxPasswordLen + 1] = {};
@@ -156,61 +156,61 @@ struct NetworkUiState {
     std::string restart_headline;
 };
 
-/** @brief 网络屏 UI 单例（先清 in-progress，再投递 UI） */
+/** @brief Network screen UI singleton (clear in-progress first, then post to UI) */
 NetworkUiState& Network_State();
 
-/** @brief 重建当前列表页 */
+/** @brief Rebuild current list page */
 void Network_RebuildListPage();
-/** @brief 进入后自动扫一次 */
+/** @brief Auto-scan once on entry */
 void Network_ScheduleScan();
-/** @brief 调度连接指定 SSID */
+/** @brief Schedule connecting to the given SSID */
 void Network_ScheduleConnect(const std::string& ssid, const std::string& password);
-/** @brief 打开密码页 */
+/** @brief Open password page */
 void Network_OpenPasswordPage(const std::string& ssid, wifi_auth_mode_t authmode);
-/** @brief 关闭密码页 */
+/** @brief Close password page */
 void Network_ClosePasswordPage();
-/** @brief 关闭状态遮罩 */
+/** @brief Close status mask */
 void Network_CloseStatusOverlay();
-/** @brief 打开状态遮罩 */
+/** @brief Open status mask */
 void Network_OpenStatusOverlay(const char* msg);
-/** @brief 打开重启倒计时 */
+/** @brief Open reboot countdown */
 void Network_OpenRestartCountdown(const std::string& headline);
-/** @brief 设置 Tab 按钮选中样式 */
+/** @brief Set Tab button selected style */
 void Network_StyleTabBtn(lv_obj_t* btn, bool selected);
-/** @brief 设置扫描按钮可用样式 */
+/** @brief Set scan button enabled style */
 void Network_StyleScanBtn(bool enabled);
-/** @brief 网络屏 UI 字体 */
+/** @brief Network screen UI font */
 const lv_font_t* Network_UiFont();
-/** @brief 网络屏是否仍存活 */
+/** @brief Whether the network screen is still alive */
 bool Network_ScreenAlive();
-/** @brief WiFi 认证模式文案 */
+/** @brief WiFi auth mode text */
 const char* Network_AuthLabel(wifi_auth_mode_t mode);
-/** @brief 断开原因文案 */
+/** @brief Disconnect reason text */
 const char* Network_DisconnectReasonText(uint8_t reason);
-/** @brief 去掉对象装饰边框/阴影 */
+/** @brief Remove object decorative border/shadow */
 void Network_Strip(lv_obj_t* obj);
-/** @brief 名称可折两行：行高随内容，上下对称内边距避免贴分割线，同时保证单/两行垂直居中 */
+/** @brief Name can wrap to two lines: row height follows content, symmetric vertical padding avoids touching the divider, while keeping single/two lines vertically centered */
 void Network_StyleWifiNameRow(lv_obj_t* row, lv_obj_t* name);
-/** @brief 创建统一风格按钮 */
+/** @brief Create uniformly styled button */
 lv_obj_t* Network_MakeBtn(lv_obj_t* parent, const char* text, lv_coord_t w, lv_coord_t h, lv_event_cb_t cb,
                   void* user_data = nullptr);
-/** @brief 投递状态文案到 UI 线程 */
+/** @brief Post status text to the UI thread */
 void Network_PostStatus(const char* text);
-/** @brief 显示扫描结果提示，结束后展开 WIFI 分组列表 */
+/** @brief Show scan result hint, then expand the WIFI grouped list when it ends */
 void Network_PostScanResult(const char* text);
-/** @brief 投递重建列表到 UI 线程 */
+/** @brief Post list rebuild to the UI thread */
 void Network_PostRebuildList();
-/** @brief 投递扫描按钮可用状态 */
+/** @brief Post scan button enabled state */
 void Network_PostScanBtnEnabled(bool enabled);
-/** @brief 挡 AppIdle（不跑保网断网）；待机计时仍走（Evaluate 先判待机再判 SoftKeepNet） */
+/** @brief Block AppIdle (no keep-network disconnect); standby timer still runs (Evaluate checks standby before SoftKeepNet) */
 void Network_AcquireUiKeepNet();
-/** @brief 释放 UI 保网 */
+/** @brief Release UI keep-network */
 void Network_ReleaseUiKeepNet();
-/** @brief 退屏时拆除 WiFi 扫描/连接态 */
+/** @brief Tear down WiFi scan/connect state when leaving the screen */
 void Network_WifiTeardownForScreen();
-/** @brief 附近网络总页数 */
+/** @brief Total nearby network page count */
 int Network_NearbyPageCount();
-/** @brief 已保存网络总页数 */
+/** @brief Total saved network page count */
 int Network_SavedPageCount();
-/** @brief 构建密码输入页 */
+/** @brief Build password input page */
 void Network_BuildPasswordPage(lv_obj_t* parent, lv_coord_t top_y);

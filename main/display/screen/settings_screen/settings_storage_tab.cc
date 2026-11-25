@@ -90,7 +90,7 @@ static void RefreshStorageUi() {
         if (s_ui.usb_btn_lbl != nullptr) {
             lv_obj_set_style_text_color(s_ui.usb_btn_lbl, on ? lv_color_white() : lv_color_black(), 0);
         }
-        // 忙时仍可点：翻转期望态，避免反复开关时点击被吞掉。
+        // Still tappable while busy: flip the desired state so taps are not swallowed during repeated toggling.
         const bool can_click =
             vd.IsSupported() && (vd.IsGadgetActive() || has_card || vd.IsBusy());
         if (can_click) {

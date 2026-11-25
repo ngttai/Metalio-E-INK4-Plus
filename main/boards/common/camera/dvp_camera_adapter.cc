@@ -102,7 +102,7 @@ std::string DvpCamera::Explain(const std::string& question) {
     if (status != 200) {
         throw std::runtime_error("Vision service HTTP error / 视觉服务 HTTP 错误: " + std::to_string(status));
     }
-    // 持续消费接收队列，避免较长识别结果触发 HTTP 接收背压。
+    // Keep consuming the receive queue, so long recognition results do not trigger HTTP receive backpressure.
     std::string result;
     char buffer[1024];
     int received;

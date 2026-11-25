@@ -2,47 +2,47 @@
 
 #include "network_screen_priv.h"
 
-/** @brief 已保存项设为默认网络 */
+/** @brief Set saved item as default network */
 void Network_OnSavedSetDefault(lv_event_t* e);
-/** @brief 投递「刷新」按钮使能状态到 UI 任务 */
+/** @brief Post "Refresh" button enable state to the UI task */
 void Network_PostScanBtnEnabled(bool enabled);
-/** @brief 重建附近 WiFi 列表当前页 */
+/** @brief Rebuild current page of nearby WiFi list */
 void Network_RebuildNearbyPage();
-/** @brief 设置状态栏文案（须在 LVGL 任务） */
+/** @brief Set status bar text (must be in LVGL task) */
 void Network_SetStatus(const char* text);
-/** @brief 异步设置状态栏文案（lv_async 载荷） */
+/** @brief Asynchronously set status bar text (lv_async payload) */
 void Network_AsyncSetStatus(void* p);
-/** @brief 重建已保存列表当前页 */
+/** @brief Rebuild current page of saved list */
 void Network_RebuildSavedPage();
-/** @brief 切换附近 / 已保存 Tab */
+/** @brief Switch Nearby / Saved Tab */
 void Network_SwitchTab(Tab tab);
-/** @brief 异步重建列表（lv_async 载荷） */
+/** @brief Asynchronously rebuild list (lv_async payload) */
 void Network_AsyncRebuildList(void* p);
-/** @brief 附近列表项删除 */
+/** @brief Nearby list item delete */
 void Network_OnNearbyItemDelete(lv_event_t* e);
-/** @brief 已保存项移除 */
+/** @brief Saved item remove */
 void Network_OnSavedRemove(lv_event_t* e);
-/** @brief 异步刷新扫描按钮样式 */
+/** @brief Asynchronously refresh scan button style */
 void Network_AsyncStyleScan(void* p);
-/** @brief 已保存列表总页数 */
+/** @brief Total saved list page count */
 int Network_SavedPageCount();
-/** @brief 切到附近 Tab */
+/** @brief Switch to Nearby Tab */
 void Network_OnNearbyTab(lv_event_t* e);
-/** @brief 附近列表总页数 */
+/** @brief Total nearby list page count */
 int Network_NearbyPageCount();
-/** @brief 按当前 Tab 重建列表页 */
+/** @brief Rebuild list page for the current Tab */
 void Network_RebuildListPage();
-/** @brief 切到已保存 Tab */
+/** @brief Switch to Saved Tab */
 void Network_OnSavedTab(lv_event_t* e);
-/** @brief 已保存行删除按钮 */
+/** @brief Saved row delete button */
 void Network_OnSavedBtnDelete(lv_event_t* e);
-/** @brief 投递状态文案到 UI 任务 */
+/** @brief Post status text to the UI task */
 void Network_PostStatus(const char* text);
-/** @brief 附近列表项点击（连接或弹密码） */
+/** @brief Nearby list item click (connect or show password prompt) */
 void Network_OnNearbyItemClicked(lv_event_t* e);
-/** @brief 清空已保存网络 */
+/** @brief Clear saved networks */
 void Network_OnClearSaved(lv_event_t* e);
-/** @brief 投递重建列表到 UI 任务 */
+/** @brief Post list rebuild to the UI task */
 void Network_PostRebuildList();
-/** @brief 点击刷新：发起扫描 */
+/** @brief Click Refresh: start scan */
 void Network_OnScanClicked(lv_event_t* e);

@@ -8,8 +8,8 @@
 #include <cstring>
 
 struct SettingsLangOption {
-    const char* code; // 语言码
-    const char* (*title)(); // 选项标题
+    const char* code; // Language code
+    const char* (*title)(); // Option title
 };
 
 static const char* TitleZh() {
@@ -26,8 +26,8 @@ static constexpr SettingsLangOption kLangOptions[] = {
 static constexpr int kLangOptionCount = sizeof(kLangOptions) / sizeof(kLangOptions[0]);
 
 struct SettingsLangUi {
-    lv_obj_t* btns[kLangOptionCount] = {}; // 选项按钮
-    lv_obj_t* current_lbl = nullptr; // 当前语言文案
+    lv_obj_t* btns[kLangOptionCount] = {}; // Option buttons
+    lv_obj_t* current_lbl = nullptr; // Current language text
 };
 
 static SettingsLangUi s_ui;
@@ -56,7 +56,7 @@ static void OnLangOptionClicked(lv_event_t* e) {
     if (code == nullptr || std::strcmp(Lang::CODE, code) == 0) {
         return;
     }
-    // 内存先切；NVS 由 SetLanguage 异步落盘（勿在 LVGL 任务直接写 flash）
+    // Switch in memory first; NVS is persisted asynchronously by SetLanguage (do not write flash directly in the LVGL task)
     Lang::SetLanguage(code, true);
     SettingsScreen::ReloadAfterLanguageChange();
 }

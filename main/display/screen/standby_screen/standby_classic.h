@@ -4,8 +4,8 @@
 
 #include "lvgl.h"
 
-// 经典待机 UI（日期 / 天气 / 待办）。仅由 StandbyScreen 入口在判定无待机壁纸时调用。
-// 天气 RAM/NVS 可被首页 Hero 等只读复用（StandbyClassic_CopyWeatherView + listener），勿共享 UI 指针。
+// Classic standby UI (date / weather / todos). Called only by the StandbyScreen entry when no standby wallpaper is found.
+// Weather RAM/NVS can be reused read-only by the home Hero etc. (StandbyClassic_CopyWeatherView + listener); do not share UI pointers.
 
 struct StandbyClassicWeatherView {
     bool valid = false;
@@ -16,36 +16,36 @@ struct StandbyClassicWeatherView {
     char lunar[24] = {};
 };
 
-/** @brief 在 root 上构建经典待机控件；as_overlay=true 时隐藏回首页按钮、待办不可点。 */
+/** @brief Build classic standby widgets on root; when as_overlay=true hide the back-home button and make todos non-clickable. */
 void StandbyClassic_Build(lv_obj_t* root, bool as_overlay);
 
-/** @brief 启动日期填充 + 天气/清单刷新（须在 Build 之后）。 */
+/** @brief Start date fill + weather/list refresh (must be after Build). */
 void StandbyClassic_StartRuntime();
 
-/** @brief 停运行时刷新；可重复调用。 */
+/** @brief Stop runtime refresh; may be called repeatedly. */
 void StandbyClassic_StopRuntime();
 
-/** @brief 清 UI 指针与 todos（Overlay 删除或页卸载后）。 */
+/** @brief Clear UI pointers and todos (after the overlay is deleted or the page is unloaded). */
 void StandbyClassic_Teardown();
 
-/** @brief 确保当日天气已缓存（可读 NVS；缺则 HTTP）；勿在 LVGL 任务调用。 */
+/** @brief Ensure today's weather is cached (may read NVS; HTTP if missing); do not call in the LVGL task. */
 void StandbyClassic_EnsureWeatherCached();
 
-/** @brief 持锁拷贝当日天气 RAM；无有效缓存返回 false。 */
+/** @brief Copy today's weather RAM while holding the lock; returns false if there is no valid cache. */
 bool StandbyClassic_CopyWeatherView(StandbyClassicWeatherView* out);
 
-/** @brief 天气缓存更新后在 LVGL 任务回调（与 classic ApplyWeatherUi 同一次 async）。 */
+/** @brief Callback on the LVGL task after the weather cache updates (in the same async as classic ApplyWeatherUi). */
 using StandbyClassicWeatherUiListener = void (*)();
-/** @brief 注册天气 UI 更新监听 */
+/** @brief Register a weather UI update listener */
 void StandbyClassic_AddWeatherUiListener(StandbyClassicWeatherUiListener cb);
-/** @brief 移除天气 UI 更新监听 */
+/** @brief Remove a weather UI update listener */
 void StandbyClassic_RemoveWeatherUiListener(StandbyClassicWeatherUiListener cb);
 
-/** @brief 若当日未缓存则调度 core0 worker 拉天气（可重复调用，内部去重）。 */
+/** @brief If today is not cached, schedule the core0 worker to fetch weather (may be called repeatedly, deduplicated internally). */
 void StandbyClassic_RequestWeatherEnsure();
 
 /**
- * @brief 农历副行文案：中文用 lunar_zh；英文等为当日星期短名
- * @param lunar_zh 接口农历（可空）
+ * @brief Lunar subline text: Chinese uses lunar_zh; English and others use today's short weekday name
+ * @param lunar_zh Lunar date from the API (may be empty)
  */
 void StandbyClassic_FormatLunarOrWeekday(char* out, size_t out_len, const char* lunar_zh);

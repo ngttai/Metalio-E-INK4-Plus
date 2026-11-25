@@ -2,5 +2,5 @@
 
 #include "home_screen_priv.h"
 
-/** @brief 按样式设置应用卡片外观 */
+/** @brief Set app card appearance by style */
 void Home_ApplyCardStyle(lv_obj_t* cell, int style);

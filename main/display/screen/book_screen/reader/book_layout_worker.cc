@@ -31,9 +31,9 @@
 
 namespace {
 struct LayoutCompletion {
-    uint32_t token = 0; // 完成任务的代次
-    bool ok = false; // 编排结果
-    std::atomic<bool> ready{false}; // 单个在途任务的完成槽，由 UI 消费
+    uint32_t token = 0; // Generation of the completed task
+    bool ok = false; // Layout result
+    std::atomic<bool> ready{false}; // Completion slot for the single in-flight task, consumed by UI
 };
 LayoutCompletion layout_done, chapter_pages_done;
 }
@@ -47,10 +47,10 @@ static void OnLayoutDone(uint32_t token, bool ok) {
     auto& st = Book_State();
 
     const bool mine = (token == st.reader.layout_token.load());
-    // 无论 token 是否作废，本 worker 已结束，必须清 busy（离开时不再提前清）
+    // Whether or not the token is invalidated, this worker has finished and must clear busy (no longer cleared early on leave)
     st.reader.layout_busy.store(false);
     if (st.reader.standby_paused) return;
-    // 离开正文时 layout worker 仍在跑：结束后再关 session
+    // Layout worker still running when leaving the body: close session after it finishes
     if (st.reader.deferred_cleanup && !st.reader.opening.load() && !st.reader.layout_busy.load() &&
         !st.reader.chapter_pages_busy.load() && !st.reader.page_image_busy.load()) {
         FinishDeferredCleanup();
@@ -63,7 +63,7 @@ static void OnLayoutDone(uint32_t token, bool ok) {
     if (!ok) {
         if (st.reader.session->Error() != reader::BookReadError::kCancelled)
             ESP_LOGW(TAG, "layout worker failed error=%d", static_cast<int>(st.reader.session->Error()));
-        // 后台索引失败时保留当前可读页，不自动重开并重复扫描整本书。
+        // When background indexing fails, keep the current readable page; do not auto-reopen and rescan the whole book.
         st.reader.layout_hint_done_until_us = 0;
         StopLayoutHintTimer();
         UpdateReadFooter();
@@ -79,7 +79,7 @@ static void OnLayoutDone(uint32_t token, bool ok) {
         EnsureSettingsSheetAfterLayout();
     }
 
-    // 正文绘制请求完成后再启动整书页数统计，避免争用字体任务和 SD。
+    // Start whole-book page counting only after the body draw request completes, avoiding contention for the font task and SD.
     if ((keep_sheet || !st.reader.session->NeedsChapterPageRebuild()) && !IsLayoutHintBusy()) {
         MarkLayoutHintDone();
     }
@@ -316,12 +316,12 @@ void OnReadContentClicked(lv_event_t* e) {
         return;
     }
     if (st.reader.read_chrome == BookUiState::ReadChrome::kSettings) {
-        // 设置卡片打开时点正文只收起，不走分区动作
+        // While the settings card is open, tapping the body only closes it, without zone actions
         HideReadChrome();
         return;
     }
     if (st.reader.read_chrome == BookUiState::ReadChrome::kToc) {
-        // 目录整页：页内触摸不退出、不翻页；仅盖板 vk 返回
+        // Full-page TOC: in-page touches neither exit nor turn pages; only the cover vk returns
         return;
     }
     lv_point_t pt = {};

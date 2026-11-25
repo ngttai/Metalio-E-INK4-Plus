@@ -7,20 +7,20 @@ extern "C" {
 #endif
 
 /**
- * @brief 连翻步进回调：page_delta 为 ±N 页；返回 false 表示触边应停止
+ * @brief Continuous paging step callback: page_delta is +-N pages; returning false means an edge was hit and it should stop
  */
 typedef bool (*VkPageRepeatStepFn)(int page_delta);
 
-/** @brief 停止当前连翻状态 */
+/** @brief Stop the current continuous paging state */
 void VkPageRepeatStop(void);
 
-/** @brief 若 key 是 vk_prev / vk_next 则启动连翻；触边自动停止 */
+/** @brief If key is vk_prev / vk_next start continuous paging; stops automatically at an edge */
 bool VkPageRepeatTryStart(const char* key, VkPageRepeatStepFn step);
 
-/** @brief 松手时停止连翻；返回 true 表示已消费 */
+/** @brief Stop continuous paging on release; returns true if consumed */
 bool VkPageRepeatOnPressUp(const char* key);
 
-/** @brief 当前是否处于连翻中 */
+/** @brief Whether continuous paging is in progress */
 bool VkPageRepeatIsActive(void);
 
 #ifdef __cplusplus

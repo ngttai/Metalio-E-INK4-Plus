@@ -48,7 +48,7 @@ static void accel_irq_task(void* /*arg*/) {
         ulTaskNotifyTake(pdTRUE, Tracking() ? pdMS_TO_TICKS(50) : portMAX_DELAY);
         while (ulTaskNotifyTake(pdTRUE, 0) > 0) {
         }
-        // 轻睡前会关闭传感器；恢复阅读采样时在本任务重新配置。
+        // The sensor is turned off before light sleep; reconfigured in this task when reading sampling resumes.
         if (Tracking() && !accel.IsReady()) {
             power_i2c_t bus = MakeBus();
             if (!accel.Begin(&bus, Sc7a20h::kDefaultAddr) &&

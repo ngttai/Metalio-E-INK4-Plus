@@ -19,41 +19,41 @@ struct CloudPushResource {
     PushResourceType type = PushResourceType::kUnknown;
     std::string task_id;
     std::string resource_id;
-    std::string name; // 列表展示名（接口 name）
-    std::string resource_name; // 人类可读名（可选）
-    std::string download_url; // 下载 URL
-    std::string cover_image_url; // 封面 URL
-    uint64_t file_size = 0; // 文件大小
-    std::string sha256; // 校验
-    std::string format; // 格式
-    int page_count = 0; // 页数（书籍）
-    std::string font_style; // 字体样式
-    int font_weight = 0; // 字重
+    std::string name; // List display name (API name)
+    std::string resource_name; // Human-readable name (optional)
+    std::string download_url; // Download URL
+    std::string cover_image_url; // Cover URL
+    uint64_t file_size = 0; // File size
+    std::string sha256; // Checksum
+    std::string format; // Format
+    int page_count = 0; // Page count (books)
+    std::string font_style; // Font style
+    int font_weight = 0; // Font weight
 
-    /** @brief 类型中文标签 */
+    /** @brief Type display label */
     const char* TypeLabel() const;
-    /** @brief 缩略图 URL（仅 coverImageUrl） */
+    /** @brief Thumbnail URL (coverImageUrl only) */
     const std::string& CoverThumbUrl() const;
-    /** @brief 是否有封面缩略 URL */
+    /** @brief Whether there is a cover thumbnail URL */
     bool HasCoverThumb() const;
-    /** @brief 本地落盘路径 */
+    /** @brief Local save path */
     std::string LocalPath() const;
-    /** @brief 本地是否已存在对应文件 */
+    /** @brief Whether the corresponding file already exists locally */
     bool IsDownloaded() const;
 };
 
-/** @brief 拉取推送资源列表 */
+/** @brief Fetch push resource list */
 bool FetchPushResources(std::vector<CloudPushResource>& out, std::string& err_out,
                         DownloadGate* gate = nullptr);
-/** @brief 下载单条推送资源 */
+/** @brief Download a single push resource */
 bool DownloadPushResource(const CloudPushResource& item, std::string& err_out,
                           CloudDownloadProgressFn on_progress = nullptr,
                           void* progress_user = nullptr, DownloadGate* gate = nullptr,
                           const char* cover_path = nullptr,
                           const char* save_path = nullptr, bool overwrite = false);
-/** @brief DELETE push-resources（下载回执/用户删除共用） */
+/** @brief DELETE push-resources (shared by download receipt and user delete) */
 bool DeletePushResourceRemote(const CloudPushResource& item, std::string& err_out);
-/** @brief 下载成功回执（等同远端删除任务） */
+/** @brief Download success receipt (equivalent to deleting the remote task) */
 inline bool AckPushResourceDownloaded(const CloudPushResource& item, std::string& err_out) {
     return DeletePushResourceRemote(item, err_out);
 }

@@ -40,7 +40,7 @@ bool wifi_start_pending = false;
 bool main_rail_off_by_policy = false;
 bool main_rail_off_pending = false;
 bool main_rail_on_pending = false;
-bool standby_show_pending = false;           // 锁外 lv_async Show（对齐电源键）
+bool standby_show_pending = false;           // lv_async Show outside the lock (same as power key)
 bool restore_provisioning_ui_pending = false;
 bool touch_asleep = false;
 int idle_cpu_mhz = kIdleMhzDefault;
@@ -65,9 +65,9 @@ std::atomic<int> s_cpu_mhz_pending{0};
 std::atomic<int> s_net_grace_pending{-1};
 std::atomic<int> s_standby_off_pending{-1};
 std::atomic<bool> s_timeout_writer_running{false};
-bool s_hw_flushing = false; // 策略锁保护的硬件串行执行标记
+bool s_hw_flushing = false; // Hardware serial-execution flag protected by the policy lock
 std::atomic<bool> s_cpu_freq_async_queued{false};
-std::atomic<bool> s_foreground_flush_queued{false}; // 合并前台保网变化，避免 UI 等待网络硬件
+std::atomic<bool> s_foreground_flush_queued{false}; // Coalesce foreground keep-network changes so the UI does not wait on network hardware
 
 bool NeedHeld(PowerNeed n)
 {
@@ -81,7 +81,7 @@ bool AnyFullNeed()
 
 bool AnyNetNeed()
 {
-    // 配网/激活态的事务需求；前台页面保网不覆盖其原有无操作待机规则。
+    // Transaction need for provisioning/activation state; foreground page keep-network does not override its existing idle-standby rule.
     return NeedHeld(PowerNeed::AudioSession) || NeedHeld(PowerNeed::LocalMic) ||
            NeedHeld(PowerNeed::OtaDownload) || NeedHeld(PowerNeed::UiKeepNet) ||
            NeedHeld(PowerNeed::PeripheralReset);
@@ -101,7 +101,7 @@ bool DeviceWantsPerf(DeviceState st)
     }
 }
 
-/** PA：仅播报/音频测试；Connecting/Listening 保网但不拉 PA（避免进百问 PA on→off） */
+/** PA: only for announcements/audio test; Connecting/Listening keep network but do not enable PA (avoid PA on->off when entering Baiwen) */
 bool DeviceWantsPa(DeviceState st)
 {
     switch (st) {
@@ -149,7 +149,7 @@ bool UserInactiveLongEnoughLocked()
     if (NeedsHardNetActiveLocked()) {
         return false;
     }
-    // 虚拟 U 盘 / 显式禁待机：禁止无操作进待机（PC 挂载或产测老化可能长时间无触摸）
+    // Virtual USB disk / explicit standby inhibit: block idle standby (PC mount or factory burn-in may go long without touch)
     if (NeedHeld(PowerNeed::UsbVirtualDisk) || NeedHeld(PowerNeed::StandbyInhibit)) {
         return false;
     }
@@ -175,13 +175,13 @@ int64_t InactiveUsLocked()
     return esp_timer_get_time() - pwr::last_user_activity_us;
 }
 
-// 普通空闲：暂留与进待机从 last_user_activity 并行计时
+// Normal idle: linger and standby timers run in parallel from last_user_activity
 bool ParallelNetGraceHoldsLocked()
 {
     return WouldPauseWifiFromAppIdleLocked() && InactiveUsLocked() < pwr::NetGraceUs();
 }
 
-// 配网/激活：满进待机阈值后再跑暂留
+// Provisioning/activation: run linger only after the standby threshold is reached
 bool ProvisioningStandbyGraceHoldsLocked()
 {
     if (!UserInactiveLongEnoughLocked()) {
@@ -249,7 +249,7 @@ void RestoreProvisioningUiAsync(void* /*arg*/)
     }
 }
 
-/** 与 boot_key EnterStandbyAsync 同形：无 lambda；进待机前先停传输 */
+/** Same shape as boot_key EnterStandbyAsync: no lambda; stop transfers before entering standby */
 void EnterStandbyUiShowCb(void* /*arg*/)
 {
     // The UI queue may run after a transfer has acquired its power need.
@@ -284,7 +284,7 @@ pwr::Mode EvaluateLocked()
         return pwr::Mode::StandbyUi;
     }
     if (AllowsUserIdleStandbyLocked() && UserInactiveLongEnoughLocked()) {
-        // 并行计时：暂留已在 AppIdle 前消费，满进待机阈值直接待机，勿二次拉网
+        // Parallel timers: linger already consumed before AppIdle; on reaching standby threshold go straight to standby, do not bring network up again
         pwr::ClearNetGraceLocked();
         return pwr::Mode::StandbyUi;
     }
@@ -298,8 +298,8 @@ pwr::Mode EvaluateLocked()
     if (pwr::net_grace_sec == 0) {
         return pwr::Mode::NetActive;
     }
-    // 策略已 pause WiFi 且无占网：维持 AppIdle（回首页、触摸唤醒、退出待机等）
-    // 需网页靠 UiKeepNet / 各页 OnResumeFromStandby 内 EnsureNetworkReady 自行拉网
+    // Policy has paused WiFi and nothing holds the network: stay in AppIdle (back to home, touch wake, exit standby, etc.)
+    // Pages that need network bring it up themselves via UiKeepNet / EnsureNetworkReady in each page's OnResumeFromStandby
     if (pwr::wifi_stopped_by_policy && !NeedsSoftKeepNetLocked() && !NeedsHardNetActiveLocked()) {
         return pwr::Mode::AppIdle;
     }
@@ -346,7 +346,7 @@ void LoadPowerPrefsFromNvs()
              pwr::idle_to_standby_sec, pwr::net_grace_sec, pwr::standby_to_shutdown_sec);
 }
 
-// LVGL worker 栈在 PSRAM：禁止在该任务里直接写 NVS（会关 cache 触发断言）。
+// LVGL worker stack is in PSRAM: never write NVS directly in this task (it disables cache and triggers an assert).
 void PersistIdleMhzTask(void* arg)
 {
     const int mhz = static_cast<int>(reinterpret_cast<intptr_t>(arg));
@@ -362,7 +362,7 @@ void PersistPowerTimeoutTask(void* /*arg*/)
         const int sec = s_net_grace_pending.exchange(-1);
         const int standby_sec = s_standby_off_pending.exchange(-1);
         if (sec >= 0 || standby_sec >= 0) {
-            // 提交并关闭 NVS 后再处理更新，避免旧值覆盖新值。
+            // Process the update after committing and closing NVS, so an old value cannot overwrite the new one.
             {
                 Settings settings(kPowerNvsNs, true);
                 if (sec >= 0) settings.SetInt(kNetGraceNvsKey, sec);
@@ -426,11 +426,11 @@ void FlushForegroundNetworkAsync()
 {
     if (s_foreground_flush_queued.exchange(true)) return;
     if (!Application::GetInstance().Schedule([]() {
-        // 硬件执行器会重读最新 pending 状态，快速离页或再次待机不会重放旧需求。
+        // The hardware executor re-reads the latest pending state, so quickly leaving a page or re-entering standby will not replay stale needs.
         pwr::FlushCpuFreqOutsideLock();
         s_foreground_flush_queued.store(false);
     }, Application::TaskDomain::Network)) {
-        // 需求已存入引用计数；现有策略节拍会重新评估并执行，不丢失申请或释放。
+        // The need is stored in the refcount; the existing policy tick re-evaluates and executes it, so no acquire or release is lost.
         s_foreground_flush_queued.store(false);
     }
 }
@@ -480,7 +480,7 @@ void QueueCpuMhzLocked(int mhz)
 void FlushCpuFreqOutsideLock()
 {
     if (s_cpu_mhz_pending.load() != 0) {
-        // 优先投递 UI 队列；失败则本任务直接定频
+        // Prefer posting to the UI queue; on failure set the frequency directly in this task
         if (!s_cpu_freq_async_queued.exchange(true, std::memory_order_acq_rel)) {
             if (!ScreenLvAsync(CpuFreqAsyncCb)) {
                 s_cpu_freq_async_queued.store(false, std::memory_order_release);
@@ -492,7 +492,7 @@ void FlushCpuFreqOutsideLock()
         }
     }
 
-    // 网络操作可能阻塞；单个执行方在锁外串行执行，每步重读最新请求。
+    // Network operations may block; a single executor runs them serially outside the lock, re-reading the latest request at each step.
     xSemaphoreTake(mu, portMAX_DELAY);
     if (s_hw_flushing) {
         xSemaphoreGive(mu);
@@ -501,11 +501,11 @@ void FlushCpuFreqOutsideLock()
     s_hw_flushing = true;
     for (;;) {
         enum class Action {
-            None,      // 无待执行操作
-            RailOn,    // 恢复共享电源
-            WifiStop,  // 暂停 WiFi
-            WifiStart, // 恢复 WiFi
-            RailOff,   // 关闭共享电源
+            None,      // No pending operation
+            RailOn,    // Restore shared power
+            WifiStop,  // Pause WiFi
+            WifiStart, // Resume WiFi
+            RailOff,   // Turn off shared power
         };
         Action action = Action::None;
         if (main_rail_on_pending) {
@@ -553,7 +553,7 @@ void FlushCpuFreqOutsideLock()
     restore_provisioning_ui_pending = false;
     xSemaphoreGive(mu);
     if (show_standby) {
-        // 与电源键同：勿经 MainEventLoop，避免被百问等网占死
+        // Same as power key: do not go through MainEventLoop, to avoid being blocked by Baiwen waiting on network
         if (!ScreenLvAsyncUrgent(EnterStandbyUiShowCb)) {
             ScreenLvAsync(EnterStandbyUiShowCb);
         }
@@ -579,16 +579,16 @@ void BeginPowerOffLocked()
     if (shutdown_requested) {
         return;
     }
-    // 关机第一件事：触摸深睡（再刷关机图/脉冲）；待机 LP 已睡则 no-op
+    // First step of power-off: touch deep sleep (then draw power-off image/pulse); no-op if standby LP already put it to sleep
     EnsureTouchSleepLocked();
     shutdown_requested = true;
-    // 关机任务会自行 hold MAIN_PWR；取消未执行的掉电 pending，避免与 pwr_off 竞态
+    // Power-off task holds MAIN_PWR itself; cancel any unexecuted power-down pending to avoid racing with pwr_off
     main_rail_off_pending = false;
     main_rail_on_pending = false;
     power_hw_begin_power_off();
 }
 
-/** 与 want_wifi_off 同条件：AppIdle / 待机 Overlay → MAIN_PWR 掉电 */
+/** Same condition as want_wifi_off: AppIdle / standby Overlay -> MAIN_PWR power down */
 void QueueMainRailForModeLocked(bool want_off)
 {
     if (shutdown_requested) {
@@ -600,7 +600,7 @@ void QueueMainRailForModeLocked(bool want_off)
             main_rail_on_pending = false;
             main_rail_off_pending = true;
         } else if (power_hw_main_rail_is_on()) {
-            // EnsureNetworkReady 等路径曾旁路上电：待机 Overlay 补掉电
+            // Paths like EnsureNetworkReady used to bypass and power up: standby Overlay adds the power-down
             main_rail_off_pending = true;
         }
     } else if (main_rail_off_by_policy) {
@@ -648,7 +648,7 @@ void ApplyLocked(Mode next)
                 QueueMainRailForModeLocked(true);
             }
         }
-        // 档位未变时仍按 DeviceState 刷 PA：Idle↔Speaking 等常停在 NetActive
+        // Even if the level is unchanged, refresh PA by DeviceState: Idle<->Speaking etc. often stays in NetActive
         const bool want_pa =
             !NeedHeld(PowerNeed::PeripheralReset) &&
             !NeedHeld(PowerNeed::UiKeepNet) &&
@@ -694,7 +694,7 @@ void ApplyLocked(Mode next)
         power_hw_pa_set(want_pa);
     }
 
-    // MAIN_PWR 与保网掉电同生命周期（含 4G 板 AppIdle，不依赖 WiFi pause）
+    // MAIN_PWR shares the keep-network power-down lifecycle (including 4G board AppIdle, independent of WiFi pause)
     QueueMainRailForModeLocked(want_main_rail_off);
 }
 
@@ -717,7 +717,7 @@ void PowerPolicy::Init(Board* board)
     LoadPowerPrefsFromNvs();
     SelfCheckThresholdsOnce();
     pwr::board = board;
-    // 首次读取 Wi-Fi NVS 必须早于使用 PSRAM 栈的外设任务启动。
+    // First read of Wi-Fi NVS must happen before peripheral tasks using PSRAM stacks start.
     if (IsWifiBoard()) WifiStation::GetInstance();
     pwr::shutdown_requested = false;
     pwr::lp_session_active = false;
@@ -783,13 +783,13 @@ void PowerPolicy::Release(PowerNeed need)
     if (ref > 0) {
         --ref;
     }
-    // 硬占网 / 虚拟 U 盘 / 禁待机解除后刷新无操作计时，避免立刻进待机
+    // Refresh the idle timer after hard network hold / virtual USB disk / standby inhibit is released, to avoid immediate standby
     if ((hard_before && !NeedsHardNetActiveLocked()) ||
         (usb_before && !NeedHeld(PowerNeed::UsbVirtualDisk)) ||
         (inhibit_before && !NeedHeld(PowerNeed::StandbyInhibit))) {
         pwr::last_user_activity_us = esp_timer_get_time();
     }
-    // 等网任务可能在待机请求后才完成 Resume；最后归还前校正实际 STA 状态。
+    // Network-waiting tasks may finish Resume only after the standby request; correct the actual STA state before the final release.
     if (need == PowerNeed::ForegroundNetwork && StandbyScreen::IsActive() && IsWifiBoard() &&
         !WifiStation::GetInstance().IsLpPaused()) {
         pwr::wifi_stopped_by_policy = false;
@@ -817,7 +817,7 @@ void PowerPolicy::NotifyDeviceState(DeviceState state)
     xSemaphoreTake(pwr::mu, portMAX_DELAY);
     const bool perf_before = DeviceWantsPerf(pwr::device_state);
     pwr::device_state = state;
-    // 聆听/播报期间 DeviceWantsPerf 挡进待机，但不刷新无操作计时；落 Idle 时补刷，避免松手立刻进浅睡
+    // During listening/speaking DeviceWantsPerf blocks standby but does not refresh the idle timer; refresh it on dropping to Idle so light sleep is not entered right after release
     if (perf_before && !DeviceWantsPerf(state)) {
         pwr::last_user_activity_us = esp_timer_get_time();
     }
@@ -841,7 +841,7 @@ void PowerPolicy::NotifyUserActivity()
     }
 
     if (pwr::mode == pwr::Mode::StandbyUi) {
-        // 对齐 397 浅睡语义：退出待机只靠 POWER（EXT1/P17）；触摸深睡未接时勿点屏误 dismiss
+        // Match 397 light-sleep semantics: exit standby only via POWER (EXT1/P17); when touch deep sleep is not wired, do not dismiss on accidental screen taps
         xSemaphoreGive(pwr::mu);
         return;
     }
@@ -966,7 +966,7 @@ void PowerPolicy::SetNetGraceSec(int sec)
         pwr::net_grace_sec = sec;
         s_net_grace_pending.store(sec);
         if (pwr::mu != nullptr) {
-            // 原子更新策略并取消旧请求；在途停网由串行执行方补偿恢复。
+            // Atomically update policy and cancel old requests; in-flight network stop is compensated by the serial executor's recovery.
             pwr::ReevaluateLocked();
         }
     }

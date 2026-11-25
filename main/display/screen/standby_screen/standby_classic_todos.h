@@ -2,17 +2,17 @@
 
 #include "standby_classic_priv.h"
 
-/** @brief 点击待办项打开清单 */
+/** @brief Tapping a todo item opens the checklist */
 void StandbyClassic_OnTodoItemClicked(lv_event_t* e);
-/** @brief 异步打开清单页 */
+/** @brief Asynchronously open the checklist page */
 void StandbyClassic_OpenTaskScreenAsync(void* arg);
-/** @brief 设置待办区提示文案 */
+/** @brief Set the todo area hint text */
 void StandbyClassic_SetTodoHint(const char* text);
-/** @brief 重建待办列表 */
+/** @brief Rebuild the todo list */
 void StandbyClassic_RebuildTodoList();
-/** @brief 点击回首页按钮 */
+/** @brief Tap on the back-home button */
 void StandbyClassic_OnHomeBtnClicked(lv_event_t* e);
-/** @brief 格式化待办计划时间文案 */
+/** @brief Format the todo scheduled time text */
 void StandbyClassic_FormatTodoPlanMeta(char* out, size_t out_sz, const TodoItem& item);
-/** @brief 从 checklist_cache 填充待办 */
+/** @brief Fill todos from checklist_cache */
 void StandbyClassic_ApplyTodosFromCache();

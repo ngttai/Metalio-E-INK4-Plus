@@ -67,7 +67,7 @@ retrieve_line_isr(RenderContext_t* ctx, uint8_t* buf) {
         memset(buf, 0x00, ctx->display_width / 4);
     } else if (xPortInIsrContext()
                && atomic_exchange_explicit(&ctx->feed_waiting[thread], false, memory_order_acq_rel)) {
-        // 任务侧启动仅取走首个 bounce；由首个 EOF 统一唤醒，避免逐行切换。
+        // Task-side start takes only the first bounce; the first EOF wakes everything at once, avoiding per-line switching.
         xSemaphoreGiveFromISR(ctx->feed_space[thread], &awoken);
     }
 
@@ -83,7 +83,7 @@ static void IRAM_ATTR handle_lcd_frame_done(RenderContext_t* ctx) {
     epd_lcd_frame_done_cb(NULL, NULL);
     epd_lcd_line_source_cb(NULL, NULL);
 
-    // 扫描先于供数结束时置错，禁止残留行进入下一相位
+    // Set an error if scanning ends before feeding, so leftover lines cannot enter the next phase
     if (ctx->lines_consumed < ctx->lines_total) {
         record_underflow(ctx,3,-1);
     }
@@ -94,7 +94,7 @@ static void IRAM_ATTR handle_lcd_frame_done(RenderContext_t* ctx) {
     portYIELD_FROM_ISR();
 }
 
-// 各相沿同一时间轴调度，单次迟到不推迟后续目标；资源未就绪时仍等待。
+// All phases are scheduled on the same timeline; a single late phase does not delay later targets; still wait when resources are not ready.
 #ifndef EPD_PHASE_HZ
 #define EPD_PHASE_HZ 85
 #endif
@@ -117,7 +117,7 @@ static void cancel_scan(RenderContext_t* ctx) {
         xSemaphoreGive(ctx->feed_space[i]);
     }
     scan_lock();
-    // 停机并等待旧 ISR 退出后，才可清理回调及其上下文。
+    // Only after stopping and waiting for the old ISR to exit may the callback and its context be cleaned up.
     epd_lcd_abort_frame();
     epd_lcd_line_source_cb(NULL, NULL);
     epd_lcd_frame_done_cb(NULL, NULL);
@@ -153,7 +153,7 @@ static void pace_phase(int64_t deadline_us) {
 }
 
 static void notify_feeders(RenderContext_t* ctx) {
-    // 两份通知发布后才恢复本核调度，避免一方先填满队列。
+    // Resume scheduling on this core only after both notifications are published, so neither side fills the queue first.
     vTaskSuspendAll();
     xTaskNotifyGive(ctx->feed_tasks[!xPortGetCoreID()]);
     xTaskNotifyGive(ctx->feed_tasks[xPortGetCoreID()]);
@@ -230,7 +230,7 @@ void lcd_do_update(RenderContext_t* ctx) {
         epd_lcd_frame_done_cb((frame_done_func_t)handle_lcd_frame_done,ctx);
         if (!start_scan(ctx)) goto failed;
 
-        // 供数结束后，ISR 仅持有队列数据；尾部扫描时可复用 LUT 准备下一相。
+        // After feeding ends, the ISR only holds queue data; the LUT can be reused to prepare the next phase during the tail scan.
         if (!wait_feeders(ctx,&active)) goto failed;
         if (ctx->error) goto failed;
         if (k+1<ctx->cycle_frames) {
@@ -269,7 +269,7 @@ void lcd_do_update(RenderContext_t* ctx) {
 
 failed:
     cancel_scan(ctx);
-    // 下一相可能已在尾部扫描时启动；全部确认退出后才能复用队列和 LUT。
+    // The next phase may already have started during the tail scan; queues and LUT can be reused only after all have confirmed exit.
     if (!wait_feeders(ctx,&active)) {
         ESP_LOGE("epd_lcd","feed failed to stop; retaining live buffers");
         abort();
@@ -416,7 +416,7 @@ static uint8_t* IRAM_ATTR wait_line_buffer(RenderContext_t* ctx,LineQueue_t* que
             ctx->error|=EPD_DRAW_EMPTY_LINE_QUEUE;
             return NULL;
         }
-        // 先发布等待状态再复查，避免消费发生在检查与阻塞之间而丢失唤醒。
+        // Publish the wait state first, then recheck, so a consume between the check and blocking does not lose the wakeup.
         atomic_store_explicit(&ctx->feed_waiting[thread],true,memory_order_release);
         buffer=lq_current(queue);
         if (buffer!=NULL) {
@@ -431,7 +431,7 @@ static uint8_t* IRAM_ATTR wait_line_buffer(RenderContext_t* ctx,LineQueue_t* que
     }
 }
 
-// 保留 192 行预填；队列中的相位按 FIFO 顺序衔接，扫描尾部同时准备下一相。
+// Keep 192 lines of prefill; queued phases chain in FIFO order, and the next phase is prepared during the scan tail.
 __attribute__((optimize("O3"))) void IRAM_ATTR
 lcd_calculate_frame(RenderContext_t* ctx, int thread_id) {
     assert(ctx->lut_lookup_func != NULL);
@@ -439,7 +439,7 @@ lcd_calculate_frame(RenderContext_t* ctx, int thread_id) {
     LineQueue_t* lq = &ctx->line_queues[thread_id];
     int l = 0;
 
-    // 另一生产者可能已启动并报告欠载；不得再次启动同一帧
+    // The other producer may already have started and reported underrun; do not start the same frame again
     if (ctx->error) {
         return;
     }

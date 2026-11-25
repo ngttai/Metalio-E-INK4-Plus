@@ -22,7 +22,7 @@ bool EnsureStorageLocked()
         CHECKLIST_CACHE_MAX_ITEMS, sizeof(checklist_cache_item_t),
         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (s_items == nullptr) {
-        // SPIRAM 失败再退内部，避免功能全挂
+        // Fall back to internal RAM if SPIRAM fails, so features don't all break
         s_items = static_cast<checklist_cache_item_t*>(heap_caps_calloc(
             CHECKLIST_CACHE_MAX_ITEMS, sizeof(checklist_cache_item_t), MALLOC_CAP_8BIT));
     }

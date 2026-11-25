@@ -2,11 +2,11 @@
 
 #include "standby_classic_priv.h"
 
-/** @brief 将天气快照应用到经典待机 UI */
+/** @brief Apply the weather snapshot to the classic standby UI */
 void StandbyClassic_ApplyWeatherUi();
-/** @brief 启动 Overlay 运行时（日期/天气刷新） */
+/** @brief Start the overlay runtime (date/weather refresh) */
 void StandbyClassic_StartOverlayRuntime();
-/** @brief 构建经典待机控件树 */
+/** @brief Build the classic standby widget tree */
 void StandbyClassic_BuildUi(lv_obj_t* root);
-/** @brief 刷新一次日期显示 */
+/** @brief Refresh the date display once */
 void StandbyClassic_RefreshDateOnce();

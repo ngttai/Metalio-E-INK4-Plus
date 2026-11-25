@@ -2,52 +2,52 @@
 
 #include "lvgl.h"
 
-// 待机 Overlay：叠加在当前页面之上，不销毁底层页面。
+// Standby overlay: stacked over the current page without destroying the underlying page.
 class StandbyScreen {
 public:
-    /** @brief 创建待机页根对象（供导航工厂） */
+    /** @brief Create the standby page root object (for the navigation factory) */
     static lv_obj_t* Create();
 
-    /** @brief 在当前 active screen 上叠加全屏待机页；须在 LVGL 线程调用 */
+    /** @brief Overlay a full-screen standby page on the current active screen; must be called on the LVGL thread */
     static void Show();
 
-    /** @brief 关闭待机 Overlay，并恢复进入前页面 */
+    /** @brief Close the standby overlay and restore the page shown before entering */
     static void Dismiss();
 
-    /** @brief Overlay 是否处于显示状态 */
+    /** @brief Whether the overlay is shown */
     static bool IsActive();
 
-    /** @brief Overlay 已关闭但唤醒目标画面尚未完成物理刷新 */
+    /** @brief Overlay closed but the wakeup target frame has not finished its physical refresh */
     static bool IsResuming();
 
-    /** @brief 在 UI 节拍检查唤醒目标帧，成功显示后恢复前台业务，不阻塞 UI */
+    /** @brief Check the wakeup target frame on the UI tick; resume foreground work once displayed, without blocking the UI */
     static void PollResume();
 
-    /** @brief 获取本次启动累计待机界面时长，包含当前待机及唤醒目标画面刷新；仅在 UI 线程调用 */
+    /** @brief Get the total standby UI time since boot, including the current standby and the wakeup target frame refresh; call only on the UI thread */
     static uint64_t TotalDurationMs();
     // Requests survive a blocking panel refresh; LP restores hardware before FinishWake.
     static void RequestWake(bool assistant = false);
     static bool HasWakeRequest();
     static void FinishWake(); // LVGL context, after SD/hardware restore
 
-    /** @brief 待机内容是否已就绪（经典页：至少完成一帧 flush；壁纸：解码就绪） */
+    /** @brief Whether standby content is ready (classic page: at least one flush done; wallpaper: decode ready) */
     static bool IsPaintReady();
 
-    /** @brief LVGL flush 末包完成时调用（供 epdiy flush_cb） */
+    /** @brief Called when the last LVGL flush chunk completes (for the epdiy flush_cb) */
     static void NotifyFlushCompleted();
 
-    /** @brief 待机 UI 就绪后推白定格画面，成功返回 true */
+    /** @brief Push the white frozen frame once the standby UI is ready; returns true on success */
     static bool EnterEpdSleep();
 
-    /** @brief 退出待机前恢复 EPD flush；未冻结则为空操作 */
+    /** @brief Restore EPD flush before exiting standby; no-op if not frozen */
     static void ExitEpdSleep();
 
-    /** @brief BOOT 短按：待机中忽略，不退出 Overlay */
+    /** @brief BOOT short press: ignored during standby, does not exit the overlay */
     static bool HandleBootClick();
 
-    /** @brief BOOT 长按：满时长后摘掉 Overlay 并打开百问 */
+    /** @brief BOOT long press: after the full duration remove the overlay and open Baiwen */
     static bool HandleBootLongPress();
 
-    /** @brief 确保当日天气缓存存在；缺失时异步补全 */
+    /** @brief Ensure today's weather cache exists; fill asynchronously if missing */
     static void EnsureWeatherCached();
 };

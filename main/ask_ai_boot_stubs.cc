@@ -1,6 +1,6 @@
 /**
- * @brief 尚未移植模块的薄 stub（WiFi 定位）
- * @note SD 已接 SdCardManager 实装，勿再 stub
+ * @brief Thin stub for modules not yet ported (WiFi positioning)
+ * @note SD is already implemented via SdCardManager, do not stub it again
  */
 #include "device_wifi_location.h"
 

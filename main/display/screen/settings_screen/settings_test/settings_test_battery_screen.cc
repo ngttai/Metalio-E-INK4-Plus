@@ -239,7 +239,7 @@ static void Poll() {
         const bool chip_active =
             have_chrg && (chrg_stat == CX25601N_CHG_STAT_CC || chrg_stat == CX25601N_CHG_STAT_CV ||
                           chrg_stat == CX25601N_CHG_STAT_TOPOFF);
-        // 初始化关了 DPDM：VBUS_STAT 常为 0，但芯片仍可充电；有充电流/STAT 时按有输入显示
+        // Init disabled DPDM: VBUS_STAT is always 0 but the chip can still charge; show as input present when there is charge current/STAT
         if (have_vbus) {
             if (vbus_stat == 0 && (chip_active || charging)) {
                 SetValue(s_vbus, Lang::Strings::SETTINGS_TEST_BATTERY_VBUS_UNKNOWN_IN);
@@ -271,7 +271,7 @@ static void Poll() {
         }
     }
 
-    // 表计电流判定 vs 充电芯片状态
+    // Gauge current judgment vs charger chip state
     if (gauge_ok && cx_ok && have_chrg) {
         const bool chip_active =
             (chrg_stat == CX25601N_CHG_STAT_CC || chrg_stat == CX25601N_CHG_STAT_CV ||

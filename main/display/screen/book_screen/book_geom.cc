@@ -61,7 +61,7 @@ lv_coord_t ReaderLayoutHeight() {
 lv_coord_t ResizeReaderContainers(bool show_footer) {
     auto& reader = Book_State().reader;
     const lv_coord_t footer_h = show_footer ? ReaderFooterHeight() : 0;
-    // 全屏背景独立覆盖外圈；正文和底栏保持普通 UI 视口及对应的面板位置。
+    // Full-screen background covers the outer ring separately; body and bottom bar keep the normal UI viewport and the corresponding panel position.
     const bool full = BookReaderPrefsBackground() == 3 && !ReaderPageImagesHint();
     const int left = full ? (DisplayUiIsLandscape() ? DISPLAY_CONTENT_TOP_INSET : DISPLAY_CONTENT_LEFT_INSET) + DisplayUiOffsetX() : 0;
     const int top = full ? (DisplayUiIsLandscape() ? DISPLAY_CONTENT_LEFT_INSET : DISPLAY_CONTENT_TOP_INSET) + DisplayUiOffsetY() : 0;
@@ -128,7 +128,7 @@ lv_area_t ReadContentArea() {
     return {left, top, left + width - 1, top + height - 1};
 }
 
-// 目录/设置等列表：固定用书库边距，避免阅读页边距档位挤乱菜单行宽
+// TOC/settings and other lists: always use library margins, so reader margin levels do not mess up menu row widths
 void ApplyOverlayListContentPads(lv_coord_t top_pad) {
     auto& st = Book_State();
     if (st.reader.content == nullptr) {
@@ -140,7 +140,7 @@ void ApplyOverlayListContentPads(lv_coord_t top_pad) {
     lv_obj_set_style_pad_right(st.reader.content, kListPad, 0);
 }
 
-// 是否整页图模式（未 Open 时用 Peek，便于建屏设 viewport）
+// Whether in full-page image mode (uses Peek when not Open, so the viewport can be set when building the screen)
 bool ReaderPageImagesHint() {
     auto& st = Book_State();
     if (st.reader.session && st.reader.session->IsOpen()) {
@@ -154,7 +154,7 @@ bool ReaderPageImagesHint() {
            reader::EbookDocument::PeekPageImages(info.path.c_str());
 }
 
-// 按偏好刷新正文 body 尺寸/边距/底栏（须在 LVGL 任务） 仅 kImmersive 更新 st.viewport_*（供 SetViewport/重开）；浮层保留上次沉浸值
+// Refresh body size/margins/bottom bar by preferences (must be on the LVGL task); only kImmersive updates st.viewport_* (for SetViewport/reopen); overlays keep the last immersive values
 void ApplyReaderPageGeometry(ReaderGeomMode mode) {
     auto& st = Book_State();
     if (st.reader.read_scr == nullptr || st.reader.content == nullptr || !lv_obj_is_valid(st.reader.content)) {
@@ -166,13 +166,13 @@ void ApplyReaderPageGeometry(ReaderGeomMode mode) {
         (mode == ReaderGeomMode::kOverlayList) || (BookReaderPrefsHideProgress() == 0);
     const lv_coord_t body_h = ResizeReaderContainers(show_footer);
 
-    // 浮层列表：只调 body/底栏；pad 由 ApplyOverlayListContentPads 设置，且禁止改 viewport_*
+    // Overlay list: only adjust body/bottom bar; pad is set by ApplyOverlayListContentPads, and viewport_* must not be changed
     if (mode == ReaderGeomMode::kOverlayList) {
         return;
     }
 
     const auto area = ReadContentArea();
-    // 分页、占位和解码共用扣除页边距及底栏后的视口。
+    // Pagination, placeholders and decoding share the viewport minus page margins and the bottom bar.
     lv_obj_set_style_pad_top(st.reader.content, area.y1, 0);
     lv_obj_set_style_pad_bottom(st.reader.content, body_h - area.y2 - 1, 0);
     lv_obj_set_style_pad_left(st.reader.content, 0, 0);
@@ -207,7 +207,7 @@ void StopReadTimeCheckpointTimer() {
 
 void OnReadTimeCheckpoint(lv_timer_t* /*t*/) {
     auto& st = Book_State();
-    // 打开中 / session 已关：跳过；不删 timer（AsyncOpenDone 会重建）
+    // Opening / session closed: skip; do not delete the timer (AsyncOpenDone will rebuild it)
     if (st.reader.opening.load() || !st.reader.session || !st.reader.session->IsOpen()) {
         return;
     }
@@ -236,7 +236,7 @@ void StartReadTimeCheckpointTimer() {
     }
 }
 
-// 正文可读后开始累计；须在 LVGL 任务调用
+// Start accumulating once the body is readable; must be called on the LVGL task
 void BeginReadingTimeTracking() {
     auto& st = Book_State();
     if (!st.reader.session || !st.reader.session->IsOpen()) {
@@ -254,7 +254,7 @@ void BeginReadingTimeTracking() {
     StartReadTimeCheckpointTimer();
 }
 
-// 停止检查点和阅读墙钟；退出快照由 RetireReaderSession 提交，待机由暂停入口提交。
+// Stop checkpoints and the reading wall clock; the exit snapshot is committed by RetireReaderSession, standby by the pause entry.
 void EndReadingTimeTracking() {
     StopReadTimeCheckpointTimer();
     auto& st = Book_State();
@@ -264,7 +264,7 @@ void EndReadingTimeTracking() {
     }
 }
 
-// 进待机：停累计；退出待机由 ResumeReadingTimeAfterStandby 恢复
+// Entering standby: stop accumulating; ResumeReadingTimeAfterStandby resumes after standby
 void PauseReadingTimeForStandby() {
     StopReaderAutoTurn();
     auto& st = Book_State();

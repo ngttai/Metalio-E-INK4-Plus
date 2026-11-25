@@ -72,7 +72,7 @@ void Assistant_ResetYunxinPagination() {
     yunxin_cache = YunxinPaginationCache{};
 }
 
-// 按视口宽把 UTF-8 文本折成物理行（含 letter_space）。
+// Wrap UTF-8 text into physical lines by viewport width (including letter_space).
 void WrapTextToLines(std::string_view text, const lv_font_t* font, lv_coord_t letter_space,
                      lv_coord_t viewport_w, ChatVector<ChatString>& lines) {
     lines.clear();
@@ -110,7 +110,7 @@ void WrapTextToLines(std::string_view text, const lv_font_t* font, lv_coord_t le
     if (!line.empty() || lines.empty()) {
         lines.push_back(std::move(line));
     }
-    // 保留正文内部空行，但末尾空白不应独占续页。
+    // Keep blank lines inside the body, but trailing whitespace should not occupy a continuation page by itself.
     while (!lines.empty() && !HasVisibleText(lines.back())) lines.pop_back();
 }
 
@@ -125,7 +125,7 @@ ChatString JoinLines(const ChatVector<ChatString>& lines, size_t begin, size_t e
     return out;
 }
 
-// 按字节范围切片 RichText spans（UTF-8 字节偏移）。
+// Slice RichText spans by byte range (UTF-8 byte offsets).
 SpirVec<SpanRun> SliceSpans(const SpirVec<SpanRun>& spans, size_t byte_begin,
                             size_t byte_end) {
     SpirVec<SpanRun> out;
@@ -168,7 +168,7 @@ lv_coord_t EstimateItemHeight(const FlowItem& item, lv_coord_t viewport_w, lv_co
         case FlowKind::Spacer:
             return item.spacer_h > 0 ? item.spacer_h : kDefaultSpacerH;
         case FlowKind::CardBegin:
-            return kCardPad; // pad_top 近似；真正高度在子项累计
+            return kCardPad; // pad_top approximation; the real height is accumulated over children
         case FlowKind::CardEnd:
             return kCardPad;
         case FlowKind::Image: {
@@ -211,7 +211,7 @@ lv_coord_t EstimateItemHeight(const FlowItem& item, lv_coord_t viewport_w, lv_co
         }
         case FlowKind::RichText: {
             ChatVector<ChatString> lines;
-            // 折行宽度按 regular 估算（bold 略宽，偏保守多留一行）
+            // Wrap width estimated with regular (bold is slightly wider; conservatively leaves an extra line)
             WrapTextToLines(SpansConcat(item.spans), Assistant_UiFont(),
                             Assistant_VariantLetterSpace(item.variant.c_str()), viewport_w, lines);
             return static_cast<lv_coord_t>(lines.size()) * line_h;
@@ -284,7 +284,7 @@ int CardDepthBefore(size_t fi) {
     return d;
 }
 
-// 把可折行文本块按行装进页面，保证不半行截断。first_page_out：本项首次入页的页码。
+// Fit a wrappable text block into pages line by line, never cutting a line in half. first_page_out: page number where this item first lands.
 void PaginateTextLike(const FlowItem& item, FlowList& cur, lv_coord_t& y,
                       lv_coord_t viewport_w, lv_coord_t viewport_h, int card_depth,
                       int* first_page_out) {
@@ -370,7 +370,7 @@ void PaginateTextLike(const FlowItem& item, FlowList& cur, lv_coord_t& y,
     }
 }
 
-// 拆出循环体：避免 xtensa-gcc 在 Assistant_RebuildPages 的 lambda+CFG 上 ICE（fwprop1/try_forward_edges）
+// Loop body split out: avoids xtensa-gcc ICE on the lambda+CFG in Assistant_RebuildPages (fwprop1/try_forward_edges)
 void EnsureRoom(FlowList& cur, lv_coord_t& y, int card_depth, lv_coord_t vh, lv_coord_t need) {
     if (y + need > vh && !cur.empty()) {
         PushPage(cur, card_depth, y);
@@ -556,7 +556,7 @@ int Assistant_RebuildPagesTail() try {
         return 0;
     }
     int page0 = static_cast<int>(Assistant_State().layout.pages.size()) - 1;
-    // 末页若是长文续页，须退回到该 flow 项首次入页处再排
+    // If the last page is a long-text continuation page, go back to where that flow item first landed and lay out again
     if (fi0 < Assistant_State().layout.flow_first_page.size() && Assistant_State().layout.flow_first_page[fi0] >= 0 &&
         Assistant_State().layout.flow_first_page[fi0] < page0) {
         page0 = Assistant_State().layout.flow_first_page[fi0];

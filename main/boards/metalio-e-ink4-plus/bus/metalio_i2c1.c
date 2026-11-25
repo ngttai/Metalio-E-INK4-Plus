@@ -31,8 +31,8 @@ static void ensure_mu(void) {
 }
 
 typedef struct {
-    TickType_t wall; // 与 RTOS 等待使用同一时基
-    TickType_t flash; // 累计受控占用，含尚未结束的窗口
+    TickType_t wall; // Same time base as RTOS waits
+    TickType_t flash; // Cumulative controlled occupancy, including windows not yet ended
 } i2c_wait_time_t;
 
 static i2c_wait_time_t wait_time_snapshot(void) {
@@ -53,18 +53,18 @@ bool metalio_i2c1_lock(int timeout_ms) {
     if (timeout_ms == 0) return false;
     if (timeout_ms < 0) return xSemaphoreTake(s_mu, portMAX_DELAY) == pdTRUE;
 
-    // 先扩宽再换算，正 int 毫秒不能因 TickType_t 的乘法溢出而缩短预算。
+    // Widen before converting, so a positive int millisecond budget is not shortened by TickType_t multiplication overflow.
     uint64_t remaining = (uint64_t)timeout_ms * configTICK_RATE_HZ / 1000;
     if (remaining == 0) return false;
     i2c_wait_time_t previous = wait_time_snapshot();
     while (remaining != 0) {
         const TickType_t chunk = remaining >= portMAX_DELAY ? portMAX_DELAY - 1 : (TickType_t)remaining;
-        // 队列在边界成功时保持原成功语义，不在取锁后追溯判为超时。
+        // When the queue succeeds at the boundary, keep the success semantics; do not retroactively treat it as a timeout after taking the lock.
         if (xSemaphoreTake(s_mu, chunk) == pdTRUE) return true;
         const i2c_wait_time_t current = wait_time_snapshot();
         const TickType_t elapsed = current.wall - previous.wall;
         const TickType_t excluded = current.flash - previous.flash;
-        // 两个时刻来自同一短临界区快照；分段差值支持 tick 与累计值回绕。
+        // Both timestamps come from the same short critical-section snapshot; segmented differences tolerate tick and accumulator wraparound.
         const TickType_t charged = elapsed - excluded;
         if (charged >= remaining || (excluded == 0 && remaining <= chunk)) return false;
         remaining -= charged;
@@ -107,7 +107,7 @@ void metalio_i2c1_unlock(void) {
     }
 }
 
-/* 从设备半掉电可能钳住 SDA；legacy i2c clear_bus 也解不开时需 bit-bang */
+/* A half-powered slave may clamp SDA; bit-bang is needed when legacy i2c clear_bus cannot release it */
 static void recover_i2c_bus_pins(gpio_num_t sda, gpio_num_t scl) {
     const gpio_config_t conf = {
         .pin_bit_mask = (1ULL << sda) | (1ULL << scl),

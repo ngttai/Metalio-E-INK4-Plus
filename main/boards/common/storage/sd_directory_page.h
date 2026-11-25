@@ -7,49 +7,49 @@
 #include <string>
 #include <vector>
 
-// 页面模块静态持有；目录页按内存预算缓存，计数不打开文件内容。
+// Held statically by the page module; directory pages cached within a memory budget, counting does not open file contents.
 class SdDirectoryPage {
 public:
     using Filter = bool (*)(const char* path, bool directory);
     struct Entry {
-        std::string path; // 当前页条目的绝对路径
-        bool directory = false; // 目录由文件系统类型字段识别
-        bool prefetch = false; // 后台相邻页预取，可按需准备缩略图
-        int prefetch_distance = 0; // 与当前页的距离，用于限制远页像素预取
-        size_t bytes = 0; // 当前页文件大小
-        int64_t mtime = 0; // 当前页修改时间
-        int metric = 0; // 当前页字体字号等展示属性
-        std::string title; // 当前页附加标题
+        std::string path; // Absolute paths of entries on the current page
+        bool directory = false; // Directories are identified by the filesystem type field
+        bool prefetch = false; // Background adjacent-page prefetch, can prepare thumbnails on demand
+        int prefetch_distance = 0; // Distance from the current page, used to limit far-page pixel prefetch
+        size_t bytes = 0; // File sizes on the current page
+        int64_t mtime = 0; // Modification times on the current page
+        int metric = 0; // Display attributes such as font size on the current page
+        std::string title; // Extra titles on the current page
     };
     struct Result {
-        int page = 0; // 实际页码
-        bool ok = false; // 目录读取成功
-        bool more = false; // 当前页后仍有条目
-        std::vector<Entry> entries; // 当前页条目
+        int page = 0; // Actual page number
+        bool ok = false; // Directory read succeeded
+        bool more = false; // More entries follow the current page
+        std::vector<Entry> entries; // Entries on the current page
     };
-    /** @brief 请求指定目录页；names_only 为 true 时仅枚举名称和类型，后续 Poll 启动短任务 */
+    /** @brief Request the given directory page; when names_only is true only names and types are enumerated, and a later Poll starts a short task */
     void Request(std::vector<std::string> roots, Filter filter, int page, int size, bool refresh = false,
                  void (*enrich)(Entry&) = nullptr, bool names_only = false);
-    /** @brief 推进请求并接收当前页结果；由界面线程周期调用 */
+    /** @brief Advance the request and receive the current page result; called periodically by the UI thread */
     bool Poll(Result& result);
-    /** @brief 取消请求并释放空闲目录句柄，在途任务逐项退出 */
+    /** @brief Cancel the request and release idle directory handles; in-flight tasks exit per entry */
     void Cancel();
-    /** @brief 返回已知页数；计数未完成时包含已发现的下一页 */
+    /** @brief Return the known page count; includes the discovered next page while counting is incomplete */
     int Pages() const;
-    /** @brief 查询总数是否已完整计得 */
+    /** @brief Query whether the total count is complete */
     bool Counted() const {
         return total_.load() >= 0;
     }
-    /** @brief 查询当前工作批次是否已取消，供预取解码检查 */
+    /** @brief Query whether the current work batch is cancelled, for prefetch decode checks */
     bool Cancelled() const;
-    /** @brief 查询指定页是否已缓存；仅由界面线程调用 */
+    /** @brief Query whether the given page is cached; called only by the UI thread */
     bool Cached(int page);
 
 private:
     struct CachedPage {
-        Result result; // 不持有控件和图片像素
-        size_t bytes = 0; // 目录页内存估算
-        uint64_t used = 0; // 最近使用次序
+        Result result; // Holds no widgets or image pixels
+        size_t bytes = 0; // Directory page memory estimate
+        uint64_t used = 0; // Most recently used order
     };
     void Remember(const Result& result);
     bool Recall(int page, Result& result);
@@ -58,34 +58,34 @@ private:
     void Close();
     void CloseCount();
     void Run(unsigned generation);
-    std::mutex mutex_; // 保护 UI 请求、结果及目录页缓存
-    std::atomic<unsigned> generation_{0}; // 翻页、刷新或取消时作废在途批次
-    std::atomic<bool> busy_{false}; // 当前是否存在目录工作任务
-    std::atomic<int> total_{-1}; // 有效条目总数，负值表示尚未完成计数
-    std::atomic<int> known_pages_{1}; // 计数完成前已确认的页数下界
-    bool pending_ = false; // 最近请求尚未交给工作任务
-    bool ready_ = false; // 当前请求结果可由 UI 领取
-    std::vector<std::string> roots_; // 按枚举顺序访问的根目录
-    Filter filter_ = nullptr; // 最近请求的条目过滤器
-    void (*enrich_)(Entry&) = nullptr; // 可选展示属性读取，仅在非名称模式执行
-    int page_ = 0; // 最近请求的零起始页码
-    std::atomic<int> size_{1}; // 每页最多条目数，至少为一
-    Result result_; // 待 UI 领取的当前页结果
-    std::vector<CachedPage> cache_; // 有内存上限的目录页缓存
-    uint64_t cache_used_ = 0; // 缓存访问序号，用于淘汰最久未使用页
-    std::vector<std::string> cursor_roots_; // 工作批次持有的根目录快照
-    Filter cursor_filter_ = nullptr; // 与工作游标一致的过滤器
-    DIR* cursor_ = nullptr; // 仅工作任务访问；空闲取消时在 mutex_ 内关闭
-    size_t root_ = 0; // 当前枚举根目录的下标
-    size_t position_ = 0; // 下一个有效条目的序号
-    DIR* count_cursor_ = nullptr; // 翻页打断计数时保留位置，离页时关闭
-    size_t count_root_ = 0; // 正在计数的根目录
-    int count_so_far_ = 0; // 已计得的有效条目数
-    bool names_only_ = false; // 名称页不读取 stat 或附加元数据
-    bool reset_ = true; // 工作批次开始时重置目录及计数游标
-    unsigned visited_ = 0; // 限制连续目录枚举批次
-    unsigned active_generation_ = 0; // 工作任务的取消代次
+    std::mutex mutex_; // Guards UI requests, results and directory page cache
+    std::atomic<unsigned> generation_{0}; // Invalidate the in-flight batch on page turn, refresh or cancel
+    std::atomic<bool> busy_{false}; // Whether a directory worker task currently exists
+    std::atomic<int> total_{-1}; // Total valid entry count; negative means counting is not finished
+    std::atomic<int> known_pages_{1}; // Lower bound on confirmed pages before counting completes
+    bool pending_ = false; // Latest request not yet handed to the worker task
+    bool ready_ = false; // Current request result ready for the UI to collect
+    std::vector<std::string> roots_; // Root directories visited in enumeration order
+    Filter filter_ = nullptr; // Entry filter of the latest request
+    void (*enrich_)(Entry&) = nullptr; // Optional display attribute reader, used only in non-name mode
+    int page_ = 0; // Zero-based page number of the latest request
+    std::atomic<int> size_{1}; // Max entries per page, at least one
+    Result result_; // Current page result waiting for the UI to collect
+    std::vector<CachedPage> cache_; // Memory-bounded directory page cache
+    uint64_t cache_used_ = 0; // Cache access sequence, used to evict the least recently used page
+    std::vector<std::string> cursor_roots_; // Root directory snapshot held by the work batch
+    Filter cursor_filter_ = nullptr; // Filter matching the work cursor
+    DIR* cursor_ = nullptr; // Accessed only by the worker task; closed under mutex_ on idle cancel
+    size_t root_ = 0; // Index of the current enumeration root directory
+    size_t position_ = 0; // Index of the next valid entry
+    DIR* count_cursor_ = nullptr; // Keeps position when a page turn interrupts counting; closed on leaving the page
+    size_t count_root_ = 0; // Root directory being counted
+    int count_so_far_ = 0; // Number of valid entries counted so far
+    bool names_only_ = false; // Name pages do not read stat or extra metadata
+    bool reset_ = true; // Reset directory and counting cursors at the start of a work batch
+    unsigned visited_ = 0; // Limit consecutive directory enumeration batches
+    unsigned active_generation_ = 0; // Cancellation generation of the worker task
 };
 
-/** @brief 待机或介质切换前取消所有目录分页并释放句柄 */
+/** @brief Cancel all directory pagination and release handles before standby or media switch */
 void SdCancelDirectoryPages();

@@ -47,7 +47,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <cstdint>
 #include <cstring>
 
-#define FAST_BITS 9 // Huffman 前缀查表位数
+#define FAST_BITS 9 // Number of bits in the Huffman prefix lookup table
 #define STBI__MARKER_none 0xff
 #define STBI_ASSERT(value) assert(value)
 #define stbi_inline inline
@@ -66,7 +66,7 @@ struct stbi__context {
     stbi_io_callbacks io;
     void* io_user_data;
     int read_from_callbacks, buflen;
-    stbi_uc buffer_start[16384]; // 流式输入与条带输出共用的 PSRAM 缓冲
+    stbi_uc buffer_start[16384]; // PSRAM buffer shared by streaming input and strip output
     int callback_already_read;
     stbi_uc *img_buffer, *img_buffer_end, *img_buffer_original, *img_buffer_original_end;
 };
@@ -165,11 +165,11 @@ static int stbi__mul2shorts_valid(int a, int b)
 }
 
 struct stbi__huffman {
-    uint16_t fast[1 << FAST_BITS]; // 短码的长度及符号索引
-    stbi_uc values[256]; // 规范顺序的符号
-    uint16_t symbols; // 已加载符号数量
-    unsigned maxcode[18]; // 各码长的上界
-    int delta[17]; // 规范码到符号索引的偏移
+    uint16_t fast[1 << FAST_BITS]; // Length and symbol index of short codes
+    stbi_uc values[256]; // Symbols in canonical order
+    uint16_t symbols; // Number of loaded symbols
+    unsigned maxcode[18]; // Upper bound for each code length
+    int delta[17]; // Offset from canonical code to symbol index
 };
 
 typedef struct

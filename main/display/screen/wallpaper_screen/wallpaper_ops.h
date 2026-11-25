@@ -4,15 +4,15 @@
 
 #include <lvgl.h>
 
-/** @brief 设为关机壁纸 */
+/** @brief Set as power-off wallpaper */
 void OnEnableShutdownClicked(lv_event_t* e);
-/** @brief 设为待机壁纸 */
+/** @brief Set as standby wallpaper */
 void OnEnableStandbyClicked(lv_event_t* e);
-/** @brief 设置或取消当前图片的阅读背景。 */
+/** @brief Set or unset the current image as reading background. */
 void OnEnableReadingClicked(lv_event_t* e);
-/** @brief 删除 SD 上壁纸文件 */
+/** @brief Delete wallpaper file on SD */
 bool DeleteWallpaperFileOnSd(const char* path, const char* name, std::string& err_out);
-/** @brief 调度删除壁纸 */
+/** @brief Schedule wallpaper deletion */
 void ScheduleDelete(int index);
-/** @brief 删除按钮点击 */
+/** @brief Delete button clicked */
 void Wallpaper_OnDeleteClicked(lv_event_t* e);

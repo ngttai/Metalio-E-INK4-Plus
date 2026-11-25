@@ -1,8 +1,8 @@
 #pragma once
 
 /**
- * A2UI 设备端 LaTeX 数学公式子集：解析 → TeX 盒模型 → LVGL 绝对定位渲染。
- * 字体：fontpack Latin Modern Math @ 18/28/36 bpp2（与 UI 25/30 错开）。
+ * A2UI on-device LaTeX math subset: parse -> TeX box model -> LVGL absolute-position rendering.
+ * Fonts: fontpack Latin Modern Math @ 18/28/36 bpp2 (offset from UI 25/30).
  */
 
 #include "lvgl.h"
@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-/** 默认正文/脚本字号（须已打进 fontpack）。 */
+/** Default body/script font sizes (must be packed into fontpack). */
 #ifndef A2UI_MATH_SIZE_TEXT
 #define A2UI_MATH_SIZE_TEXT 28
 #endif
@@ -29,17 +29,17 @@ extern "C" {
 #endif
 
 /**
- * 在 parent 下创建公式控件（单个注册节点；内部子控件不占 A2UI 节点表）。
- * @param latex  LaTeX 字符串，可带或不带 $...$ / $$...$$
- * @param display_style  true=展示式（更大运算符/分式）
- * @param max_width  可用宽度；超出时仍单行绘制（墨水屏不折行公式）
- * @return 根容器，失败返回 NULL
+ * Create a formula widget under parent (one registered node; internal children do not use A2UI node table slots).
+ * @param latex  LaTeX string, with or without $...$ / $$...$$
+ * @param display_style  true = display style (larger operators/fractions)
+ * @param max_width  available width; still drawn on one line when exceeded (e-ink does not wrap formulas)
+ * @return root container, NULL on failure
  */
 lv_obj_t *a2ui_math_create(lv_obj_t *parent, const char *latex, bool display_style,
                            int32_t max_width);
 
 /**
- * 仅测量排版高度（含上下伸出），供 assistant 分页。失败返回 -1。
+ * Measure layout height only (including overhangs), for assistant pagination. Returns -1 on failure.
  */
 int32_t a2ui_math_measure_height(const char *latex, bool display_style, int32_t max_width);
 

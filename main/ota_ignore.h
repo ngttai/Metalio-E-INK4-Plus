@@ -3,9 +3,9 @@
 #include <string>
 
 /**
- * OTA「忽略本次升级」持久化（NVS）。
- * 存被忽略的目标固件版本号；开机同版本不再弹确认框。
- * 「下次提醒我」不写此处。
+ * Persistence of OTA "ignore this upgrade" (NVS).
+ * Stores the ignored target firmware version; the confirm dialog is not shown again at boot for the same version.
+ * "Remind me next time" does not write here.
  */
 namespace OtaIgnore {
 

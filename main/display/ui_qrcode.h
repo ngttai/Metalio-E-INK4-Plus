@@ -1,5 +1,5 @@
 #pragma once
 #include <lvgl.h>
 
-/** @brief 创建带统一黑框、圆角和留白的二维码容器；side 为二维码内容边长 */
+/** @brief Create a QR code container with a unified black frame, rounded corners and padding; side is the QR content side length */
 lv_obj_t* UiCreateQrFrame(lv_obj_t* parent, lv_coord_t side);

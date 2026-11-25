@@ -15,15 +15,15 @@
 static constexpr const char* TAG = "SettingsTestTouch";
 static constexpr const char* kScreenId = "settings_test_touch";
 
-static constexpr lv_coord_t kTargetHit = UiSx(32) * 2; // 点击热区边长
-static constexpr lv_coord_t kRingSize = UiSx(24) * 2;  // 外环直径
-static constexpr lv_coord_t kCrossLen = UiSx(28) * 2;  // 十字臂长
-static constexpr lv_coord_t kCrossThick = UiSx(1);  // 十字线宽
-static constexpr lv_coord_t kCoreSize = UiSx(5) * 2;   // 中心实心点
-static constexpr lv_coord_t kCoreClear = UiSx(8) * 2;  // 中心留白
-static constexpr lv_coord_t kEdgeInset = UiSx(48);   // 左右/上边距
-static constexpr lv_coord_t kBottomInset = UiSy(96); // 底排上移，序号不被挡住
-static constexpr lv_coord_t kCenterGap = UiSx(70);   // 中心两点左右间距的一半
+static constexpr lv_coord_t kTargetHit = UiSx(32) * 2; // Tap hot zone side length
+static constexpr lv_coord_t kRingSize = UiSx(24) * 2;  // Outer ring diameter
+static constexpr lv_coord_t kCrossLen = UiSx(28) * 2;  // Crosshair arm length
+static constexpr lv_coord_t kCrossThick = UiSx(1);  // Crosshair line width
+static constexpr lv_coord_t kCoreSize = UiSx(5) * 2;   // Center solid dot
+static constexpr lv_coord_t kCoreClear = UiSx(8) * 2;  // Center gap
+static constexpr lv_coord_t kEdgeInset = UiSx(48);   // Left/right/top margin
+static constexpr lv_coord_t kBottomInset = UiSy(96); // Bottom row moved up so the index is not covered
+static constexpr lv_coord_t kCenterGap = UiSx(70);   // Half of the horizontal distance between the two center points
 static constexpr int kFixedCount = 10;
 
 static lv_obj_t* s_scr = nullptr;
@@ -31,7 +31,7 @@ static lv_obj_t* s_field = nullptr;
 static int s_remaining = 0;
 static bool s_random_mode = false;
 
-// 全屏无顶栏：摘掉上一页状态栏指针，避免 UpdateStatusBar 写已释放对象
+// Full screen without top bar: detach the previous page status bar pointers to avoid UpdateStatusBar writing freed objects
 static void ClearStatusBindings() {
     if (auto* disp = LvAdapterEpdiy::Instance()) {
         disp->BindStatusBar(nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
@@ -105,7 +105,7 @@ static void SpawnTarget(lv_coord_t cx, lv_coord_t cy, int index) {
         return;
     }
 
-    // 透明热区；内部画「外环 + 十字 + 中心点」准星
+    // Transparent hot zone; draws an "outer ring + crosshair + center dot" reticle inside
     lv_obj_t* t = lv_obj_create(s_field);
     lv_obj_remove_style_all(t);
     lv_obj_set_size(t, kTargetHit, kTargetHit);

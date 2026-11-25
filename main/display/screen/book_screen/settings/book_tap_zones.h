@@ -2,45 +2,45 @@
 
 #include <cstdint>
 
-// 正文 3×3 触摸分区（NVS namespace "reader" / key "tap_zones"）：
-// 行主序 cell 0..8；默认左列上一页、中列菜单、右列下一页。
-// 动作：无 / 上一页 / 菜单 / 下一页 / 返回 / 目录 / 全刷一次 / 书签 / 字体 / 设置。
-// 读走 RAM 缓存；首次 Ensure 须在 DRAM 栈；落盘在内部 RAM 栈任务。
+// Body 3x3 touch zones (NVS namespace "reader" / key "tap_zones"):
+// Row-major cells 0..8; default left column previous page, middle column menu, right column next page.
+// Actions: none / previous page / menu / next page / back / TOC / full refresh once / bookmark / font / settings.
+// Reads use the RAM cache; the first Ensure must be on a DRAM stack; saving runs in an internal-RAM-stack task.
 
-// 动作编号保存在 NVS 中，新增动作须追加，已有编号不得变更。
+// Action numbers are stored in NVS; new actions must be appended and existing numbers must not change.
 enum class BookTapZoneAction : uint8_t {
-    kNone = 0, // 无操作
-    kPrev = 1, // 上一页
-    kMenu = 2, // 唤醒菜单
-    kNext = 3, // 下一页
-    kBack = 4, // 返回
-    kToc = 5, // 打开目录
-    kFullRefresh = 6, // 下一帧 EPD 全刷一次
-    kBookmarks = 7, // 打开书签
-    kFontSettings = 8, // 打开字体设置
-    kSettings = 9, // 打开阅读设置
-    kCount = 10, // 动作数量
+    kNone = 0, // No action
+    kPrev = 1, // Previous page
+    kMenu = 2, // Wake the menu
+    kNext = 3, // Next page
+    kBack = 4, // Back
+    kToc = 5, // Open TOC
+    kFullRefresh = 6, // Full EPD refresh once on the next frame
+    kBookmarks = 7, // Open bookmarks
+    kFontSettings = 8, // Open font settings
+    kSettings = 9, // Open reading settings
+    kCount = 10, // Action count
 };
 
 constexpr int kBookTapZoneCellCount = 9;
 
-/** @brief 确保触摸分区配置已加载 */
+/** @brief Ensure touch zone config is loaded */
 void BookTapZonesEnsureLoaded();
 
-/** @brief 取某格动作 */
+/** @brief Get the action of a cell */
 BookTapZoneAction BookTapZonesActionAt(int cell);
 /**
- * @brief 更新分区动作并异步请求保存，至少保留一个菜单唤醒区域
- * @param cell 分区索引，范围为 0 至 kBookTapZoneCellCount - 1
- * @param action 分区动作
- * @return 配置被接受时返回 true，参数无效或移除最后一个菜单分区时返回 false
- * @note 返回 true 不表示异步保存已完成
+ * @brief Update a zone action and request an async save, keeping at least one menu wake zone
+ * @param cell Zone index, range 0 to kBookTapZoneCellCount - 1
+ * @param action Zone action
+ * @return true when the config is accepted; false on invalid params or when removing the last menu zone
+ * @note Returning true does not mean the async save has completed
  */
 bool BookTapZonesSetAction(int cell, BookTapZoneAction action);
-/** @brief 查询当前分区是否与默认配置一致。 */
+/** @brief Check whether the current zones match the default config. */
 bool BookTapZonesIsDefault();
-/** @brief 恢复默认分区并异步请求保存 */
+/** @brief Restore default zones and request an async save */
 void BookTapZonesResetDefaults();
 
-/** @brief 屏坐标命中格；w/h<=0 返回 -1。右/下开区间：col = min(2, x*3/w)。 */
+/** @brief Cell hit by screen coordinates; returns -1 if w/h<=0. Right/bottom open interval: col = min(2, x*3/w). */
 int BookTapZonesHit(int x, int y, int w, int h);

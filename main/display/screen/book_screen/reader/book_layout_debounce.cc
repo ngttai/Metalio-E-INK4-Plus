@@ -33,7 +33,7 @@ void ApplyReaderLayoutLive(bool reload_font) {
     if (st.reader.viewport_w <= 0 || st.reader.viewport_h <= 0) {
         return;
     }
-    // 先停止旧编排，再应用新参数，避免两个后台任务并行或共享 font_ 被释放。
+    // Stop the old layout first, then apply new params, so two background tasks never run in parallel or share a freed font_.
     if (ReaderWorkersBusy()) {
         CancelReaderPageWork();
         st.reader.layout_again = true;
@@ -106,7 +106,7 @@ void OnLayoutHintTick(lv_timer_t* /*t*/) {
     if (TouchUiFingerIsDown() || TouchUiHasPendingEdges() ||
         ReaderPageWorkPending() || s_reader_paint.seq.load() != s_reader_paint.done.load()) return;
     if (EpdGetStats().busy) return;
-    // 沉浸阅读时只接收状态，底栏随翻页绘制，避免周期更新另占一次刷屏。
+    // In immersive reading only receive state; the bottom bar is drawn with page turns, avoiding an extra screen refresh for periodic updates.
     if (IsLayoutHintBusy()) return;
     if (st.reader.read_chrome == BookUiState::ReadChrome::kReading) {
         if (esp_timer_get_time() < st.reader.layout_hint_done_until_us) return;
@@ -150,7 +150,7 @@ void OnLayoutDebounceTimer(lv_timer_t* t) {
     if (st.reader.layout_debounce_timer == t) {
         st.reader.layout_debounce_timer = nullptr;
     }
-    // 与 ScreenPaintCoalesce 同形：手指未抬 / 边沿未交完则再等一拍，避免连点中途开排版
+    // Same shape as ScreenPaintCoalesce: finger not lifted / edges not fully delivered, wait another tick to avoid starting layout mid-taps
     if (TouchUiFingerIsDown() || TouchUiHasPendingEdges()) {
         st.reader.layout_debounce_timer =
             lv_timer_create(OnLayoutDebounceTimer, kLayoutDebounceMs, nullptr);
@@ -169,7 +169,7 @@ void ScheduleLayoutApply(bool reload_font) {
     if (st.reader.prefs_reopen_pending || st.reader.opening.load() || !st.reader.session || !st.reader.session->IsOpen()) {
         return;
     }
-    // prefs/卡文案已由调用方写好；抬起且停顿后再排版（合并为最后一档）
+    // prefs/card text already written by the caller; lay out after lift and pause (merged to the last step)
     st.reader.layout_debounce_reload_font = st.reader.layout_debounce_reload_font || reload_font;
     if (st.reader.layout_debounce_timer != nullptr) {
         lv_timer_reset(st.reader.layout_debounce_timer);

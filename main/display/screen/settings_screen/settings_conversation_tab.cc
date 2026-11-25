@@ -213,7 +213,7 @@ static bool HttpJson(const char* method, const std::string& url, const char* bod
     } else {
         api::ApplyCommonHeaders(http);
     }
-    // 与 curl 示例一致：URL 也带 Device-Id
+    // Same as the curl example: the URL also carries Device-Id
     std::string full = url;
     if (full.find('?') == std::string::npos) {
         full += "?Device-Id=";
@@ -259,7 +259,7 @@ static void AsyncApplyResult(void* p) {
     delete msg;
 }
 
-// 短时联网：等待 WiFi 完成后再拉取 HTTP 配置，释放前已处理资源收口。
+// Short-lived connection: wait for WiFi before fetching the HTTP config; resources are already cleaned up before release.
 static void FetchTask(void* arg) {
     {
         PowerNeedHold hold(PowerNeed::OtaDownload);
@@ -281,7 +281,7 @@ static void FetchTask(void* arg) {
             delete msg;
             s_busy.store(false);
         }
-    } // PowerNeedHold Release：须在 vTaskDelete 前析构
+    } // PowerNeedHold Release: must be destructed before vTaskDelete
     vTaskDeleteWithCaps(nullptr);
 }
 
@@ -387,7 +387,7 @@ static void OnOptionClicked(lv_event_t* e) {
 
 
 void SettingsConversationTab_Reset() {
-    // 仅拆 UI；busy 留给 AsyncApplyResult，避免离 Tab 时强清导致重入双任务
+    // Only tear down UI; leave busy to AsyncApplyResult, to avoid forced clearing on tab leave causing reentrant double tasks
     ++s_ui_generation;
     s_ui = {};
 }

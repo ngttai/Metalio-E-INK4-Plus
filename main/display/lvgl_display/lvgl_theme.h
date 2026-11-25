@@ -1,6 +1,6 @@
 #pragma once
 
-/** @brief LVGL 主题 stub */
+/** @brief LVGL theme stub */
 class LvglTheme {
 public:
     static LvglTheme& GetInstance() {

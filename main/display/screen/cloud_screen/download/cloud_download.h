@@ -6,52 +6,52 @@
 
 struct CloudDownloadWork;
 
-/** @brief 排空下载队列 */
+/** @brief Drain download queue */
 void DrainDlQueue();
-/** @brief 停止下载 worker */
+/** @brief Stop download worker */
 void StopDlWorker();
-/** @brief 入队下载任务 */
+/** @brief Enqueue download task */
 bool EnqueueDlWork(CloudDownloadWork* work);
-/** @brief 确保下载进度页已构建 */
+/** @brief Ensure download progress page is built */
 void EnsureDlProgressPageBuilt();
-/** @brief 刷新下载进度页 */
+/** @brief Refresh download progress page */
 void RefreshDlProgressPage(int file_percent);
-/** @brief 显示下载进度页 */
+/** @brief Show download progress page */
 void ShowDlProgressPage();
-/** @brief 隐藏下载进度页 */
+/** @brief Hide download progress page */
 void HideDlProgressPage();
-/** @brief 从 UI 中止当前下载作业 */
+/** @brief Abort current download job from UI */
 void AbortDownloadJobFromUi();
-/** @brief 行内显示下载进度 */
+/** @brief Show download progress inline in the row */
 void ShowRowDownloadProgress(int percent);
-/** @brief 尽快继续批量下载 */
+/** @brief Continue batch download as soon as possible */
 void ScheduleBatchContinueSoon(const char* why);
-/** @brief 是否有活动下载任务 */
+/** @brief Whether there is an active download task */
 bool CloudDlTasksActive();
-/** @brief 预览等待下载提示 */
+/** @brief Preview waiting-for-download hint */
 void ShowPreviewWaitDlTip();
-/** @brief 与下载相同：打断封面 HTTP，避免删行时仍回写悬空缩略图 */
+/** @brief Same as download: interrupt cover HTTP so dangling thumbnails aren't written back while deleting rows */
 void AbortCloudSideHttpForDownload();
-/** @brief 下载结束后恢复云侧 HTTP */
+/** @brief Resume cloud-side HTTP after download finishes */
 void ResumeCloudSideHttpAfterDl();
-/** @brief 下载进度回调 */
+/** @brief Download progress callback */
 void OnDownloadProgress(int percent, void* user);
-/** @brief 云下载 worker 入口 */
+/** @brief Cloud download worker entry */
 void CloudDownloadWorker(void* arg);
 enum class CloudSaveChoice {
-    kAsk, // 同名时等待用户选择
-    kReplace, // 明确覆盖原文件
-    kKeepBoth, // 自动生成新文件名
-    kSkip, // 本轮跳过，保留云端任务
+    kAsk, // Wait for user choice on name conflict
+    kReplace, // Explicitly overwrite the original file
+    kKeepBoth, // Auto-generate a new file name
+    kSkip, // Skip this round, keep the cloud task
 };
 
-/** @brief 开始单项资源下载；同名时按用户选择处理 */
+/** @brief Start single resource download; on name conflict handle per user choice */
 void StartResourceDownload(int index, CloudSaveChoice choice = CloudSaveChoice::kAsk);
-/** @brief 下载完成异步回调入口 */
+/** @brief Async callback entry for download completion */
 void AsyncDownloadDone(void* user_data);
-/** @brief 若批量保存未完则继续 */
+/** @brief Continue batch save if not finished */
 void ContinueBatchSaveIfNeeded();
-/** @brief 按 taskId 找列表下标 */
+/** @brief Find list index by taskId */
 int FindItemIndexByTaskId(const char* key);
-/** @brief 删除列表指定下标项 */
+/** @brief Delete the list item at the given index */
 void EraseItemAt(int idx);

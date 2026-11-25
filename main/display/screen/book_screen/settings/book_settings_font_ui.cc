@@ -22,7 +22,7 @@ void SettingsSheetPopulateFont(BookUiState& st, lv_obj_t* parent) {
     const int font_pages = FontListPageCount();
     const int font_page_start = 0;
 
-// 字体：标题行（标题 + 导入 TTF）；多选时标题下多出操作行；底栏 ▲▼ 始终可翻页
+// Font: title row (title + Import TTF); in multi-select an action row appears below the title; bottom bar ▲▼ always pages
 lv_obj_t* font_title_row = lv_obj_create(parent);
 lv_obj_remove_style_all(font_title_row);
 lv_obj_set_width(font_title_row, lv_pct(100));
@@ -141,7 +141,7 @@ constexpr lv_coord_t kFontListH = kFontListRowH * kFontListPageSize;
 lv_obj_t* font_panel = lv_obj_create(parent);
 lv_obj_remove_style_all(font_panel);
 lv_obj_set_width(font_panel, lv_pct(100));
-lv_obj_set_height(font_panel, kFontListH + 40);  // 列表 + 翻页条
+lv_obj_set_height(font_panel, kFontListH + 40);  // List + paging bar
 lv_obj_set_style_bg_color(font_panel, lv_color_white(), 0);
 lv_obj_set_style_bg_opa(font_panel, LV_OPA_COVER, 0);
 lv_obj_set_style_border_width(font_panel, kSheetBorderW, 0);
@@ -203,7 +203,7 @@ if (font_n <= 0) {
         st.settings.sheet_font_rows[i].px = px;
         st.settings.sheet_font_rows[i].check = check;
 
-        // 始终挂选中；空槽由 Refresh / user_data=-1 拒点
+        // Always attach selection; empty slots reject taps via Refresh / user_data=-1
         HapticAttachClick(row);
         lv_obj_add_event_cb(row, OnSheetFontSelect, LV_EVENT_CLICKED, nullptr);
         lv_obj_add_event_cb(row, OnSheetFontLongPressed, LV_EVENT_LONG_PRESSED, nullptr);
@@ -223,7 +223,7 @@ if (font_n <= 0) {
         const bool next_on = (!st.settings.font_multi) && (i + 1 < kFontListPageSize) &&
                              (font_page_start + i + 1 == font_i) &&
                              (font_page_start + i + 1 < font_n);
-        // 选中：上下加粗横线（同目录当前章）；上一行勿叠细底线
+        // Selected: thicker top and bottom lines (same as current TOC chapter); do not stack a thin bottom line on the previous row
         if (on) {
             lv_obj_set_style_border_width(row, kTocLineCur, 0);
             lv_obj_set_style_border_side(

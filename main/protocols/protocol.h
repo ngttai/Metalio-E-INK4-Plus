@@ -38,7 +38,7 @@ enum AbortReason {
 enum ListeningMode {
     kListeningModeAutoStop,
     kListeningModeManualStop,
-    kListeningModeRealtime // 需要 AEC 支持
+    kListeningModeRealtime // Requires AEC support
 };
 
 class Protocol {
@@ -71,7 +71,7 @@ public:
     virtual void SendWakeWordDetected(const std::string& wake_word);
     virtual void SendStartListening(ListeningMode mode);
     virtual void SendStopListening();
-    /** @brief 提交单张照片问题，录音问题附在 stop 消息中 */
+    /** @brief Submit a single-photo question; the recorded question is attached to the stop message */
     bool SendImageQuestion(const std::string& image_id, bool recorded);
     virtual void SendAbortSpeaking(AbortReason reason);
     virtual void SendMcpMessage(const std::string& message);

@@ -34,14 +34,14 @@ constexpr int kTabCount = 2;
 constexpr int kHttpTimeoutMs = 15000;
 constexpr int kMaxItems = 64;
 constexpr int kWorkerStack = 10 * 1024;
-constexpr int kBatchWorkerStack = 16 * 1024; // 批量多次 HTTP，栈放 SPIRAM
-constexpr int64_t kSyncThrottleUs = 3000000; // 手动同步最短间隔 3s
-/** 清单界面：fontpack UI 默认字（与书库列表 item 一致） */
+constexpr int kBatchWorkerStack = 16 * 1024; // Batch of multiple HTTP requests, stack in SPIRAM
+constexpr int64_t kSyncThrottleUs = 3000000; // Minimum interval of 3s between manual syncs
+/** Checklist UI: fontpack UI default font (same as the library list item) */
 const lv_font_t* TaskFont() {
     return fontpack_lv_font_ui();
 }
 
-/** 清单标题：fontpack 30@2（与书库标题一致） */
+/** Checklist title: fontpack 30@2 (same as the library title) */
 const lv_font_t* TaskTitleFont() {
     const lv_font_t* f = fontpack_lv_font_get(30, 2);
     return f != nullptr ? f : TaskFont();
@@ -52,7 +52,7 @@ lv_coord_t TaskFontLineH() {
     return (font != nullptr && font->line_height > 0) ? font->line_height : 30;
 }
 
-/** 标题 + 计划时间两行时的行高估算，用于翻页每页条数 */
+/** Estimated row height for title + scheduled time on two lines, used for items per page */
 lv_coord_t EstimatedTwoLineRowH() {
     const lv_coord_t line_h = TaskFontLineH();
     const lv_coord_t text_h = line_h * 2 + kRowLineGap;
@@ -72,16 +72,16 @@ struct UiState {
     lv_obj_t* tab_btns[kTabCount] = {};
     lv_obj_t* tab_lbls[kTabCount] = {};
     lv_obj_t* section_title = nullptr;
-    lv_obj_t* status_lbl = nullptr;  // 与标题同行，稍后显示完成中/已删除等
+    lv_obj_t* status_lbl = nullptr;  // On the same line as the title, later shows completing/deleted etc.
     lv_obj_t* list_host = nullptr;
     lv_obj_t* list_empty = nullptr;
-    lv_obj_t* list_frame = nullptr;          // 列表+操作外框（页码在框外）
-    lv_obj_t* footer = nullptr;             // 框内同步/批量操作区
+    lv_obj_t* list_frame = nullptr;          // Frame around list + actions (page number outside the frame)
+    lv_obj_t* footer = nullptr;             // In-frame sync/batch action area
     lv_obj_t* page_lbl = nullptr;
     lv_obj_t* sync_btn = nullptr;
-    lv_obj_t* multi_bar = nullptr;           // 多选底栏（框内）
-    lv_obj_t* multi_complete_sep = nullptr;  // 「完成」前圆点（已完成 Tab 一并隐藏）
-    lv_obj_t* multi_complete_btn = nullptr;  // 批量完成（已完成 Tab 隐藏）
+    lv_obj_t* multi_bar = nullptr;           // Multi-select bottom bar (inside the frame)
+    lv_obj_t* multi_complete_sep = nullptr;  // Dot before "Complete" (also hidden on the Completed tab)
+    lv_obj_t* multi_complete_btn = nullptr;  // Batch complete (hidden on the Completed tab)
     lv_obj_t* dialog = nullptr;
     lv_obj_t* dialog_msg = nullptr;
     lv_obj_t* dialog_complete_btn = nullptr;
@@ -118,12 +118,12 @@ struct BatchResultMsg {
 UiState s_ui;
 bool s_screen_alive = false;
 std::vector<TaskItem> s_items;
-std::vector<uint8_t> s_selected; // 与 s_items 等长；1=多选选中
+std::vector<uint8_t> s_selected; // Same length as s_items; 1 = selected in multi-select
 bool s_multi = false;
-int64_t s_suppress_row_click_until_us = 0; // 仅吞长按进多选同一行的松手假 CLICKED
+int64_t s_suppress_row_click_until_us = 0; // Only swallow the fake CLICKED on release of the same row that long-pressed into multi-select
 int s_suppress_row_click_idx = -1;
-constexpr int64_t kSuppressRowClickUs = 400000; // 400ms：只挡该行松手，不挡其它行连点
-int s_tab = 0;  // 0=待办 1=已完成
+constexpr int64_t kSuppressRowClickUs = 400000; // 400ms: only blocks release on that row, not rapid taps on other rows
+int s_tab = 0;  // 0 = todo 1 = completed
 int s_list_page = 0;
 int s_list_per_page = 5;
 int s_pending_action_idx = -1;
@@ -133,12 +133,12 @@ TaskHandle_t s_complete_task = nullptr;
 TaskHandle_t s_batch_task = nullptr;
 std::atomic<bool> s_busy{false};
 std::atomic<bool> s_dialog_open{false};
-std::atomic<bool> s_fetch_net_held{false}; // Fetch 硬占网至结果上屏后再 Release（启动保网计时）
-char s_status_text[80] = {};       // 非空时显示在标题同行
-char s_empty_override[80] = {};    // 空列表时覆盖「暂无待办」等，避免与 status 叠字
+std::atomic<bool> s_fetch_net_held{false}; // Fetch holds the network until the result is on screen, then Release (starts the keep-net timer)
+char s_status_text[80] = {};       // Shown on the title line when non-empty
+char s_empty_override[80] = {};    // On an empty list overrides "No todos" etc., to avoid overlapping with status
 lv_timer_t* s_status_clear_timer = nullptr;
 constexpr uint32_t kStatusClearMs = 2000;
-int64_t s_last_user_sync_us = 0;       // 上次手动同步发起时刻；0=尚未点过
+int64_t s_last_user_sync_us = 0;       // Time of the last manual sync; 0 = never tapped
 
 void DisableScroll(lv_obj_t* obj) {
     if (obj == nullptr) {
@@ -160,7 +160,7 @@ bool ItemHasPlan(const TaskItem& item) {
     return item.plan_date[0] != '\0' || item.plan_time[0] != '\0';
 }
 
-/** 计划时间新→旧（高到底）；无计划时间的排后面 */
+/** Scheduled time newest -> oldest (high to low); items without a scheduled time go last */
 void SortItemsByPlanDesc(std::vector<TaskItem>& items) {
     std::sort(items.begin(), items.end(), [](const TaskItem& a, const TaskItem& b) {
         const bool ha = ItemHasPlan(a);
@@ -252,7 +252,7 @@ void RefreshStatusLbl() {
     lv_obj_clear_flag(s_ui.status_lbl, LV_OBJ_FLAG_HIDDEN);
 }
 
-/** @param auto_clear 成功/错误提示定时收起；忙碌态勿开 */
+/** @param auto_clear Auto-dismiss success/error hints after a timeout; do not enable for the busy state */
 void SetStatusText(const char* text, bool auto_clear = false) {
     CancelStatusClearTimer();
     if (!s_screen_alive || s_ui.status_lbl == nullptr) {
@@ -323,7 +323,7 @@ void ApplyFromCache() {
         RebuildListPage();
         return;
     }
-    // 64×item ≈ 12KB：勿放 LVGL 栈（470 tick 12KB / 397 为 16KB，栈上必炸掉）
+    // 64 x item ~= 12KB: do not put on the LVGL stack (470 tick is 12KB / 397 is 16KB, it would overflow on the stack)
     auto* buf = static_cast<checklist_cache_item_t*>(heap_caps_malloc(
         sizeof(checklist_cache_item_t) * CHECKLIST_CACHE_MAX_ITEMS,
         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
@@ -494,7 +494,7 @@ void EnterMultiModeSelect(int idx) {
     s_multi = true;
     SyncSelectedSize();
     s_selected.assign(s_items.size(), 0);
-    // 长按进入即勾选当前项
+    // Long press enters and selects the current item
     if (idx >= 0 && idx < static_cast<int>(s_selected.size())) {
         s_selected[static_cast<size_t>(idx)] = 1;
     }
@@ -611,7 +611,7 @@ void RebuildListPage() {
         }
 
         if (s_multi) {
-            // 行尾勾选：白底黑框；选中只画 √，勿实心填充
+            // Row-end checkbox: white background with black border; when selected draw only a check mark, no solid fill
             lv_obj_t* check = lv_obj_create(row);
             lv_obj_remove_style_all(check);
             lv_obj_set_size(check, kCheckSize, kCheckSize);
@@ -621,7 +621,7 @@ void RebuildListPage() {
             lv_obj_set_style_border_width(check, kBorderW, 0);
             lv_obj_set_style_radius(check, kCheckRadius, 0);
             DisableScroll(check);
-            // 点框与点行相同：都走 row CLICKED 切换选中
+            // Tapping the box is the same as tapping the row: both go through row CLICKED to toggle selection
             lv_obj_clear_flag(check, LV_OBJ_FLAG_CLICKABLE);
             if (selected) {
                 lv_obj_t* mark = lv_label_create(check);
@@ -653,7 +653,7 @@ void ShowActionDialog(int idx) {
         std::snprintf(buf, sizeof(buf), "「%s」", item.title);
         lv_label_set_text(s_ui.dialog_msg, buf);
     }
-    // 已完成任务不再显示「完成待办」
+    // Completed tasks no longer show "Complete todo"
     if (s_ui.dialog_complete_btn != nullptr) {
         if (ItemIsDone(item)) {
             lv_obj_add_flag(s_ui.dialog_complete_btn, LV_OBJ_FLAG_HIDDEN);
@@ -786,7 +786,7 @@ bool ParseItemsJson(const std::string& body, std::vector<TaskItem>& out, std::st
 bool HttpJson(const char* method, const std::string& url, std::string& body_out,
               std::string& err_out) {
     body_out.clear();
-    // 短时联网：等 WiFi → 请求；返回后 Release，WiFi 板可再 pause
+    // Short-lived connection: wait for WiFi -> request; Release after return, so the WiFi board can pause again
     PowerNeedHold hold_net(PowerNeed::OtaDownload);
 
     if (!Board::GetInstance().EnsureNetworkReady()) {
@@ -805,7 +805,7 @@ bool HttpJson(const char* method, const std::string& url, std::string& body_out,
     }
     http->SetTimeout(kHttpTimeoutMs);
     api::ApplyCommonHeaders(http);
-    // 空 POST/PUT 必须 SetContent("")，否则 HttpClient 走 chunked 且不发结束块，服务端一直等 body
+    // Empty POST/PUT must SetContent(""), otherwise HttpClient uses chunked and never sends the final chunk, and the server keeps waiting for the body
     if (method != nullptr &&
         (std::strcmp(method, "POST") == 0 || std::strcmp(method, "PUT") == 0)) {
         http->SetContent(std::string());
@@ -824,7 +824,7 @@ bool HttpJson(const char* method, const std::string& url, std::string& body_out,
     return true;
 }
 
-// 必须在 LVGL 任务里执行（经 lv_async_call），禁止 Application::Schedule 直接碰控件。
+// Must run in the LVGL task (via lv_async_call); Application::Schedule must not touch widgets directly.
 void AsyncApplyFetch(void* p) {
     auto* msg = static_cast<FetchResultMsg*>(p);
     s_busy.store(false);
@@ -832,7 +832,7 @@ void AsyncApplyFetch(void* p) {
         if (s_screen_alive) {
             const char* err = msg->err[0] != '\0' ? msg->err : Lang::Strings::TASK_LOAD_FAIL;
             if (s_items.empty()) {
-                // 空列表：只在中间显示一条，勿叠「暂无待办」+「网络未就绪」
+                // Empty list: show only one line in the middle, do not stack "No todos" + "Network not ready"
                 SetStatusText("");
                 SetEmptyOverride(err);
             } else {
@@ -841,7 +841,7 @@ void AsyncApplyFetch(void* p) {
             }
             RebuildListPage();
         }
-        ReleaseFetchNet(); // 结果已上屏（或页已离）：再放网，启动保网计时
+        ReleaseFetchNet(); // Result is on screen (or page left): release the network and start the keep-net timer
         delete msg;
         return;
     }
@@ -855,7 +855,7 @@ void AsyncApplyFetch(void* p) {
         SetStatusText(Lang::Strings::TASK_REFRESHED, true);
         RebuildListPage();
     } else {
-        // 后台刷新：只写 cache
+        // Background refresh: only write the cache
         SortItemsByPlanDesc(msg->items);
         checklist_cache_begin();
         for (const auto& item : msg->items) {
@@ -919,7 +919,7 @@ void AsyncApplyComplete(void* p) {
 }
 
 void FetchTask(void* /*arg*/) {
-    // 硬占网至 AsyncApplyFetch：结果上屏后再 Release，启动保网时长
+    // Hold the network until AsyncApplyFetch: Release after the result is on screen, starting the keep-net duration
     AcquireFetchNet();
     auto* msg = new FetchResultMsg();
     std::string body;
@@ -1168,7 +1168,7 @@ void BatchTask(void* arg) {
         strlcpy(msg->err, work->op == BatchOp::kComplete ? Lang::Strings::TASK_NO_COMPLETABLE : Lang::Strings::TASK_SELECT_FIRST,
                 sizeof(msg->err));
     } else {
-        // 整批保网（须在 vTaskDelete 前 Release，勿跨 delete 用 RAII）
+        // Keep network for the whole batch (must Release before vTaskDelete; do not use RAII across delete)
         {
             PowerNeedHold hold_net(PowerNeed::OtaDownload);
             if (!Board::GetInstance().EnsureNetworkReady()) {
@@ -1178,7 +1178,7 @@ void BatchTask(void* arg) {
                 for (int i = 0; i < work->id_n; ++i) {
                     std::string err;
                     bool ok = BatchHttpOne(work->op, work->ids[i], err);
-                    // 连接超时等：重试 1 次
+                    // Connection timeout etc.: retry once
                     if (!ok) {
                         vTaskDelay(pdMS_TO_TICKS(400));
                         Board::GetInstance().EnsureNetworkReady();
@@ -1353,7 +1353,7 @@ lv_obj_t* MakeDialogBtn(lv_obj_t* parent, const char* text, bool filled, lv_even
 }
 
 void OnDialogBackdropClicked(lv_event_t* e) {
-    // 仅点遮罩本身关闭；点到卡片/按钮时 target ≠ current_target
+    // Close only when tapping the mask itself; when tapping the card/buttons target != current_target
     if (lv_event_get_target(e) != lv_event_get_current_target(e)) {
         return;
     }
@@ -1368,7 +1368,7 @@ void EnsureActionDialog() {
     s_ui.dialog = lv_obj_create(s_ui.screen);
     lv_obj_remove_style_all(s_ui.dialog);
     lv_obj_set_size(s_ui.dialog, LV_HOR_RES, LV_VER_RES);
-    // 弹框外：网点灰底，点此区域关闭
+    // Outside the dialog: dot-pattern gray background, tap here to close
     ScreenApplyDotBackdrop(s_ui.dialog);
     lv_obj_set_style_layout(s_ui.dialog, LV_LAYOUT_NONE, 0);
     DisableScroll(s_ui.dialog);
@@ -1391,7 +1391,7 @@ void EnsureActionDialog() {
     lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(card, kDialogRowGap, 0);
     DisableScroll(card);
-    // 吸收点击，避免点卡片空白处落到遮罩上误关
+    // Absorb taps so a tap on blank card area does not fall to the mask and close it by mistake
     lv_obj_add_flag(card, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(
         card, [](lv_event_t* e) { lv_event_stop_bubbling(e); }, LV_EVENT_CLICKED, nullptr);
@@ -1407,13 +1407,13 @@ void EnsureActionDialog() {
     lv_obj_set_style_text_color(s_ui.dialog_msg, lv_color_black(), 0);
     lv_obj_clear_flag(s_ui.dialog_msg, LV_OBJ_FLAG_CLICKABLE);
 
-    // 一行一个：完成（进行中才显示）/ 删除；无返回按钮，点遮罩关闭
+    // One per row: Complete (shown only when in progress) / Delete; no back button, tap the mask to close
     s_ui.dialog_complete_btn = MakeDialogBtn(card, Lang::Strings::TASK_COMPLETE_TODO, true, OnDialogComplete);
     MakeDialogBtn(card, Lang::Strings::TASK_DELETE_TODO, false, OnDialogDelete);
 }
 
 void StyleTabBtn(lv_obj_t* btn, lv_obj_t* lbl, bool selected) {
-    // 选中段本身是完整胶囊（两侧圆弧），中间靠圆弧衔接而非竖线
+    // The selected segment is itself a full capsule (rounded on both sides), joined by arcs in the middle rather than vertical lines
     lv_obj_set_style_bg_color(btn, selected ? lv_color_black() : lv_color_white(), 0);
     lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(btn, 0, 0);
@@ -1468,7 +1468,7 @@ lv_obj_t* MakeTabBtn(lv_obj_t* parent, const char* text, int tab) {
     return btn;
 }
 
-bool OnVkKey(const char* key); // 前置
+bool OnVkKey(const char* key); // Forward declarations
 
 ScreenPaintCoalesce s_task_paint{};
 ScreenPaintCoalesce s_task_check_paint{};
@@ -1509,7 +1509,7 @@ void PatchRowCheckMark(int index) {
     lv_obj_t* row = FindListRow(index);
     lv_obj_t* check = FindRowChildBySize(row, kCheckSize, kCheckSize);
     if (check == nullptr) {
-        RequestRebuildListPage(); // 勾选列尚未建好（进多选 coalesce 未落地）
+        RequestRebuildListPage(); // Checkbox column not built yet (multi-select entry coalesce not applied)
         return;
     }
     lv_obj_clean(check);
@@ -1552,7 +1552,7 @@ void RequestCheckMarksPaint() {
     if (s_task_check_paint.paint == nullptr) {
         s_task_check_paint.paint = PatchVisibleRowCheckMarks;
     }
-    // 点间隙手指会抬起：勿立刻上屏，停手后再一次刷全部 √
+    // Finger lifts on gap taps: don't push to screen immediately; refresh all checks once after taps stop
     ScreenPaintCoalesceRequestDebounced(&s_task_check_paint, 280000);
 }
 
@@ -1587,7 +1587,7 @@ bool OnVkKey(const char* key) {
     if (key == nullptr) {
         return false;
     }
-    // 弹窗打开时：盖板键在 touch_feed，禁止同步改 LVGL（连续点返回会卡死）
+    // While the dialog is open: cover keys are in touch_feed, do not modify LVGL synchronously (repeated back taps would freeze)
     if (s_dialog_open.load(std::memory_order_acquire)) {
         if (std::strcmp(key, "vk_prev") == 0) {
             ScreenLvAsync([](void*) {
@@ -1602,7 +1602,7 @@ bool OnVkKey(const char* key) {
         }
         return false;
     }
-    // 多选：非首页翻上一页；首页 vk_prev 取消多选（勿出栈回首页）
+    // Multi-select: not on the first page, go to the previous page; on the first page vk_prev cancels multi-select (do not pop back to home)
     if (std::strcmp(key, "vk_prev") == 0) {
         if (s_list_page > 0) {
             --s_list_page;
@@ -1660,7 +1660,7 @@ void OnScreenLoaded(lv_event_t* e) {
     if (scr != s_ui.screen || !s_screen_alive) {
         return;
     }
-    // 只读 cache；无缓存显示空态，不在本页主动 GET
+    // Read cache only; show the empty state when there is no cache, do not actively GET on this page
     ApplyFromCache();
 }
 
@@ -1776,7 +1776,7 @@ lv_obj_t* TaskScreen::Create() {
     lv_obj_set_style_text_color(s_ui.section_title, lv_color_black(), 0);
     lv_obj_clear_flag(s_ui.section_title, LV_OBJ_FLAG_CLICKABLE);
 
-    // 与「日程待办 / 已完成」同行稍后：完成中、已删除等
+    // Later on the same line as "Scheduled todos / Completed": completing, deleted, etc.
     s_ui.status_lbl = lv_label_create(header_row);
     lv_label_set_text(s_ui.status_lbl, "");
     lv_obj_set_style_pad_left(s_ui.status_lbl, kStatusGap, 0);
@@ -1785,7 +1785,7 @@ lv_obj_t* TaskScreen::Create() {
     lv_obj_clear_flag(s_ui.status_lbl, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(s_ui.status_lbl, LV_OBJ_FLAG_HIDDEN);
 
-    // 外框：包住待办列表 + 同步/批量操作；页码在框外（同传输页）
+    // Outer frame: wraps the todo list + sync/batch actions; page number outside the frame (same as the transfer page)
     s_ui.list_frame = lv_obj_create(body);
     lv_obj_remove_style_all(s_ui.list_frame);
     lv_obj_set_width(s_ui.list_frame, LV_HOR_RES - kPad * 2);
@@ -1825,7 +1825,7 @@ lv_obj_t* TaskScreen::Create() {
     DisableScroll(s_ui.footer);
     lv_obj_clear_flag(s_ui.footer, LV_OBJ_FLAG_CLICKABLE);
 
-    // 分割线 + 居中「刷新」下划线（多选时隐藏，换 multi_bar）
+    // Divider + centered underlined "Refresh" (hidden in multi-select, replaced by multi_bar)
     s_ui.sync_btn = lv_obj_create(s_ui.footer);
     lv_obj_remove_style_all(s_ui.sync_btn);
     lv_obj_set_width(s_ui.sync_btn, lv_pct(100));
@@ -1870,7 +1870,7 @@ lv_obj_t* TaskScreen::Create() {
     lv_obj_clear_flag(s_ui.multi_bar, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(s_ui.multi_bar, LV_OBJ_FLAG_HIDDEN);
 
-    // 与「刷新」同款：下划线文字；多项间居中「·」
+    // Same style as "Refresh": underlined text; centered " . " between items
     auto make_multi_action = [](lv_obj_t* parent, const char* text, lv_event_cb_t cb) {
         lv_obj_t* btn = lv_obj_create(parent);
         lv_obj_remove_style_all(btn);
@@ -1971,14 +1971,14 @@ void TaskScreen::EnsureCacheSynced() {
         return;
     }
     SortItemsByPlanDesc(items);
-    // 开机路径：只写 cache，不依赖清单页存活
+    // Boot path: only write the cache, does not depend on the checklist page being alive
     checklist_cache_begin();
     for (const auto& item : items) {
         checklist_cache_append(item.id, item.title, item.status, item.plan_date, item.plan_time);
     }
     checklist_cache_end();
     ESP_LOGI(TAG, "EnsureCacheSynced ok items=%u", static_cast<unsigned>(items.size()));
-    // 开机同步时若已在清单页：投递 LVGL 刷新（勿在 Application 线程碰控件）
+    // If already on the checklist page during boot sync: post an LVGL refresh (do not touch widgets on the Application thread)
     if (IsActive()) {
         if (lv_async_call(
                 [](void* /*p*/) {

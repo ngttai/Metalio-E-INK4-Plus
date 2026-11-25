@@ -1,4 +1,4 @@
-// ELF 编译器运行时清单；宿主注册与构建检查共用此表。
+// ELF compiler runtime list; shared by host registration and build checks.
 XZ_APP_RUNTIME_MATH(__eqdf2, int, (double, double))
 XZ_APP_RUNTIME_MATH(__gtdf2, int, (double, double))
 XZ_APP_RUNTIME_MATH(__floatsidf, double, (int))

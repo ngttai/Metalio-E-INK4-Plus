@@ -43,7 +43,7 @@ Ec801ESsl::Ec801ESsl(std::shared_ptr<AtUart> at_uart, int ssl_id) : at_uart_(at_
                 } else if (arguments[0].string_value == "closed") {
                     if (connected_) {
                         connected_ = false;
-                        // instance_active_ 保持 true，需要发送 QICLOSE 清理
+                        // instance_active_ stays true; QICLOSE must be sent to clean up
                         if (disconnect_callback_) {
                             disconnect_callback_();
                         }
@@ -82,25 +82,25 @@ bool Ec801ESsl::Connect(const std::string& host, int port) {
     at_uart_->SendCommand("AT+QSSLCFG=\"sslversion\",1,4;+QSSLCFG=\"ciphersuite\",1,0xFFFF;+QSSLCFG=\"seclevel\",1,0");
     // at_uart_->SendCommand("AT+QSSLCFG=\"cacert\",1,\"UFS:cacert.pem\"");
 
-    // 检查这个 id 是否已经连接
+    // Check whether this id is already connected
     std::string command = "AT+QSSLSTATE=1," + std::to_string(ssl_id_);
     at_uart_->SendCommand(command);
 
-    // 断开之前的连接（不触发回调事件）
+    // Disconnect the previous connection (without firing callbacks)
     if (instance_active_) {
         at_uart_->SendCommand("AT+QSSLCLOSE=" + std::to_string(ssl_id_));
         xEventGroupWaitBits(event_group_handle_, EC801E_SSL_DISCONNECTED, pdTRUE, pdFALSE, SSL_CONNECT_TIMEOUT_MS / portTICK_PERIOD_MS);
         instance_active_ = false;
     }
 
-    // 打开 TCP 连接
+    // Open TCP connection
     command = "AT+QSSLOPEN=1,1," + std::to_string(ssl_id_) + ",\"" + host + "\"," + std::to_string(port) + ",1";
     if (!at_uart_->SendCommand(command)) {
         ESP_LOGE(TAG, "Failed to open TCP connection");
         return false;
     }
 
-    // 等待连接完成
+    // Wait for connection to complete
     auto bits = xEventGroupWaitBits(event_group_handle_, EC801E_SSL_CONNECTED | EC801E_SSL_ERROR, pdTRUE, pdFALSE, SSL_CONNECT_TIMEOUT_MS / portTICK_PERIOD_MS);
     if (bits & EC801E_SSL_ERROR) {
 

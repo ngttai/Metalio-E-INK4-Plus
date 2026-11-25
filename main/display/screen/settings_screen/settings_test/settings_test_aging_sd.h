@@ -2,11 +2,11 @@
 #include <cstdint>
 #include <lvgl.h>
 
-/** @brief 创建固定方形 SD 壁纸预览区，图片与提示均居中 */
+/** @brief Create a fixed square SD wallpaper preview area, with image and hint both centered */
 lv_obj_t* SettingsTestAgingSd_Build(lv_obj_t* parent, lv_coord_t side);
-/** @brief 重新读取目录中第一张壁纸，结果回收后调用本轮完成钩子 */
+/** @brief Re-read the first wallpaper in the directory; call this round's completion hook after the result is reclaimed */
 void SettingsTestAgingSd_ReadCycle(void (*done)(uint32_t), uint32_t session);
-/** @brief 停止接收新读取并取消在途任务，已释放 SD 句柄时返回 true */
+/** @brief Stop accepting new reads and cancel in-flight tasks; returns true once the SD handle is released */
 bool SettingsTestAgingSd_StopReading();
-/** @brief 作废在途读取并释放预览资源，须在界面线程调用 */
+/** @brief Invalidate in-flight reads and release preview resources; must be called on the UI thread */
 void SettingsTestAgingSd_Reset();

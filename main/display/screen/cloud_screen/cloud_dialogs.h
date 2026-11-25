@@ -6,18 +6,18 @@
 
 #include "cloud_screen/push/push_resources_library.h"
 
-/** @brief 关闭通用对话框 */
+/** @brief Close generic dialog */
 void CloseDialog();
-/** @brief 关闭动作确认框 */
+/** @brief Close action confirmation dialog */
 void CloseActionDialog();
-/** @brief 显示动作确认框 */
+/** @brief Show action confirmation dialog */
 void ShowActionDialog(int cloud_index);
-/** @brief 显示同名文件处理弹窗 */
+/** @brief Show same-name file handling popup */
 void ShowSaveConflictDialog(int cloud_index);
-/** @brief 调度删除选中云资源 */
+/** @brief Schedule deletion of selected cloud resources */
 void ScheduleDeleteItems(std::vector<reader::CloudPushResource> items);
-/** @brief 云页删除按钮 */
+/** @brief Cloud page delete button */
 void Cloud_OnDeleteClicked(lv_event_t* e);
 
-/** @brief 显示内存卡故障及重启按钮，重复调用不叠加弹窗 */
+/** @brief Show memory card fault and reboot button; repeated calls don't stack popups */
 void ShowStorageErrorDialog();

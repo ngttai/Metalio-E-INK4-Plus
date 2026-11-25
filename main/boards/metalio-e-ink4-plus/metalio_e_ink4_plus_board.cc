@@ -1,6 +1,6 @@
 /**
  * @file metalio_e_ink4_plus_board.cc
- * @brief Metalio E-Ink4-Plus：DualNetworkBoard + 蓝牙芯片音频 + EPDiy
+ * @brief Metalio E-Ink4-Plus: DualNetworkBoard + Bluetooth chip audio + EPDiy
  */
 
 #include "dual_network_board.h"
@@ -67,7 +67,7 @@ public:
             ESP_LOGE(TAG, "touch upgrade failed; continuing with touch probe");
         }
         MetalioPower_Init();
-        // 先恢复逻辑设置，首次物理输出等待蓝牙共享电源复位结束。
+        // Restore logical settings first; the first physical output waits for the Bluetooth shared power reset to finish.
         auto& fl = Frontlight::GetInstance();
         fl.Init(FL_COOL_PIN, FL_WARM_PIN);
         fl.SetOutputDeferred(true);
@@ -75,13 +75,13 @@ public:
 
         MetalioRtc_Init();
         MetalioAccel_Init();
-        metalio_touch_init(); // 先于 Display：INT+feed 就绪后再挂 LVGL 回调
+        metalio_touch_init(); // Before Display: attach LVGL callbacks only after INT+feed are ready
         display_ = MetalioDisplay_Create();
 
         MetalioVibe_Init();
         MetalioSd_Init();
         WifiConfigStorage_Init();
-        // SD 挂载后补齐本地壁纸缓存，必须早于电源键开放待机入口。
+        // After SD mount, fill in the local wallpaper cache; must happen before the power key opens the standby entry.
         Wallpaper_HydrateFromNvsNow();
         MetalioKeys_Init();
 
@@ -101,7 +101,7 @@ public:
                  Bq27220Gauge::GetInstance().IsReady() ? "ok" : "N/A");
     }
 
-    /** @brief 返回当前构建所选板型的标识 */
+    /** @brief Return the identifier of the board type selected for the current build */
     std::string GetBoardType() override {
         return BOARD_TYPE;
     }
@@ -110,7 +110,7 @@ public:
         return display_;
     }
 
-    /** @brief 首次检测成功后返回 DVP 摄像头实例，检测结果保留至重启 */
+    /** @brief Return the DVP camera instance after the first successful detection; the detection result is kept until reboot */
     Camera* GetCamera() override {
         static Camera* camera = []() -> Camera* {
             dvp_camera::DetectInfo info;
@@ -125,7 +125,7 @@ public:
         return camera;
     }
 
-    /** @brief 返回板级音频实例，硬件资源在进入音频功能时按需申请 */
+    /** @brief Return the board audio instance; hardware resources are acquired on demand when entering audio features */
     AudioCodec* GetAudioCodec() override {
         static BTAudioCodecDuplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
                                               AUDIO_I2S_BCLK, AUDIO_I2S_WS, AUDIO_I2S_DOUT,

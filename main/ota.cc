@@ -282,11 +282,11 @@ esp_err_t Ota::CheckResponseOnce(bool chat_only, int64_t deadline_us) {
             cJSON *timezone_offset = cJSON_GetObjectItem(server_time, "timezone_offset");
         
             if (cJSON_IsNumber(timestamp)) {
-                // 设置系统时间
+                // Set system time
                 struct timeval tv;
                 double ts = timestamp->valuedouble;
             
-                // 云端时间戳保持 UTC，时区偏移单独用于当地时间显示。
+                // Cloud timestamps stay in UTC; the timezone offset is used separately for local time display.
                 if (cJSON_IsNumber(timezone_offset)) {
                     const double minutes = timezone_offset->valuedouble;
                     if (std::isfinite(minutes) && minutes >= -840 && minutes <= 840 &&
@@ -297,8 +297,8 @@ esp_err_t Ota::CheckResponseOnce(bool chat_only, int64_t deadline_us) {
                     }
                 }
             
-                tv.tv_sec = (time_t)(ts / 1000);  // 转换毫秒为秒
-                tv.tv_usec = (suseconds_t)((long long)ts % 1000) * 1000;  // 剩余的毫秒转换为微秒
+                tv.tv_sec = (time_t)(ts / 1000);  // Convert milliseconds to seconds
+                tv.tv_usec = (suseconds_t)((long long)ts % 1000) * 1000;  // Convert remaining milliseconds to microseconds
                 has_server_time_ = settimeofday(&tv, NULL) == 0;
                 if (!has_server_time_) ESP_LOGE(TAG, "Server time apply failed: errno=%d", errno);
                 #if CONFIG_BOARD_TYPE_METALIO_E_INK4_PLUS || CONFIG_BOARD_TYPE_METALIO_E_INK4_PLUS_GLOBAL
@@ -331,7 +331,7 @@ esp_err_t Ota::CheckResponseOnce(bool chat_only, int64_t deadline_us) {
             if (has_new_version_) {
                 ESP_LOGI(TAG, "New version available: %s", firmware_version_.c_str());
             }
-            // 忽略服务端 firmware.force：仅按版本比较决定是否提示升级
+            // Ignore server firmware.force: only version comparison decides whether to prompt for upgrade
         }
     } else if (!chat_only) {
         ESP_LOGW(TAG, "No firmware section found!");
@@ -376,7 +376,7 @@ bool Ota::Upgrade(const std::string& firmware_url) {
         return false;
     }
 
-    // 下载前擦除整个非运行分区，避免预擦除与 UART 网络接收并发。
+    // Erase the whole non-running partition before download, so pre-erase does not run concurrently with UART network receive.
     const int64_t erase_started_us = esp_timer_get_time();
     ESP_LOGI(TAG, "Preparing OTA partition %s before HTTP connection", update_partition->label);
     const esp_err_t begin_err = WithOtaFlashAccess([&]() {
@@ -476,7 +476,7 @@ bool Ota::Upgrade(const std::string& firmware_url) {
             }
             image_header_checked = true;
         }
-        // 复用读取缓冲，攒满后写入；尾部在正常 EOF 时写入。
+        // Reuse the read buffer and write when full; the tail is written on normal EOF.
         if (buffered < kBufferSize) continue;
         auto err = WithOtaFlashAccess([&]() { return esp_ota_write(update_handle, buffer.get(), buffered); });
         buffered = 0;
@@ -722,9 +722,9 @@ std::string Ota::GetActivationPayload() {
 
     std::string hmac_hex;
 #ifdef SOC_HMAC_SUPPORTED
-    uint8_t hmac_result[32]; // SHA-256 输出为32字节
+    uint8_t hmac_result[32]; // SHA-256 output is 32 bytes
     
-    // 使用Key0计算HMAC
+    // Compute HMAC using Key0
     esp_err_t ret = esp_hmac_calculate(HMAC_KEY0, (uint8_t*)activation_challenge_.data(), activation_challenge_.size(), hmac_result);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "HMAC calculation failed: %s", esp_err_to_name(ret));

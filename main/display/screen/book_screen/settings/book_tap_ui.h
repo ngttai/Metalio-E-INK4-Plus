@@ -4,27 +4,27 @@
 
 #include "book_screen/settings/book_tap_zones.h"
 
-/** @brief 触摸分区动作文案 */
+/** @brief Touch zone action text */
 const char* TapZoneActionLabel(BookTapZoneAction action);
-/** @brief 与触摸分区浮层互斥 */
+/** @brief Mutually exclusive with the touch zone overlay */
 void TapZonesPanelClose();
-/** @brief 重建触摸分区面板内容 */
+/** @brief Rebuild touch zone panel content */
 void TapZonesRebuildContent();
-/** @brief 确保触摸分区面板已创建 */
+/** @brief Ensure the touch zone panel is created */
 void TapZonesEnsurePanel();
-/** @brief 设置卡「触摸分区」 */
+/** @brief Settings card "Touch zones" */
 void OnSheetTapZonesClicked(lv_event_t* e);
-/** @brief 分区格点击 */
+/** @brief Zone cell click */
 void OnTapZoneCellClicked(lv_event_t* e);
-/** @brief 选中分区动作 */
+/** @brief Select zone action */
 void OnTapZoneActionPicked(lv_event_t* e);
-/** @brief 复位分区默认 */
+/** @brief Reset zones to default */
 void OnTapZoneReset(lv_event_t* e);
-/** @brief 关闭分区面板 */
+/** @brief Close the zone panel */
 void OnTapZoneClose(lv_event_t* e);
-/** @brief 分区动作选择返回 */
+/** @brief Back from zone action selection */
 void OnTapZonePickBack(lv_event_t* e);
-/** @brief 盖板 vk_prev：选动作页退回九宫格（须 LVGL 任务，勿在 touch_feed 同步 clean）。 */
+/** @brief Cover vk_prev: action selection page goes back to the 3x3 grid (must be on the LVGL task, do not clean synchronously in touch_feed). */
 void AsyncTapZonePickBack(void* user_data);
-/** @brief 盖板 vk_prev：关闭触摸分区浮层。 */
+/** @brief Cover vk_prev: close the touch zone overlay. */
 void AsyncTapZonesPanelClose(void* user_data);

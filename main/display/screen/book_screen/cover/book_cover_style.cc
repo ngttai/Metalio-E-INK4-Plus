@@ -10,7 +10,7 @@
 #include <memory>
 #include <vector>
 
-// 实心墨点（无 AA），直线/圆弧同一套，避免墨色深浅不一
+// Solid ink dots (no AA), same for lines and arcs, avoiding uneven ink darkness
 static void CoverInkFill(lv_layer_t* layer, const lv_draw_rect_dsc_t& ink, lv_coord_t x1,
                          lv_coord_t y1, lv_coord_t x2, lv_coord_t y2) {
     if (x1 > x2 || y1 > y2) {
@@ -84,7 +84,7 @@ void UpdateCoverMask(lv_obj_t* obj, CoverFrameState& state) {
 }
 } // namespace
 
-// 右上/右下四分之一圆外轮廓：Bresenham 连续实心点，与直线边重叠 1px 衔接
+// Top-right/bottom-right quarter-circle outline: continuous solid Bresenham dots, overlapping the straight edges by 1px
 static void DrawBookCoverCornerArcs(lv_layer_t* layer, const lv_draw_rect_dsc_t& ink,
                                     const lv_area_t& box, lv_coord_t r) {
     const lv_coord_t bw = kCoverFrameBorder;
@@ -112,12 +112,12 @@ void DrawBookCoverBorder(lv_layer_t* layer, const lv_area_t& box, lv_coord_t r) 
     const lv_coord_t bw = kCoverFrameBorder;
     const lv_coord_t cx = box.x2 - r;
 
-    // 左边框（整高）
+    // Left border (full height)
     CoverInkFill(layer, ink, box.x1, box.y1, box.x1 + bw - 1, box.y2);
-    // 顶/底直线接到圆角起点（含 cx，与弧端点重叠）
+    // Top/bottom lines run to the corner start (including cx, overlapping the arc endpoint)
     CoverInkFill(layer, ink, box.x1, box.y1, cx, box.y1 + bw - 1);
     CoverInkFill(layer, ink, box.x1, box.y2 - bw + 1, cx, box.y2);
-    // 右侧直线（含圆角端点行，与弧重叠）
+    // Right line (including corner endpoint rows, overlapping the arc)
     CoverInkFill(layer, ink, box.x2 - bw + 1, box.y1 + r, box.x2, box.y2 - r);
 
     DrawBookCoverCornerArcs(layer, ink, box, r);

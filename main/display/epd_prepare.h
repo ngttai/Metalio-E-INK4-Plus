@@ -45,7 +45,7 @@ static inline __attribute__((always_inline)) uint32_t EpdGrayNibbles(uint32_t va
     return result;
 }
 
-// 推白只反转分带顺序，不旋转目标像素；方向值与 display_orient.h 一致。
+// Push-white only reverses the band order, it does not rotate target pixels; orientation values match display_orient.h.
 static inline int EpdWipeOrient(int orient,int direction) {
     return direction > 0 ? (orient ^ 3) : orient;
 }
@@ -114,7 +114,7 @@ static inline __attribute__((always_inline)) unsigned EpdL8Gray(uint8_t pixel) {
     }
 }
 
-// 沿面板 X 轴成对量化并写满一个字节；奇数边缘保留相邻半字节。
+// Quantize in pairs along the panel X axis and fill a whole byte; odd edges keep the adjacent nibble.
 [[maybe_unused]] static __attribute__((noinline,optimize("O3"))) void EpdBlitL8(
     uint8_t* fb, const uint8_t* pixels, int stride, int origin_x, int origin_y,
     int x1, int y1, int x2, int y2, int panel_w, int panel_h,

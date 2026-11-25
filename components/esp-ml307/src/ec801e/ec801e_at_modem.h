@@ -10,7 +10,7 @@ public:
 
     bool SetSleepMode(bool enable, int delay_seconds=0) override;
 
-    // 实现基类的纯虚函数
+    // Implement the base class pure virtual functions
     std::unique_ptr<Http> CreateHttp(int connect_id) override;
     std::unique_ptr<Tcp> CreateTcp(int connect_id) override;
     std::unique_ptr<Tcp> CreateSsl(int connect_id) override;

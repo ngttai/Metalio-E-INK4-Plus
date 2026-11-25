@@ -125,7 +125,7 @@ inline const char* const kWorkBuddyLocalStatus = cloudzao_path_workbuddy_local_s
 inline const char* const kWorkBuddyLocalReply = cloudzao_path_workbuddy_local_reply;
 inline const char* const kWorkBuddyHost = cloudzao_workbuddy_host;
 
-/** @brief 拼接 WorkBuddy 独立服务地址 */
+/** @brief Build the WorkBuddy standalone service URL */
 inline std::string WorkBuddyUrl(const char* path) {
     if (kWorkBuddyHost[0] == '\0' || path == nullptr || path[0] == '\0') return {};
     return std::string(kWorkBuddyHost) + path;

@@ -28,26 +28,26 @@
 #include "reader/vertical_text.h"
 
 epdfont_t* s_epdfont = nullptr;
-static TtfRuntime* s_ttf_font = nullptr; // 直接加载的正文矢量字体
-static TtfRuntime* s_retired_ttf = nullptr; // 新正文接入前保留旧标签引用的字体
-static epdfont_t* s_retired_ef = nullptr; // 新正文接入前保留旧标签引用的字库
-static char s_prepared_file[SD_FILE_NAME_CAPACITY] = {}; // 等待旧编排退出后应用的源文件名
-static int s_prepared_size = 0; // 待应用字体的像素字号
-static char s_prepared_base_file[SD_FILE_NAME_CAPACITY] = {}; // 接收选择时的字体偏好，用于识别后续选择
-static int s_prepared_base_size = 0; // 接收选择时的字体字号
-static uint32_t s_font_request = 0; // UI 字体选择代次
+static TtfRuntime* s_ttf_font = nullptr; // Directly loaded body vector font
+static TtfRuntime* s_retired_ttf = nullptr; // Font referenced by old labels, kept until the new body is attached
+static epdfont_t* s_retired_ef = nullptr; // Font library referenced by old labels, kept until the new body is attached
+static char s_prepared_file[SD_FILE_NAME_CAPACITY] = {}; // Source file name to apply after the old layout task exits
+static int s_prepared_size = 0; // Pixel size of the font to apply
+static char s_prepared_base_file[SD_FILE_NAME_CAPACITY] = {}; // Font preference when the selection was received, used to identify later selections
+static int s_prepared_base_size = 0; // Font size when the selection was received
+static uint32_t s_font_request = 0; // UI font selection generation
 
 namespace {
 struct FontReload {
-    char file[SD_FILE_NAME_CAPACITY]{}; // 本次加载的文件名
-    char path[SD_FILE_PATH_CAPACITY]{}; // 工作任务独占的路径快照
-    char base_file[SD_FILE_NAME_CAPACITY]{}; // 接受请求时的偏好名
-    int size = 0, base_size = 0; // 请求字号和原偏好字号
-    uint32_t token = 0; // 请求代次
-    bool selected = false, unchanged = false, ok = false; // 待应用选择、无需重开和加载结果
-    TtfRuntime* ttf = nullptr; // 尚未发布的矢量字体
-    epdfont_t* ef = nullptr; // 尚未发布的位图字体
-    std::atomic<bool> done{false}; // 工作任务完成后交由 UI 接入
+    char file[SD_FILE_NAME_CAPACITY]{}; // File name loaded this time
+    char path[SD_FILE_PATH_CAPACITY]{}; // Path snapshot exclusive to the worker task
+    char base_file[SD_FILE_NAME_CAPACITY]{}; // Preference name when the request was accepted
+    int size = 0, base_size = 0; // Requested size and original preference size
+    uint32_t token = 0; // Request generation
+    bool selected = false, unchanged = false, ok = false; // Pending selection, no-reopen-needed and load result
+    TtfRuntime* ttf = nullptr; // Vector font not yet published
+    epdfont_t* ef = nullptr; // Bitmap font not yet published
+    std::atomic<bool> done{false}; // Handed to the UI to attach after the worker task completes
 
     ~FontReload() {
         TtfRuntimeClose(ttf);
@@ -82,18 +82,18 @@ static void ClearPreparedFont() {
     s_prepared_size = s_prepared_base_size = 0;
 }
 
-// 书库/详情等界面标题：固件 fontpack 30@2
+// Library/detail screen titles: firmware fontpack 30@2
 const lv_font_t* Book_ListFont() {
     const lv_font_t* f = fontpack_lv_font_get(30, 2);
     return f != nullptr ? f : fontpack_lv_font_ui();
 }
 
-// 书库列表 item：固件 fontpack UI 默认字（30@2）
+// Library list item: firmware fontpack UI default font (30@2)
 const lv_font_t* Book_ItemFont() {
     return fontpack_lv_font_ui();
 }
 
-// 正文字体由 NVS 选择，支持 TTF/OTF 和 .ef。
+// Body font is selected via NVS; supports TTF/OTF and .ef.
 const lv_font_t* BookFont() {
     if (s_ttf_font) return TtfRuntimeFont(s_ttf_font);
     const lv_font_t* f = epdfont_get_lv_font(s_epdfont);

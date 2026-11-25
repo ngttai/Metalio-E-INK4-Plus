@@ -9,10 +9,10 @@ namespace reader {
 namespace {
 std::atomic<uint32_t> s_cache_id{0};
 struct ItemRecord {
-    uint32_t source_block, source_begin, source_end; // 稳定正文位置
-    uint32_t text_bytes, href_bytes; // 变长字段长度
-    int32_t width, height; // 图片排版尺寸
-    uint8_t kind, flags; // 内容类型及缩进、段距、章名标志
+    uint32_t source_block, source_begin, source_end; // Stable body text position
+    uint32_t text_bytes, href_bytes; // Variable-length field length
+    int32_t width, height; // Image layout size
+    uint8_t kind, flags; // Content type plus indent, paragraph spacing and chapter-title flags
 };
 }
 
@@ -54,7 +54,7 @@ bool BookPageStore::Push(Page&& page) {
 
 bool BookPageStore::Finish() {
     if (count_only_) return Good();
-    // FatFS 在关闭写句柄时发布文件长度，独立读句柄才能看到完整分页及索引。
+    // FatFS publishes the file length when the write handle is closed; only then can a separate read handle see the complete pages and index.
     return good_ = Good() && fp_ && Detach();
 }
 

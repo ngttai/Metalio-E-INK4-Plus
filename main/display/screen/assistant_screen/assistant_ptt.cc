@@ -15,12 +15,12 @@
 
 #include <esp_log.h>
 
-// PTT 任一源仍按住（BOOT 任意按下 ∪ 屏触已臂听）。跨线程可读。
+// Any PTT source still held (BOOT pressed OR touch armed). Readable across threads.
 bool Assistant_IsAnyPttHeld() {
     return BootKey_IsHeld() || Assistant_State().ptt.touch_ptt_held.load(std::memory_order_acquire);
 }
 
-// PTT 状态栏波形：仍按住，且已进 Listening（联网/通道就绪后），Connecting 期间不显示。
+// PTT status bar waveform: still held and already in Listening (after network/channel ready); not shown during Connecting.
 bool Assistant_IsPttWaveWanted() {
     if (Application::GetInstance().GetDeviceState() != kDeviceStateListening) {
         return false;
@@ -31,7 +31,7 @@ bool Assistant_IsPttWaveWanted() {
     return BootKey_IsHeld() && BootKey_DidLongPress();
 }
 
-// 某一 PTT 源刚松开后：若其它源仍持有则保持聆听，否则 StopListening。
+// Right after one PTT source releases: keep listening if another source still holds, otherwise StopListening.
 void Assistant_StopListeningIfNoPttHeld(const char* why) {
     Assistant_RequestSyncPttOverlay();
     if (Assistant_IsAnyPttHeld()) {
@@ -61,12 +61,12 @@ void Assistant_ResetTouchPttState() {
 }
 
 void ArmTouchPttFromTimer(lv_timer_t* /*t*/) {
-    // one-shot：先摘掉句柄，避免 Release/Unload 二次 delete
+    // one-shot: detach the handle first to avoid a second delete in Release/Unload
     Assistant_State().ptt.touch_ptt_arm_timer = nullptr;
     if (!Assistant_State().active.load(std::memory_order_acquire) || !Assistant_State().ptt.touch_ptt_finger_down) {
         return;
     }
-    // 重绘堵住 LVGL 时 timer 可能迟到：抬起已进 touch_feed 则丢弃
+    // When a redraw blocks LVGL the timer may fire late: discard if the release already went into touch_feed
     if (!TouchUiFingerIsDown()) {
         ESP_LOGD(TAG, "touch PTT arm ignored: finger already up");
         Assistant_State().ptt.touch_ptt_finger_down = false;
@@ -74,9 +74,9 @@ void ArmTouchPttFromTimer(lv_timer_t* /*t*/) {
     }
     if (!Assistant_AllowListening()) return;
     if (Assistant_State().ptt.touch_ptt_held.exchange(true, std::memory_order_acq_rel)) {
-        return;  // 已臂听（重复 timer 不应发生）
+        return;  // Already armed (a repeated timer should not happen)
     }
-    // 按下已由 HapticAttachClick 早震，臂听不再二次震（与阅读长按出浮层同）
+    // Press already gave an early vibration via HapticAttachClick; arming does not vibrate again (same as the reader long-press overlay)
     ESP_LOGD(TAG, "touch long-press (%ums) -> StartListening (same as BOOT PTT)",
              static_cast<unsigned>(kTouchPttLongPressMs));
     Assistant_RequestSyncPttOverlay();
@@ -103,7 +103,7 @@ void OnTouchPttReleased(const char* why) {
     Assistant_State().ptt.touch_ptt_finger_down = false;
     Assistant_CancelTouchPttArmTimer();
     if (!Assistant_State().ptt.touch_ptt_held.exchange(false, std::memory_order_acq_rel)) {
-        return;  // 未满阈值抬起，不开始录音。
+        return;  // Released before the threshold; recording does not start.
     }
     Assistant_StopListeningIfNoPttHeld(why);
 }
@@ -123,7 +123,7 @@ bool TouchEventPoint(lv_event_t* e, lv_point_t* out) {
     return true;
 }
 
-// dir: -1 上一页，+1 下一页。已在首页时上一页返回 false；末页下一页 no-op 仍返回 true。
+// dir: -1 previous page, +1 next page. Previous on the first page returns false; next on the last page is a no-op but still returns true.
 bool Assistant_TurnPage(int dir) {
     {
         std::lock_guard<std::mutex> g(Assistant_State().stream.session_mu);
@@ -155,8 +155,8 @@ void OnTouchPageClicked(lv_event_t* e) {
     if (!Assistant_State().layout.has_a2ui_content || Assistant_State().layout.pages.empty()) {
         return;
     }
-    // 震动已在按下早震；此处只投递翻页（与阅读：AttachClick 早震 + CLICKED 换页 一致）
-    // 左 1/3 上一页，右 2/3 下一页；首页再点左区停住，不退出
+    // Vibration already fired early on press; only post the page turn here (consistent with reader: AttachClick early vibration + CLICKED page change)
+    // Left 1/3 previous page, right 2/3 next page; tapping the left area on the first page stays put and does not exit
     lv_point_t pt = {};
     const int dir = (TouchEventPoint(e, &pt) && pt.x < LV_HOR_RES / 3) ? -1 : 1;
     Assistant_TurnPage(dir);
@@ -178,7 +178,7 @@ void OnTouchPttEvent(lv_event_t* e) {
 }
 
 lv_obj_t* Assistant_CreateTouchPttHitLayer(lv_obj_t* scr) {
-    // 底栏独立录音热区，不拦截正文和图片点击。
+    // Separate recording hot zone in the bottom bar; does not intercept body text or image taps.
     lv_obj_t* hit = lv_obj_create(scr);
     lv_obj_remove_style_all(hit);
     lv_obj_set_size(hit, LV_HOR_RES, kFooterH);
@@ -190,7 +190,7 @@ lv_obj_t* Assistant_CreateTouchPttHitLayer(lv_obj_t* scr) {
     lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(hit, LV_OBJ_FLAG_GESTURE_BUBBLE);
     Assistant_DisableScroll(hit);
-    // 按下早震，长按开听时不重复震动。
+    // Vibrate early on press; no repeated vibration when long press starts listening.
     HapticAttachClick(hit);
     lv_obj_add_event_cb(hit, OnTouchPttEvent, LV_EVENT_PRESSED, nullptr);
     lv_obj_add_event_cb(hit, OnTouchPttEvent, LV_EVENT_RELEASED, nullptr);
@@ -347,6 +347,6 @@ void AsyncSyncPttOverlay(void* /*arg*/) {
 }
 
 void Assistant_RequestSyncPttOverlay() {
-    // BOOT/触摸回调不在 LVGL 任务：经 ScreenLvAsync，勿在本线程死等锁
+    // BOOT/touch callbacks are not on the LVGL task: go through ScreenLvAsync, do not block waiting for the lock on this thread
     ScreenLvAsync(AsyncSyncPttOverlay);
 }

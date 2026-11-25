@@ -5,12 +5,12 @@
 
 namespace reader {
 
-/** @brief 将 L8 图片灰度按固定 5 级（gamma 2.0）压暗，保持黑白端点 */
+/** @brief Darken L8 image grayscale with a fixed 5-level curve (gamma 2.0), keeping black and white endpoints */
 inline uint8_t DarkenImagePixel(uint8_t value) {
     return static_cast<uint8_t>((unsigned(value) * value + 127) / 255);
 }
 
-/** @brief 对显示副本应用固定 5 级压暗（gamma 2.0），保持黑白端点 */
+/** @brief Apply the fixed 5-level darkening (gamma 2.0) to the display copy, keeping black and white endpoints */
 void ApplyImageDarkening(uint8_t* pixels, size_t size);
 
 } // namespace reader

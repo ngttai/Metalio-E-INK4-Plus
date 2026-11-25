@@ -40,14 +40,14 @@ bool YunxinBinding::NeedsBinding() { return Enabled() && !linked.load(std::memor
 bool YunxinBinding::IsDue() { return esp_timer_get_time() >= next_poll_us; }
 
 struct BindingPanel {
-    lv_obj_t* root = nullptr; // 页面内容区内的二维码容器
-    lv_obj_t* qr = nullptr; // 当前页面的二维码控件
-    lv_obj_t* hint = nullptr; // 中英文绑定提示
-    lv_timer_t* timer = nullptr; // 跟随容器销毁的 UI 状态检查
-    void (*on_bound)() = nullptr; // 完成绑定后恢复页面业务
-    std::string rendered_qr; // 已成功编码的二维码内容
-    const char* rendered_hint = nullptr; // 已显示的语言资源
-    uint32_t revision = UINT32_MAX; // 已应用的状态版本
+    lv_obj_t* root = nullptr; // QR code container within the page content area
+    lv_obj_t* qr = nullptr; // QR code widget of the current page
+    lv_obj_t* hint = nullptr; // Chinese/English binding hint
+    lv_timer_t* timer = nullptr; // UI state check destroyed together with the container
+    void (*on_bound)() = nullptr; // Resume page features after binding completes
+    std::string rendered_qr; // Successfully encoded QR code content
+    const char* rendered_hint = nullptr; // Displayed language resource
+    uint32_t revision = UINT32_MAX; // Applied state version
 };
 
 static void UpdatePanel(lv_timer_t* timer) {
@@ -145,11 +145,11 @@ static esp_err_t Query(bool& active, std::string& content, int& status, int& cod
     auto http = network->CreateHttp(0);
     if (!http) return ESP_ERR_NO_MEM;
     struct CloseGuard {
-        Http* http; // 请求结束时关闭连接
+        Http* http; // Close the connection when the request ends
         ~CloseGuard() { http->Close(); }
     } close{http.get()};
     http->SetHeader("Device-Id", SystemInfo::GetMacAddress());
-    // 空正文必须显式设置，否则底层 POST 默认进入流式 chunked 上传模式。
+    // An empty body must be set explicitly, otherwise the underlying POST defaults to streaming chunked upload mode.
     http->SetContent(std::string{});
     constexpr int kRequestBudgetMs = 15000;
     http->SetTimeout(kRequestBudgetMs);

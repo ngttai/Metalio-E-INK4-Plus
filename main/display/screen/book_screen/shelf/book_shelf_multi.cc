@@ -67,7 +67,7 @@ void RefreshShelfFooterMode() {
     if (st.shelf.shelf_multi) {
         if (st.shelf.multi_bar != nullptr) {
             lv_obj_set_width(st.shelf.multi_bar, lv_pct(100));
-            lv_obj_align(st.shelf.multi_bar, LV_ALIGN_CENTER, 0, -3); // 整体居中并上移 6px
+            lv_obj_align(st.shelf.multi_bar, LV_ALIGN_CENTER, 0, -3); // Center as a whole and shift up 6px
             lv_obj_clear_flag(st.shelf.multi_bar, LV_OBJ_FLAG_HIDDEN);
         }
         if (st.shelf.list_footer != nullptr) {
@@ -97,7 +97,7 @@ void RefreshShelfFooterMode() {
             lv_obj_clear_flag(st.shelf.list_footer, LV_OBJ_FLAG_HIDDEN);
         }
         if (st.reader.status_label != nullptr && lv_obj_is_valid(st.reader.status_label)) {
-            // 书架页标题在内容区；状态栏仅多选时显示「已选 n」
+            // Shelf page title is in the content area; status bar shows "n selected" only in multi-select
             lv_label_set_text(st.reader.status_label, "");
         }
     }
@@ -155,7 +155,7 @@ lv_obj_t* FindShelfCheckBox(lv_obj_t* cell) {
     if (cell == nullptr) {
         return nullptr;
     }
-    // 列表多选：勾选框是行的直接子控件
+    // List multi-select: checkbox is a direct child of the row
     const uint32_t n_cell = lv_obj_get_child_count(cell);
     for (uint32_t i = 0; i < n_cell; ++i) {
         lv_obj_t* c = lv_obj_get_child(cell, i);
@@ -164,7 +164,7 @@ lv_obj_t* FindShelfCheckBox(lv_obj_t* cell) {
             return c;
         }
     }
-    // 封面多选：勾选框挂在封面 host（首子）上
+    // Cover multi-select: checkbox is attached to the cover host (first child)
     lv_obj_t* host = lv_obj_get_child(cell, 0);
     if (host == nullptr) {
         return nullptr;
@@ -201,7 +201,7 @@ void PatchShelfRowCheckMark(int index) {
         lv_obj_center(mark);
         lv_obj_clear_flag(mark, LV_OBJ_FLAG_CLICKABLE);
     }
-    // 列表行：同步选中底色，避免整页重建拖慢跟手震动
+    // List row: update selected background in place, avoiding a full page rebuild that delays touch haptics
     if (st.shelf.shelf_view == kBookReaderShelfViewList && cell != nullptr) {
         if (selected) {
             lv_obj_set_style_bg_color(cell, lv_color_hex(0xE8E8E8), 0);

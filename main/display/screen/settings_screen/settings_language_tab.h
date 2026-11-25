@@ -2,7 +2,7 @@
 
 #include "lvgl.h"
 
-/** @brief 构建设置→语言页（运行时中/英热切换） */
+/** @brief Build Settings -> Language page (runtime Chinese/English hot switch) */
 void SettingsLanguageTab_Build(lv_obj_t* page);
-/** @brief 重置语言页 UI 指针 */
+/** @brief Reset the Language page UI pointers */
 void SettingsLanguageTab_Reset();

@@ -10,7 +10,7 @@
 #include <esp_err.h>
 #include "board.h"
 
-/** SD 卡根目录本地固件；开机检测到则优先于网络 OTA */
+/** Local firmware in the SD card root; if detected at boot it takes priority over network OTA */
 inline constexpr const char kOtaSdFirmwarePath[] = "/sdcard/Metalio-E-Ink4-Plus.bin";
 
 class Ota {
@@ -29,14 +29,14 @@ public:
     bool HasServerTime() { return has_server_time_; }
     bool StartUpgrade(std::function<void(int progress, size_t speed)> callback);
     bool StartUpgradeFromUrl(const std::string& url, std::function<void(int progress, size_t speed)> callback);
-    /** @brief 从本地文件刷写 app 分区（路径通常为 kOtaSdFirmwarePath） */
+    /** @brief Flash the app partition from a local file (path is usually kOtaSdFirmwarePath) */
     bool StartUpgradeFromFile(const std::string& path,
                               std::function<void(int progress, size_t speed)> callback);
     void MarkCurrentVersionValid();
 
     /**
-     * @brief 从固件镜像头读取 app 版本号（仅用于确认框展示，不参与是否升级判断）
-     * @return true 读取成功
+     * @brief Read the app version from the firmware image header (only for the confirm dialog, not for the upgrade decision)
+     * @return true on successful read
      */
     static bool PeekFirmwareVersionFromFile(const std::string& path, std::string& out_version);
 

@@ -2,25 +2,25 @@
 
 #include "lvgl.h"
 
-// 设置主壳：网络 / 主题 / 语言 / 震动 / 前光 / 对话 / 蓝牙 / 测试 / 关于
+// Settings main shell: Network / Theme / Language / Vibration / Frontlight / Conversation / Bluetooth / Test / About
 class SettingsScreen {
 public:
-    /** @brief 创建设置主页面（默认网络 Tab） */
+    /** @brief Create the settings main page (Network tab by default) */
     static lv_obj_t* Create();
-    /** @brief 创建设置→网络子页入口 */
+    /** @brief Create the Settings -> Network subpage entry */
     static lv_obj_t* CreateNetwork();
-    /** @brief 创建设置→翻页器子页入口 */
+    /** @brief Create the Settings -> Pager subpage entry */
     static lv_obj_t* CreatePager();
-    /** @brief 创建设置→蓝牙子页入口 */
+    /** @brief Create the Settings -> Bluetooth subpage entry */
     static lv_obj_t* CreateBluetooth();
-    /** @brief 创建设置→测试子页入口 */
+    /** @brief Create the Settings -> Test subpage entry */
     static lv_obj_t* CreateTest();
-    /** @brief 切换语言后重建设置页文案与布局 */
+    /** @brief Rebuild settings page text and layout after switching language */
     static void ReloadAfterLanguageChange();
 };
 
-/** @brief 进入待机时暂停设置页实时刷新（前光等） */
+/** @brief Pause live refresh of the settings page (frontlight etc.) when entering standby */
 void SettingsScreen_OnEnterStandby();
-/** @brief 退出待机后恢复设置页实时刷新（前光等） */
+/** @brief Resume live refresh of the settings page (frontlight etc.) after exiting standby */
 void SettingsScreen_OnResumeFromStandby();
 

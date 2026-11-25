@@ -161,7 +161,7 @@ void AsyncApplyCheckResult(void* p) {
         return;
     }
 
-    // 显示新版本确认框，升级交由工作任务执行。
+    // Show the new-version confirmation dialog; the upgrade is executed by a worker task.
     const std::string url = msg->url;
     const std::string cur = msg->current;
     const std::string next = msg->next;

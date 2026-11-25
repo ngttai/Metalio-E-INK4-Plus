@@ -50,48 +50,48 @@ constexpr int32_t kContentPad = UiSx(8);
 constexpr int32_t kTouchSlop = UiSx(24);
 constexpr int64_t kMinResultPaintUs = 1500000;
 constexpr int64_t kMinTranscriptPaintUs = 1000000;
-constexpr uint32_t kVoiceStackBytes = 16 * 1024; // 仅处理网络，Opus 编码使用共享编解码任务栈。
+constexpr uint32_t kVoiceStackBytes = 16 * 1024; // Network only; Opus encoding uses the shared codec task stack.
 constexpr uint32_t kPcStackBytes = 12 * 1024;
-std::atomic<unsigned> s_request_workers{0}; // 最多保留一个旧请求收尾和一个当前请求
-std::atomic<unsigned> s_authorization_workers{0}; // 限制快速离页重进时尚未退出的授权任务
-/** @brief 沿用百问AI波形；实时正文出字时降低动画频率，仅更新顶部小区域，不表示实际音量。 */
+std::atomic<unsigned> s_request_workers{0}; // Keep at most one old request finishing up plus one current request
+std::atomic<unsigned> s_authorization_workers{0}; // Limit authorization tasks not yet exited when quickly leaving and re-entering the page
+/** @brief Reuse the Baiwen AI waveform; lower the animation rate while live text streams in, only update a small top area, does not reflect actual volume. */
 constexpr int kWaveBars = 27;
 constexpr int kWaveFrames = 16;
 constexpr uint32_t kWaveFrameMs = 200;
 constexpr uint8_t kWaveCurve[kWaveFrames] = {12, 16, 22, 30, 38, 44, 42, 36, 28, 20, 14, 10, 12, 18, 26, 34};
-const lv_style_prop_t kNoTransitionProperties[] = {LV_STYLE_PROP_INV}; // 有效的空动画属性列表
+const lv_style_prop_t kNoTransitionProperties[] = {LV_STYLE_PROP_INV}; // Valid empty animation property list
 /**
- * @brief 本页面使用的有效空过渡，描述符和属性数组均保持到程序结束。
- * 当前LVGL在状态切换时直接读取transition->props，写入nullptr会导致按压崩溃。
+ * @brief Valid empty transition used by this page; the descriptor and property array live until program end.
+ * Current LVGL reads transition->props directly on state change; writing nullptr crashes on press.
  */
 const lv_style_transition_dsc_t kNoTransition = {
     kNoTransitionProperties, nullptr, lv_anim_path_linear, 0, 0
 };
 enum class Phase {
-    Preparing, // 准备实时语音连接
-    Recording, // 采集并上传音频
-    Recognizing, // 等待最终识别结果
-    Sending, // 提交指令或读取消息
-    Waiting, // 等待电脑回复
-    Done, // 当前结果可供阅读
-    Error, // 本轮失败
-    Idle // 尚无请求
+    Preparing, // Preparing the live voice connection
+    Recording, // Capturing and uploading audio
+    Recognizing, // Waiting for the final recognition result
+    Sending, // Submitting the command or reading messages
+    Waiting, // Waiting for the computer's reply
+    Done, // Current result is ready to read
+    Error, // This turn failed
+    Idle // No request yet
 };
 enum class AuthPhase {
-    Checking, // 查询绑定或创建二维码
-    Waiting, // 等待手机扫码
-    Authorizing, // 手机已提交授权
-    Authorized, // 设备绑定已确认
-    Expired, // 二维码已过期
-    Error // 授权请求失败
+    Checking, // Querying binding or creating QR code
+    Waiting, // Waiting for phone to scan
+    Authorizing, // Phone has submitted authorization
+    Authorized, // Device binding confirmed
+    Expired, // QR code expired
+    Error // Authorization request failed
 };
 
 enum class ConnectionState {
-    Unknown, // 尚未获得连接状态
-    Querying, // 正在查询授权或助理连接
-    Failed, // 网络、授权或响应校验失败
-    Online, // 服务明确报告助理在线
-    Offline // 服务明确报告助理离线
+    Unknown, // Connection state not yet obtained
+    Querying, // Querying authorization or assistant connection
+    Failed, // Network, authorization or response validation failed
+    Online, // Service explicitly reports the assistant online
+    Offline // Service explicitly reports the assistant offline
 };
 
 const char* ConnectionText(ConnectionState state) {
@@ -109,22 +109,22 @@ ConnectionState ConnectionResult(const workbuddy::LocalAssistantStatus& result) 
     return result.online ? ConnectionState::Online : ConnectionState::Offline;
 }
 
-/** @brief 跨任务传递按键意图；输入任务不得读取页面或调用 LVGL。 */
+/** @brief Pass key intents across tasks; the input task must not read the page or call LVGL. */
 enum class InputCommand {
-    Home, // 返回应用首页
-    Back, // 盖板返回键：上一页正文，无上一页时退出应用
-    Previous, // 上一页正文
-    Next, // 下一页正文
-    BootLong, // BOOT 长按开始录音
-    BootUp, // BOOT 松开结束录音
-    Repeat // 盖板键长按连翻
+    Home, // Return to the app home
+    Back, // Cover back key: previous body page, exit the app if there is none
+    Previous, // Previous body page
+    Next, // Next body page
+    BootLong, // BOOT long press starts recording
+    BootUp, // BOOT release stops recording
+    Repeat // Cover key long press for continuous paging
 };
 
-/** @brief 只携带页面代号和按键，不携带可能随离页释放的控件指针。 */
+/** @brief Carries only the page ID and key, not widget pointers that may be freed on page exit. */
 struct InputMessage {
-    uint32_t generation; // 输入所属页面代号
-    InputCommand command; // 待处理的按键动作
-    int page_delta; // 连翻步长，其余命令为 0
+    uint32_t generation; // Page ID the input belongs to
+    InputCommand command; // Pending key action
+    int page_delta; // Continuous paging step; 0 for other commands
 };
 
 constexpr UBaseType_t kInputQueueLength = 16;
@@ -132,128 +132,128 @@ StaticQueue_t s_input_queue_control;
 uint8_t s_input_queue_storage[kInputQueueLength * sizeof(InputMessage)];
 QueueHandle_t s_input_queue = nullptr;
 std::atomic<uint32_t> s_active_input_generation{0};
-/** @brief 只向显示驱动暴露拥有波形的页面代号，不跨线程传递控件指针。 */
+/** @brief Expose only the page ID owning the waveform to the display driver; do not pass widget pointers across threads. */
 std::atomic<uint32_t> s_wave_generation{0};
 std::atomic<uint32_t> s_input_overflow_generation{0};
-uint32_t s_next_input_generation = 0;  // 仅 LVGL 线程递增，0 表示页面不接收输入。
+uint32_t s_next_input_generation = 0;  // Incremented only by the LVGL thread; 0 means the page accepts no input.
 
 /**
- * @brief 非阻塞投递按键，固定队列不为连续翻页分配堆内存。
- * @param command 按键动作。
- * @param page_delta 连翻步长，普通按键使用默认值 0。
- * @return 无；队列满时由界面线程停止录音并丢弃积压输入。
+ * @brief Post a key non-blockingly; the fixed queue does not allocate heap memory for continuous paging.
+ * @param command Key action.
+ * @param page_delta Continuous paging step; normal keys use the default 0.
+ * @return None; when the queue is full, the UI thread stops recording and discards the backlog.
  */
 void QueueInput(InputCommand command, int page_delta = 0) {
     const uint32_t generation = s_active_input_generation.load(std::memory_order_acquire);
     if (generation == 0) return;
     const InputMessage message{generation, command, page_delta};
     if (xQueueSend(s_input_queue, &message, 0) != pdPASS) {
-        // 不能丢失 BOOT 松开后仍让录音继续，溢出统一执行安全收尾。
+        // Must not lose BOOT release and keep recording; on overflow always run the safe teardown.
         s_input_overflow_generation.store(generation, std::memory_order_release);
     }
 }
 
-/** @brief 授权任务独立于录音任务，不持有 LVGL 指针，也不提前申请录音缓冲。 */
+/** @brief The authorization task is independent of the recording task, holds no LVGL pointers and does not pre-allocate recording buffers. */
 struct Authorization {
-    DownloadGate gate; // 请求取消与 HTTP 绑定门闩
-    std::atomic<AuthPhase> phase{AuthPhase::Checking}; // 当前处理阶段
-    std::atomic<bool> refresh_requested{false}; // 请求刷新当前扫码会话
-    std::atomic<bool> switch_account{false}; // 本轮是否允许更换绑定账号
-    std::atomic<bool> running{false}; // 授权检查或扫码是否仍在运行
-    std::atomic<int> expires_in{600}; // 当前扫码会话的有效秒数
-    std::atomic<ConnectionState> connection{ConnectionState::Unknown}; // 当前连接查询状态
-    std::atomic<bool> binding_changed{false}; // 扫码成功后需要清空旧账号消息
-    std::atomic<bool> reauthorization_required{false}; // 当前凭证或权限需要重新绑定
-    std::mutex view_mutex; // 保护授权显示快照
-    uint32_t revision = 1; // 授权显示快照版本
-    std::string verification_url; // 用于二维码显示的手机授权地址
-    std::string message = Lang::Strings::WB_AUTH_CHECKING; // 可直接显示的授权状态说明
+    DownloadGate gate; // Request cancel and HTTP binding latch
+    std::atomic<AuthPhase> phase{AuthPhase::Checking}; // Current processing stage
+    std::atomic<bool> refresh_requested{false}; // Request refresh of the current scan session
+    std::atomic<bool> switch_account{false}; // Whether this round allows changing the bound account
+    std::atomic<bool> running{false}; // Whether authorization check or scanning is still running
+    std::atomic<int> expires_in{600}; // Valid seconds of the current scan session
+    std::atomic<ConnectionState> connection{ConnectionState::Unknown}; // Current connection query state
+    std::atomic<bool> binding_changed{false}; // Old account messages must be cleared after a successful scan
+    std::atomic<bool> reauthorization_required{false}; // Current credentials or permissions require rebinding
+    std::mutex view_mutex; // Protects the authorization display snapshot
+    uint32_t revision = 1; // Authorization display snapshot version
+    std::string verification_url; // Phone authorization URL shown as QR code
+    std::string message = Lang::Strings::WB_AUTH_CHECKING; // Directly displayable authorization status text
 };
 
-/** @brief 一轮对话的共享状态；音频和网络任务不持有任何 LVGL 对象。 */
+/** @brief Shared state of one conversation turn; audio and network tasks hold no LVGL objects. */
 struct Turn {
-    uint32_t ui_id = 0; // 页面内的对话轮次，仅由 LVGL 线程设置
-    bool is_local_refresh = false; // 是否仅手动读取助理消息
-    std::atomic<Phase> phase{Phase::Preparing}; // 当前处理阶段
-    std::atomic<uint32_t> result_revision{0}; // 识别或回复结果的版本
-    std::atomic<bool> local_accepted{false}; // 电脑是否已受理本轮指令
-    std::atomic<bool> watch_running{false}; // 是否仍在自动读取回复
-    std::atomic<bool> held{true}; // 屏触或 BOOT 是否保持录音意图
-    std::atomic<bool> finish_requested{false}; // 采集端请求结束本轮录音
-    std::atomic<bool> finish_scheduled{false}; // 是否已经安排串行收尾
-    std::atomic<size_t> samples{0}; // 已接收的单声道采样数，仅累计到最短录音门槛
-    DownloadGate gate; // 请求取消与 HTTP 绑定门闩
-    // 音频任务先创建、再启动网络任务，此后只读该引用，录音数据由内部有界队列承载。
-    std::shared_ptr<workbuddy::VoiceStream> stream; // 本轮实时语音连接及有界缓冲
-    std::atomic<bool> stream_running{false}; // 识别工作任务是否仍使用音频缓冲
-    std::atomic<bool> transcript_final{false}; // 识别文字是否已最终确认
-    std::mutex result_mutex; // 保护识别和回复结果
-    workbuddy::TurnResult result; // 当前识别或电脑请求结果
-    workbuddy::AudioCapture audio; // 仅由音频任务启停的音频占用
+    uint32_t ui_id = 0; // Conversation turn within the page; set only by the LVGL thread
+    bool is_local_refresh = false; // Whether to read assistant messages manually only
+    std::atomic<Phase> phase{Phase::Preparing}; // Current processing stage
+    std::atomic<uint32_t> result_revision{0}; // Version of the recognition or reply result
+    std::atomic<bool> local_accepted{false}; // Whether the computer has accepted this turn's command
+    std::atomic<bool> watch_running{false}; // Whether the reply is still being read automatically
+    std::atomic<bool> held{true}; // Whether screen touch or BOOT keeps the recording intent
+    std::atomic<bool> finish_requested{false}; // Capture side requests ending this turn's recording
+    std::atomic<bool> finish_scheduled{false}; // Whether serial teardown has been scheduled
+    std::atomic<size_t> samples{0}; // Mono samples received; only counted up to the minimum recording threshold
+    DownloadGate gate; // Request cancel and HTTP binding latch
+    // The audio task is created first, then starts the network task; afterwards this reference is read-only, recording data is carried by an internal bounded queue.
+    std::shared_ptr<workbuddy::VoiceStream> stream; // Live voice connection and bounded buffer for this turn
+    std::atomic<bool> stream_running{false}; // Whether the recognition worker task still uses the audio buffer
+    std::atomic<bool> transcript_final{false}; // Whether the recognized text is finalized
+    std::mutex result_mutex; // Protects recognition and reply results
+    workbuddy::TurnResult result; // Current recognition or computer request result
+    workbuddy::AudioCapture audio; // Audio occupancy started/stopped only by the audio task
 
 };
 
-/** @brief 页面控件与定时器，只允许 LVGL 线程访问。 */
+/** @brief Page widgets and timers; LVGL thread access only. */
 struct Page {
-    uint32_t input_generation = 0; // 页面独立输入代号
-    int64_t last_result_paint_us = 0; // 上次正文更新的单调时钟时间，微秒
-    bool touch_active = false; // 是否仍跟踪本次屏幕按压
-    bool touch_ptt_held = false; // 屏触是否已经进入长按录音
-    bool touch_suppress_click = false; // 本次松手后是否抑制短点翻页
-    int64_t touch_pressed_us = 0; // 屏幕按下的时间，微秒
-    lv_timer_t* touch_arm_timer = nullptr; // 等待长按阈值的一次性定时器
-    lv_obj_t* touch_hit = nullptr; // 正文录音与翻页热区
-    lv_point_t touch_start{}; // 本次按压起点
-    lv_point_t touch_last{}; // 最近一次按压坐标
-    lv_obj_t* root = nullptr; // 页面根对象
-    lv_obj_t* status_clock = nullptr; // 共用状态栏的时钟标签
-    lv_obj_t* status_notification = nullptr; // 共用状态栏的通知标签
-    lv_obj_t* wave = nullptr; // 倾听波形容器
-    lv_obj_t* wave_bars[kWaveBars]{}; // 倾听动画的短线控件
-    lv_timer_t* wave_timer = nullptr; // 倾听动画定时器
-    lv_coord_t wave_max_height = 0; // 波形可用高度，像素
-    uint8_t wave_frame = 0; // 当前波形动画帧
-    bool wave_visible = false; // 波形是否已显示
-    lv_obj_t* content = nullptr; // 对话内容容器
-    WorkBuddyChat chat; // 有界消息、气泡和分页
-    uint32_t next_turn_id = 0; // 本页的语音轮次序号
-    bool final_transcript_painted = false; // 当前轮最终文字是否已经定位
-    lv_obj_t* title = nullptr; // 居中的 30 号粗体标题
-    lv_obj_t* connection_label = nullptr; // 现有中文最小档 25 号常规字连接状态
-    lv_obj_t* menu_button = nullptr; // 标题右侧竖向三点菜单
-    lv_obj_t* menu_overlay = nullptr; // 可点击关闭的透明菜单遮罩
-    lv_obj_t* binding_dialog = nullptr; // 保留底层内容的重新绑定确认层
-    lv_obj_t* local_messages_button = nullptr; // 同步消息菜单项
-    lv_obj_t* action_label = nullptr; // 助理消息按钮的当前文字
-    lv_obj_t* refresh_button = nullptr; // 二维码刷新按钮
-    lv_obj_t* refresh_label = nullptr; // 刷新状态文字
-    lv_obj_t* qr_frame = nullptr; // 共用样式的二维码外框
-    lv_obj_t* switch_account_button = nullptr; // 重新绑定菜单项
-    bool reauthorization_required = false; // 当前凭证或权限需要重新绑定
-    lv_obj_t* qr_panel = nullptr; // 扫码页面及刷新操作容器
-    lv_obj_t* qr = nullptr; // 二维码内容控件
-    lv_obj_t* qr_hint = nullptr; // 二维码下方的操作或错误提示
-    std::string painted_url; // 已经编码的授权地址
-    std::shared_ptr<Authorization> authorization; // 当前页面的授权上下文
-    int64_t authorization_retry_at_us = 0; // 本地任务资源不足时的重试时间，仅由页面节拍推进
-    uint32_t painted_auth_revision = 0; // 已经渲染的授权快照版本
-    lv_timer_t* timer = nullptr; // 页面状态轮询定时器
-    // 页面停留期间软保网；仍允许系统按无操作时间进入待机，避免每轮提问重新连 Wi-Fi。
-    std::optional<PowerNeedHold> network_hold; // 页面原位持有前台保网引用，待机或离页时归还
-    std::shared_ptr<Turn> turn; // 当前语音或助理消息请求
-    std::weak_ptr<Turn> painted_turn; // 当前显示内容对应的请求
-    Phase painted_phase = Phase::Idle; // 当前显示的处理阶段
-    uint32_t painted_result_revision = 0; // 已经显示的结果版本
-    bool closed = false; // 页面是否已完成离页清理
+    uint32_t input_generation = 0; // Page-specific input ID
+    int64_t last_result_paint_us = 0; // Monotonic time of the last body update, microseconds
+    bool touch_active = false; // Whether this screen press is still being tracked
+    bool touch_ptt_held = false; // Whether screen touch has entered long-press recording
+    bool touch_suppress_click = false; // Whether to suppress short-tap paging after this release
+    int64_t touch_pressed_us = 0; // Screen press time, microseconds
+    lv_timer_t* touch_arm_timer = nullptr; // One-shot timer waiting for the long-press threshold
+    lv_obj_t* touch_hit = nullptr; // Body recording and paging hot zone
+    lv_point_t touch_start{}; // Start point of this press
+    lv_point_t touch_last{}; // Most recent press coordinate
+    lv_obj_t* root = nullptr; // Page root object
+    lv_obj_t* status_clock = nullptr; // Clock label of the shared status bar
+    lv_obj_t* status_notification = nullptr; // Notification label of the shared status bar
+    lv_obj_t* wave = nullptr; // Listening waveform container
+    lv_obj_t* wave_bars[kWaveBars]{}; // Short-line widgets of the listening animation
+    lv_timer_t* wave_timer = nullptr; // Listening animation timer
+    lv_coord_t wave_max_height = 0; // Usable waveform height, pixels
+    uint8_t wave_frame = 0; // Current waveform animation frame
+    bool wave_visible = false; // Whether the waveform is shown
+    lv_obj_t* content = nullptr; // Conversation content container
+    WorkBuddyChat chat; // Bounded messages, bubbles and pagination
+    uint32_t next_turn_id = 0; // Voice turn sequence number of this page
+    bool final_transcript_painted = false; // Whether the current turn's final text has been positioned
+    lv_obj_t* title = nullptr; // Centered size-30 bold title
+    lv_obj_t* connection_label = nullptr; // Connection status in the smallest existing Chinese size, 25 regular
+    lv_obj_t* menu_button = nullptr; // Vertical three-dot menu right of the title
+    lv_obj_t* menu_overlay = nullptr; // Transparent menu mask that closes on tap
+    lv_obj_t* binding_dialog = nullptr; // Rebind confirmation layer that keeps underlying content
+    lv_obj_t* local_messages_button = nullptr; // Sync messages menu item
+    lv_obj_t* action_label = nullptr; // Current text of the assistant messages button
+    lv_obj_t* refresh_button = nullptr; // QR code refresh button
+    lv_obj_t* refresh_label = nullptr; // Refresh status text
+    lv_obj_t* qr_frame = nullptr; // QR code frame with shared style
+    lv_obj_t* switch_account_button = nullptr; // Rebind menu item
+    bool reauthorization_required = false; // Current credentials or permissions require rebinding
+    lv_obj_t* qr_panel = nullptr; // Scan page and refresh action container
+    lv_obj_t* qr = nullptr; // QR code content widget
+    lv_obj_t* qr_hint = nullptr; // Action or error hint below the QR code
+    std::string painted_url; // Already encoded authorization URL
+    std::shared_ptr<Authorization> authorization; // Authorization context of the current page
+    int64_t authorization_retry_at_us = 0; // Retry time when local task resources are insufficient; advanced only by the page tick
+    uint32_t painted_auth_revision = 0; // Rendered authorization snapshot version
+    lv_timer_t* timer = nullptr; // Page state polling timer
+    // Soft keep-network while on the page; the system may still enter standby on inactivity, avoiding Wi-Fi reconnect for every question.
+    std::optional<PowerNeedHold> network_hold; // The page holds a foreground keep-network reference in place, returned on standby or page exit
+    std::shared_ptr<Turn> turn; // Current voice or assistant message request
+    std::weak_ptr<Turn> painted_turn; // Request the current display content corresponds to
+    Phase painted_phase = Phase::Idle; // Currently displayed processing stage
+    uint32_t painted_result_revision = 0; // Result version already displayed
+    bool closed = false; // Whether page exit cleanup has completed
 };
 
-Page* s_current_page = nullptr; // 仅 LVGL 线程访问当前页面
-bool s_standby = false; // 待机覆盖层暂停交互和绘制
+Page* s_current_page = nullptr; // Only the LVGL thread accesses the current page
+bool s_standby = false; // Standby overlay pauses interaction and drawing
 
 /**
- * @brief 使用真实采样和按压状态判断倾听，避免麦克风准备失败时仍显示动画。
- * @param page 当前LVGL页面。
- * @return 是否仍在前台持续采音。
+ * @brief Determine listening from real samples and press state, so the animation is not shown when microphone preparation fails.
+ * @param page Current LVGL page.
+ * @return Whether foreground audio capture is still ongoing.
  */
 bool IsListening(const Page* page) {
     const auto& turn = page->turn;
@@ -264,26 +264,26 @@ bool IsListening(const Page* page) {
 }
 
 /**
- * @brief 绘制与百问AI相同的对称波浪，仅修改27条短线的高度。
- * @param page 已创建波形控件的页面。
- * @return 无；不修改正文或触发整页强制刷新。
+ * @brief Draw the same symmetric wave as Baiwen AI, only changing the heights of 27 short lines.
+ * @param page Page with the waveform widgets created.
+ * @return None; does not modify body text or force a full-page refresh.
  */
 void PaintListeningWave(Page* page) {
     for (int i = 0; i < kWaveBars; ++i) {
         const int phase = (page->wave_frame + std::abs(i - kWaveBars / 2)) % kWaveFrames;
-        // 统一使用LVGL坐标类型；Xtensa上的lv_coord_t可能是long，不能与int字面量混合推导模板。
+        // Always use the LVGL coordinate type; on Xtensa lv_coord_t may be long and cannot be mixed with int literals in template deduction.
         const lv_coord_t height = std::max<lv_coord_t>(2, kWaveCurve[phase] * page->wave_max_height / 44);
         lv_obj_set_height(page->wave_bars[i], height);
     }
 }
 
-/** @brief 同步动画可见性并管理定时器；@param page 当前页面；@param show 是否显示；@return 无。 */
+/** @brief Sync animation visibility and manage the timer; @param page Current page; @param show Whether to show; @return None. */
 void SetListeningWave(Page* page, bool show);
 
 /**
- * @brief 仅在实际采音时推进波浪；松手或采集结束后及时释放动画定时器。
- * @param timer 页面独占的LVGL动画定时器。
- * @return 无；所有控件操作均在LVGL任务内执行。
+ * @brief Advance the wave only while actually capturing; release the animation timer promptly after release or end of capture.
+ * @param timer Page-exclusive LVGL animation timer.
+ * @return None; all widget operations run in the LVGL task.
  */
 void OnListeningWave(lv_timer_t* timer) {
     auto* page = static_cast<Page*>(lv_timer_get_user_data(timer));
@@ -296,10 +296,10 @@ void OnListeningWave(lv_timer_t* timer) {
 }
 
 /**
- * @brief 切换倾听动画与状态栏文字，动画结束后归还中央区域。
- * @param page 当前页面，控件尚未删除。
- * @param show 是否显示倾听波形。
- * @return 无；隐藏时销毁定时器，离页后的旧页面不能清除新页面的可见标记。
+ * @brief Toggle the listening animation and status bar text; return the center area after the animation ends.
+ * @param page Current page; widgets not yet deleted.
+ * @param show Whether to show the listening waveform.
+ * @return None; the timer is destroyed when hidden; an old page after exit must not clear the new page's visibility flag.
  */
 void SetListeningWave(Page* page, bool show) {
     if (show == page->wave_visible) return;
@@ -322,7 +322,7 @@ void SetListeningWave(Page* page, bool show) {
         lv_obj_add_flag(page->wave, LV_OBJ_FLAG_HIDDEN);
         uint32_t generation = page->input_generation;
         s_wave_generation.compare_exchange_strong(generation, 0);
-        // 动画期间若有新系统通知，结束时保留它，等待原通知定时器恢复时钟。
+        // If a new system notification arrives during the animation, keep it at the end and wait for the original notification timer to restore the clock.
         if (lv_obj_has_flag(page->status_notification, LV_OBJ_FLAG_HIDDEN)) {
             lv_obj_remove_flag(page->status_clock, LV_OBJ_FLAG_HIDDEN);
         }
@@ -330,10 +330,10 @@ void SetListeningWave(Page* page, bool show) {
 }
 
 /**
- * @brief 在状态栏中央建立倾听波形，控件不拦截全屏长按与松手事件。
- * @param page 新建页面。
- * @param bar 页面拥有的状态栏，提供中央文字和高度。
- * @return 无；初始保持隐藏，首个 Opus 包到达后才启动动画。
+ * @brief Build the listening waveform at the center of the status bar; widgets do not intercept full-screen long-press and release events.
+ * @param page Newly created page.
+ * @param bar Status bar owned by the page, providing the center text and height.
+ * @return None; initially hidden, the animation starts only after the first Opus packet arrives.
  */
 void CreateListeningWave(Page* page, const EpdStatusBar& bar) {
     page->status_clock = bar.status_label;
@@ -361,21 +361,21 @@ void CreateListeningWave(Page* page, const EpdStatusBar& bar) {
 }
 
 /**
- * @brief 仅在文字变化时更新标签，避免状态轮询产生无效的墨水屏脏区。
- * @param label 已创建的标签。
- * @param value 新文字，不允许为空指针。
- * @return 无。
+ * @brief Update the label only when the text changes, avoiding useless e-ink dirty areas from state polling.
+ * @param label Created label.
+ * @param value New text; must not be a null pointer.
+ * @return None.
  */
 void SetLabelIfChanged(lv_obj_t* label, const char* value) {
     if (label && std::strcmp(lv_label_get_text(label), value) != 0) lv_label_set_text(label, value);
 }
 
-/** @brief 显示居中的授权或连接提示，不修改已保存的对话。 */
+/** @brief Show a centered authorization or connection hint without modifying the saved conversation. */
 void ShowIntro(Page* page, std::string text) {
     page->chat.ShowIntro(text);
 }
 
-/** @brief 仅在对话可见且没有菜单或确认框时处理分页。 */
+/** @brief Handle paging only when the conversation is visible and no menu or confirm dialog is open. */
 bool TurnTextPage(Page* page, int delta) {
     if (lv_obj_has_flag(page->content, LV_OBJ_FLAG_HIDDEN) ||
         !lv_obj_has_flag(page->menu_overlay, LV_OBJ_FLAG_HIDDEN) ||
@@ -384,9 +384,9 @@ bool TurnTextPage(Page* page, int delta) {
 }
 
 /**
- * @brief 判断当前页面是否已有录音准备、采集或网络请求，防止并发提交。
- * @param page 当前页面，允许为空。
- * @return 存在未完成对话时为 true。
+ * @brief Check whether the current page has recording preparation, capture or a network request, to prevent concurrent submission.
+ * @param page Current page; may be null.
+ * @return true if an unfinished conversation exists.
  */
 bool IsBusy(const Page* page) {
     if (!page || !page->turn) return false;
@@ -396,9 +396,9 @@ bool IsBusy(const Page* page) {
 }
 
 /**
- * @brief 新提问或手动查看历史前停止上一轮后台读取，不取消电脑已经受理的任务。
- * @param page 当前LVGL页面。
- * @return 无；实际关闭套接字交给清理任务，不阻塞界面。
+ * @brief Stop the previous round's background reading before a new question or manual history view, without cancelling tasks the computer has accepted.
+ * @param page Current LVGL page.
+ * @return None; actual socket closing is left to the cleanup task, not blocking the UI.
  */
 void CancelPreviousWatch(Page* page) {
     if (!page || !page->turn || !page->turn->watch_running.load()) return;
@@ -408,9 +408,9 @@ void CancelPreviousWatch(Page* page) {
 }
 
 /**
- * @brief 分别更新助理消息、重新绑定和二维码刷新入口。
- * @param page 当前有效页面。
- * @return 无。
+ * @brief Update the assistant messages, rebind and QR refresh entries separately.
+ * @param page Current valid page.
+ * @return None.
  */
 void UpdateInputActions(Page* page) {
     if (!page || !page->authorization) return;
@@ -435,11 +435,11 @@ void UpdateInputActions(Page* page) {
 }
 
 /**
- * @brief 只发布发生变化的授权文案，避免重复轮询导致墨水屏持续刷新。
- * @param authorization 后台任务拥有的授权上下文。
- * @param phase 新授权阶段。
- * @param message 页面提示。
- * @param url 仅供扫码的登录地址，不含设备令牌。
+ * @brief Publish only changed authorization text, avoiding continuous e-ink refresh from repeated polling.
+ * @param authorization Authorization context owned by the background task.
+ * @param phase New authorization phase.
+ * @param message Page hint.
+ * @param url Login URL for scanning only, without the device token.
  */
 void SetAuthorizationView(const std::shared_ptr<Authorization>& authorization, AuthPhase phase,
                           const std::string& message, const std::string& url = {}) {
@@ -457,10 +457,10 @@ void SetAuthorizationView(const std::shared_ptr<Authorization>& authorization, A
 }
 
 /**
- * @brief 在可取消的短等待中检查刷新操作，不阻塞 LVGL 或 Application 主任务。
- * @param authorization 当前授权任务。
- * @param milliseconds 最长等待时间。
- * @return 未取消且未请求刷新时返回 true。
+ * @brief Check for refresh requests during a cancellable short wait, without blocking LVGL or the Application main task.
+ * @param authorization Current authorization task.
+ * @param milliseconds Maximum wait time.
+ * @return true if not cancelled and no refresh was requested.
  */
 bool WaitAuthorization(const std::shared_ptr<Authorization>& authorization, int milliseconds) {
     for (int elapsed = 0; elapsed < milliseconds; elapsed += 200) {
@@ -471,9 +471,9 @@ bool WaitAuthorization(const std::shared_ptr<Authorization>& authorization, int 
 }
 
 /**
- * @brief 错误或超时后等待用户主动刷新，避免不断创建未使用的二维码。
- * @param authorization 当前授权任务。
- * @return 用户刷新时为 true，离开页面时为 false。
+ * @brief After an error or timeout, wait for the user to refresh manually, avoiding repeatedly creating unused QR codes.
+ * @param authorization Current authorization task.
+ * @return true when the user refreshes, false when leaving the page.
  */
 bool WaitAuthorizationRefresh(const std::shared_ptr<Authorization>& authorization) {
     while (!authorization->gate.IsCancelled()) {
@@ -484,9 +484,9 @@ bool WaitAuthorizationRefresh(const std::shared_ptr<Authorization>& authorizatio
 }
 
 /**
- * @brief 保存授权后实际查询电脑状态；任何失败只展示原因，不自动发起下一轮扫码。
- * @param authorization 不持有LVGL指针的授权任务。
- * @return 无；保留已经保存的设备授权，电脑离线时仍允许手动重试读取消息。
+ * @brief After saving authorization, actually query the computer status; any failure only shows the reason and does not auto-start another scan round.
+ * @param authorization Authorization task holding no LVGL pointers.
+ * @return None; saved device authorization is kept; manual retry of reading messages is still allowed when the computer is offline.
  */
 void VerifyLocalAssistant(const std::shared_ptr<Authorization>& authorization) {
     SetAuthorizationView(authorization, AuthPhase::Checking, Lang::Strings::WB_AUTH_SAVED_CHECKING);
@@ -507,8 +507,8 @@ void VerifyLocalAssistant(const std::shared_ptr<Authorization>& authorization) {
 }
 
 /**
- * @brief 执行授权检查和二维码轮询，恢复待处理会话并让所有网络请求串行执行。
- * @param authorization 后台授权上下文；不包含页面对象。
+ * @brief Run authorization checks and QR polling, resume pending sessions and serialize all network requests.
+ * @param authorization Background authorization context; contains no page objects.
  */
 void RunAuthorization(const std::shared_ptr<Authorization>& authorization) {
     bool create_new = authorization->refresh_requested.exchange(false);
@@ -516,7 +516,7 @@ void RunAuthorization(const std::shared_ptr<Authorization>& authorization) {
         auto awake = std::make_unique<PowerNeedHold>(PowerNeed::ForegroundNetwork);
         SetAuthorizationView(authorization, AuthPhase::Checking,
                              create_new ? Lang::Strings::WB_QR_GENERATING : Lang::Strings::WB_AUTH_CHECKING);
-        // 先恢复待处理会话：旧凭证在重新授权期间仍有效，先查询旧凭证会掩盖即将轮换的新凭证。
+        // Resume the pending session first: old credentials remain valid during reauthorization, and querying them first would mask the new credentials about to rotate in.
         auto session = create_new ? workbuddy::AuthorizationSession{} : workbuddy::LoadPendingSession();
         if (session.ok) authorization->switch_account.store(session.account_switch_allowed);
         if (!create_new && !session.ok) {
@@ -526,7 +526,7 @@ void RunAuthorization(const std::shared_ptr<Authorization>& authorization) {
                 SetAuthorizationView(authorization, AuthPhase::Error, status.error);
                 awake.reset();
                 if (!WaitAuthorizationRefresh(authorization)) return;
-                // 授权状态查询的网络错误不代表凭证失效，重试时仍先检查已保存的授权。
+                // A network error in the authorization status query does not mean credentials are invalid; on retry still check the saved authorization first.
                 create_new = false;
                 continue;
             }
@@ -562,7 +562,7 @@ void RunAuthorization(const std::shared_ptr<Authorization>& authorization) {
             }
             const bool terminal = status.ok && (status.status == "expired" || status.status == "failed");
             if (terminal || esp_timer_get_time() >= deadline) {
-                // 只有 Java 已确认会话终止，才允许退回旧授权；本地超时不代表腾讯回调不会继续到达。
+                // Only fall back to the old authorization once Java has confirmed the session ended; a local timeout does not mean the Tencent callback will not still arrive.
                 if (terminal) {
                     auto previous = workbuddy::GetAuthorization(authorization->gate);
                     if (authorization->gate.IsCancelled()) return;
@@ -602,8 +602,8 @@ void RunAuthorization(const std::shared_ptr<Authorization>& authorization) {
 }
 
 /**
- * @brief 授权任务入口，先销毁共享引用再删除 FreeRTOS 任务，避免上下文泄漏。
- * @param argument 堆上保存的授权上下文引用。
+ * @brief Authorization task entry; destroy the shared reference before deleting the FreeRTOS task to avoid leaking the context.
+ * @param argument Authorization context reference stored on the heap.
  */
 void AuthorizationTask(void* argument) {
     {
@@ -611,7 +611,7 @@ void AuthorizationTask(void* argument) {
         auto authorization = *holder;
         RunAuthorization(authorization);
         authorization->running.store(false);
-        // 授权完成后低频读取真实连接状态；取消仍复用同一门闩和任务上限。
+        // After authorization, read the real connection state at low frequency; cancellation still reuses the same latch and task limit.
         while (!authorization->gate.IsCancelled() && authorization->phase.load() == AuthPhase::Authorized) {
             if (!WaitAuthorization(authorization, 30000)) break;
             PowerNeedHold awake(PowerNeed::ForegroundNetwork);
@@ -626,7 +626,7 @@ void AuthorizationTask(void* argument) {
     vTaskDeleteWithCaps(nullptr);
 }
 
-/** @brief 尝试创建授权任务，资源未释放时由现有页面节拍延后重试 */
+/** @brief Try to create the authorization task; if resources are not yet released, retry later on the existing page tick */
 void TryStartAuthorization(Page* page) {
     auto authorization = page->authorization;
     page->authorization_retry_at_us = 0;
@@ -650,11 +650,11 @@ void TryStartAuthorization(Page* page) {
 }
 
 /**
- * @brief 启动或刷新授权任务；换绑刷新保留模式，成功前保留正式凭证及旧账号消息。
- * @param page 当前有效页面。
- * @param create_new 是否跳过旧会话并重新扫码授权。
- * @param switch_account 是否由用户主动请求更换绑定账号，默认普通授权。
- * @return 无；已有授权轮询时只置刷新位，不并发建立授权连接。
+ * @brief Start or refresh the authorization task; rebind refresh keeps the mode, and the official credentials and old account messages are kept until success.
+ * @param page Current valid page.
+ * @param create_new Whether to skip the old session and reauthorize by scanning.
+ * @param switch_account Whether the user explicitly requested changing the bound account; defaults to normal authorization.
+ * @return None; if authorization polling already exists, only set the refresh flag, do not open concurrent authorization connections.
  */
 void StartAuthorization(Page* page, bool create_new, bool switch_account = false) {
     if (!page || page->closed || s_standby) return;
@@ -663,7 +663,7 @@ void StartAuthorization(Page* page, bool create_new, bool switch_account = false
         page->authorization->refresh_requested.store(true);
         return;
     }
-    // 任务创建失败后重试也保留换绑意图，避免退回只允许原账号续授权的普通二维码。
+    // Keep the rebind intent when retrying after task creation failure, to avoid falling back to a normal QR code that only allows renewing the original account.
     if (page->authorization) {
         auto previous = page->authorization;
         previous->gate.RequestCancel();
@@ -671,7 +671,7 @@ void StartAuthorization(Page* page, bool create_new, bool switch_account = false
     }
     const bool switching = switch_account || (create_new && page->authorization &&
             page->authorization->phase.load() != AuthPhase::Authorized && page->authorization->switch_account.load());
-    // 重新授权只会发生在尚未录音或上一轮请求已结束时，清掉旧错误避免授权后再次跳回二维码。
+    // Reauthorization only happens before recording or after the previous request ended; clear the old error so it does not jump back to the QR code after authorization.
     CancelPreviousWatch(page);
     page->turn.reset();
     page->reauthorization_required = false;
@@ -694,9 +694,9 @@ void StartAuthorization(Page* page, bool create_new, bool switch_account = false
 }
 
 /**
- * @brief 安全发布结果文本，再用原子状态通知 LVGL 定时器。
- * @param turn 目标对话。
- * @param message 用户可读错误，不包含授权凭证。
+ * @brief Publish the result text safely, then notify the LVGL timer via atomic state.
+ * @param turn Target conversation.
+ * @param message User-readable error, without authorization credentials.
  */
 void Fail(const std::shared_ptr<Turn>& turn, const char* message) {
     std::lock_guard<std::mutex> lock(turn->result_mutex);
@@ -706,11 +706,11 @@ void Fail(const std::shared_ptr<Turn>& turn, const char* message) {
 }
 
 /**
- * @brief 发布有界结果并递增版本，同一阶段收到新文字也能触发墨水屏更新。
- * @param turn 当前对话共享状态。
- * @param result 将移动到界面的结果，避免复制长回复。
- * @param phase 新显示阶段。
- * @return 无；不调用LVGL。
+ * @brief Publish a bounded result and increment the version, so new text in the same phase also triggers an e-ink update.
+ * @param turn Current conversation shared state.
+ * @param result Result moved to the UI, avoiding copying long replies.
+ * @param phase New display phase.
+ * @return None; does not call LVGL.
  */
 void PublishTurnResult(const std::shared_ptr<Turn>& turn, workbuddy::TurnResult result, Phase phase) {
     if (turn->gate.IsCancelled()) return;
@@ -721,10 +721,10 @@ void PublishTurnResult(const std::shared_ptr<Turn>& turn, workbuddy::TurnResult 
 }
 
 /**
- * @brief 以短间隔等待下一次只读查询，离页或停止等待时迅速退出。
- * @param turn 不包含页面控件的后台状态。
- * @param milliseconds 本轮等待时间。
- * @return 请求仍可继续时为true。
+ * @brief Wait in short intervals for the next read-only query, exiting quickly on page exit or stop.
+ * @param turn Background state without page widgets.
+ * @param milliseconds Wait time for this round.
+ * @return true if the request can continue.
  */
 bool WaitLocalReply(const std::shared_ptr<Turn>& turn, int milliseconds) {
     for (int elapsed = 0; elapsed < milliseconds; elapsed += 200) {
@@ -735,10 +735,10 @@ bool WaitLocalReply(const std::shared_ptr<Turn>& turn, int milliseconds) {
 }
 
 /**
- * @brief 在三分钟预算内读取本次指令后的新消息；只更新变化文字，绝不重发POST。
- * @param turn 当前对话，后台任务不持有页面或LVGL指针。
- * @param accepted Java已确认受理的结果，包含本次message_id与原问题。
- * @return 无；首条回复后允许继续提问，新提问会取消旧读取；消息不代表任务完成。
+ * @brief Read new messages after this command within a three-minute budget; update only changed text and never resend the POST.
+ * @param turn Current conversation; the background task holds no page or LVGL pointers.
+ * @param accepted Result accepted and confirmed by Java, containing this message_id and the original question.
+ * @return None; further questions are allowed after the first reply, a new question cancels the old read; a message does not mean the task is complete.
  */
 void WatchLocalReplies(const std::shared_ptr<Turn>& turn, workbuddy::TurnResult accepted) {
     PowerNeedHold wait_hold(PowerNeed::ForegroundNetwork);
@@ -764,7 +764,7 @@ void WatchLocalReplies(const std::shared_ptr<Turn>& turn, workbuddy::TurnResult 
             reply.error = Lang::Strings::WB_REPLY_INTERRUPTED + reply.error +
                     Lang::Strings::WB_TASK_CONTINUES_HINT;
             if (received) {
-                // 移动已显示文字，错误时保留最后读到的回复，不复制另一份长文本。
+                // Move the displayed text; on error keep the last reply read, without copying another long text.
                 std::lock_guard<std::mutex> lock(turn->result_mutex);
                 reply.error = std::move(turn->result.reply) + "\n\n" + reply.error;
             }
@@ -777,7 +777,7 @@ void WatchLocalReplies(const std::shared_ptr<Turn>& turn, workbuddy::TurnResult 
         bool changed = false;
         {
             std::lock_guard<std::mutex> lock(turn->result_mutex);
-            // 固定受理编号持续读取，避免乱猜消息排序；内容不变时不刷新墨水屏。
+            // Keep reading with the fixed acceptance ID to avoid guessing message order; do not refresh the e-ink when content is unchanged.
             changed = !received || turn->result.reply != reply.reply;
         }
         if (changed) PublishTurnResult(turn, std::move(reply), Phase::Done);
@@ -791,14 +791,14 @@ void WatchLocalReplies(const std::shared_ptr<Turn>& turn, workbuddy::TurnResult 
     }
 }
 
-/** @brief 在音频任务启动采音；@param turn 已收到实时连接ready的会话；@return 无。 */
+/** @brief Start audio capture in the audio task; @param turn Session that received the live connection ready; @return None. */
 void StartCapture(const std::shared_ptr<Turn>& turn);
 /**
- * @brief 在任务分配和收尾边界记录两类堆，区分内部RAM碎片、PSRAM不足与旧请求未退出。
- * @param stage 内存记录阶段，不携带用户正文或凭证。
- * @param task_name 请求任务名称。
- * @param stack_bytes 创建所需栈字节数；非创建阶段填零。
- * @return 无；最大连续块决定能否分配整块任务栈，不能只比较总剩余内存。
+ * @brief Log both heaps at task allocation and teardown boundaries, distinguishing internal RAM fragmentation, PSRAM shortage and old requests not exited.
+ * @param stage Memory log stage, carrying no user text or credentials.
+ * @param task_name Request task name.
+ * @param stack_bytes Stack bytes needed for creation; zero for non-creation stages.
+ * @return None; the largest contiguous block decides whether a whole task stack can be allocated, so total free memory alone is not enough.
  */
 void LogRequestMemory(const char* stage, const char* task_name, uint32_t stack_bytes = 0) {
     ESP_LOGW(kTag, "Request memory: stage=%s task=%s stack_bytes=%u stack_heap=PSRAM workers=%u "
@@ -811,7 +811,7 @@ void LogRequestMemory(const char* stage, const char* task_name, uint32_t stack_b
              static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
 }
 
-/** @brief 在后台等待可取消的音频初始化，再建立实时识别连接。 */
+/** @brief Wait in the background for cancellable audio initialization, then establish the live recognition connection. */
 workbuddy::TurnResult RecognizeTurn(const std::shared_ptr<Turn>& turn) {
     workbuddy::TurnResult result;
     if (turn->gate.IsCancelled() || !turn->held.load()) {
@@ -848,9 +848,9 @@ workbuddy::TurnResult RecognizeTurn(const std::shared_ptr<Turn>& turn) {
 }
 
 /**
- * @brief 实时转发录音并先发布识别文字，然后只提交一次最终文字；手动消息读取沿用原入口。
- * @param arg 堆上持有的shared_ptr，对应当前录音或消息读取请求。
- * @return 无；完成后销毁共享引用，并使用WithCaps配对回收PSRAM任务栈。
+ * @brief Forward recording in real time and publish recognized text first, then submit the final text only once; manual message reading uses the original entry.
+ * @param arg Heap-held shared_ptr for the current recording or message read request.
+ * @return None; destroys the shared reference on completion and reclaims the PSRAM task stack via the paired WithCaps.
  */
 void RequestTask(void* arg) {
     {
@@ -865,17 +865,17 @@ void RequestTask(void* arg) {
             turn->stream_running.store(false);
             turn->held.store(false);
             while (!Application::GetInstance().Schedule([turn]() {
-                // 先停止采音再释放队列；此时网络任务已经退出识别循环。
+                // Stop audio capture before releasing the queue; the network task has already exited the recognition loop.
                 turn->audio.Stop();
                 turn->stream->ReleaseAudioBuffer();
             }, Application::TaskDomain::Audio)) {
-                // 网络工作任务保留上下文，收尾消息入队前不交还最后一份音频占用。
+                // The network worker task keeps the context; do not hand back the last audio occupancy before the teardown message is queued.
                 vTaskDelay(pdMS_TO_TICKS(100));
             }
             if (!turn->gate.IsCancelled() && turn->phase.load() != Phase::Error) {
                 if (result.ok) {
                     const std::string transcript = result.transcript;
-                    // 最终文字已发布到UI，电脑请求可独立等待；失败绝不自动重发指令。
+                    // Final text is published to the UI, the computer request can wait independently; never automatically resend the command on failure.
                     result = workbuddy::PostText(transcript, turn->gate);
                     result.transcript = transcript;
                     if (!result.ok && (result.error_code <= 0 || result.error_code >= 500)) {
@@ -887,7 +887,7 @@ void RequestTask(void* arg) {
                     result.error += Lang::Strings::WB_RECOGNITION_INCOMPLETE_HINT;
                 }
             } else {
-                // 采音失败或短录音错误优先于随后触发的网络取消错误，保留用户已经看到的文字。
+                // Capture failure or short-recording errors take precedence over the subsequent network cancel error; keep the text the user has already seen.
                 std::lock_guard<std::mutex> lock(turn->result_mutex);
                 result = turn->result;
             }
@@ -907,17 +907,17 @@ void RequestTask(void* arg) {
             }
         }
     }
-    // FreeRTOS删除任务不会展开栈；智能指针已退出作用域，WithCaps才能释放栈和任务控制块。
+    // FreeRTOS task deletion does not unwind the stack; smart pointers are out of scope, so WithCaps can free the stack and TCB.
     s_request_workers.fetch_sub(1);
     vTaskDeleteWithCaps(nullptr);
 }
 
 /**
- * @brief 为网络请求显式申请PSRAM栈，并限制尚未退出的旧任务数量；失败时归还参数和计数。
- * @param turn 当前对话，只将共享引用交给任务，不访问页面控件。
- * @param name FreeRTOS任务名称。
- * @param stack_bytes 栈大小，单位字节；不通过缩小栈来掩盖内部RAM不足。
- * @return 空串表示启动成功，否则返回可直接展示的具体错误。
+ * @brief Explicitly allocate a PSRAM stack for the network request and limit the number of old tasks not yet exited; on failure return the argument and count.
+ * @param turn Current conversation; only hands the shared reference to the task, does not access page widgets.
+ * @param name FreeRTOS task name.
+ * @param stack_bytes Stack size in bytes; do not hide internal RAM shortage by shrinking the stack.
+ * @return Empty string means started successfully; otherwise a specific error ready to display.
  */
 const char* StartRequestTask(const std::shared_ptr<Turn>& turn, const char* name, uint32_t stack_bytes) {
     if (s_request_workers.fetch_add(1) >= 2) {
@@ -931,7 +931,7 @@ const char* StartRequestTask(const std::shared_ptr<Turn>& turn, const char* name
         LogRequestMemory("argument_allocation_failed", name, stack_bytes);
         return Lang::Strings::WB_CONTEXT_MEMORY;
     }
-    // TCB仍由IDF放内部RAM；只有大块栈使用PSRAM。NVS由client调度至Application内部栈。
+    // TCB is still placed in internal RAM by IDF; only the large stack uses PSRAM. NVS is dispatched by the client to the Application internal stack.
     if (xTaskCreateWithCaps(RequestTask, name, stack_bytes, argument, 4, nullptr,
                             MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
         delete argument;
@@ -943,9 +943,9 @@ const char* StartRequestTask(const std::shared_ptr<Turn>& turn, const char* name
 }
 
 /**
- * @brief 串行结束采集，排空实时音频队列后确认最终识别；不会创建第二个网络任务。
- * @param turn 需要结束的对话。
- * @return 无；finish只能在采音回调退出后发布，防止截断最后一帧。
+ * @brief Serially end capture, drain the live audio queue and confirm final recognition; no second network task is created.
+ * @param turn Conversation to end.
+ * @return None; finish may only be published after the capture callback exits, to avoid truncating the last frame.
  */
 void Finish(const std::shared_ptr<Turn>& turn) {
     if (turn->finish_scheduled.exchange(true)) return;
@@ -970,9 +970,9 @@ void Finish(const std::shared_ptr<Turn>& turn) {
 }
 
 /**
- * @brief 实时服务已就绪后启动与百问AI共用的前处理采音，仅向有界队列写入。
- * @param turn 录音上下文；只允许音频工作任务调用。
- * @return 无；迟到的ready不得重新打开已松手或已取消的录音。
+ * @brief Once the live service is ready, start the preprocessed audio capture shared with Baiwen AI, writing only to the bounded queue.
+ * @param turn Recording context; only the audio worker task may call this.
+ * @return None; a late ready must not reopen a recording already released or cancelled.
  */
 void StartCapture(const std::shared_ptr<Turn>& turn) {
     if (turn->gate.IsCancelled() || turn->finish_scheduled.load() || turn->phase.load() != Phase::Preparing ||
@@ -981,7 +981,7 @@ void StartCapture(const std::shared_ptr<Turn>& turn) {
         turn->stream->Cancel();
         return;
     }
-    // 仅保存弱引用，避免“对话持有音频回调、回调又持有对话”的循环引用。
+    // Hold only a weak reference to avoid the cycle "conversation holds audio callback, callback holds conversation".
     std::weak_ptr<Turn> weak = turn;
     turn->phase.store(Phase::Recording);
     std::string capture_error;
@@ -989,7 +989,7 @@ void StartCapture(const std::shared_ptr<Turn>& turn) {
         auto current = weak.lock();
         if (!current || current->gate.IsCancelled() || !current->stream_running.load() ||
             current->phase.load() != Phase::Recording) return false;
-        // 松手收尾期间仍接收共享编码任务已排队的尾帧。
+        // During release teardown, still accept tail frames already queued by the shared encoder task.
         if (!packet || size == 0) {
             Fail(current, Lang::Strings::WB_AUDIO_CAPTURE_FAILED);
             current->finish_requested.store(true);
@@ -997,7 +997,7 @@ void StartCapture(const std::shared_ptr<Turn>& turn) {
         }
         const char* input_error = nullptr;
         if (!current->stream->PushOpus(packet, size, samples, input_error)) {
-            // 正常取消、结束或网络收尾沿用原结果，只发布明确的采音写入错误。
+            // Normal cancel, finish or network teardown keep the original result; only publish explicit capture write errors.
             if (!input_error || !current->stream_running.load() || current->gate.IsCancelled() ||
                 current->phase.load() != Phase::Recording) return false;
             Fail(current, input_error);
@@ -1019,9 +1019,9 @@ void StartCapture(const std::shared_ptr<Turn>& turn) {
 }
 
 /**
- * @brief 长按后先建立实时识别通道，收到ready再开麦，连接期间提供明确等待提示。
- * @param page 仍然有效的前台页面。
- * @return 无；未授权或已有请求时忽略按压，旧任务不会被重复提交。
+ * @brief After a long press, first establish the live recognition channel and open the mic on ready, with a clear wait hint while connecting.
+ * @param page Foreground page that is still valid.
+ * @return None; presses are ignored when unauthorized or a request exists, old tasks are not resubmitted.
  */
 void Begin(Page* page) {
     if (!page || page->closed || !page->authorization ||
@@ -1064,9 +1064,9 @@ void Begin(Page* page) {
 }
 
 /**
- * @brief 点击时读取PC会话历史，不把“助理消息”误当成旧消息编号之后的增量轮询。
- * @param event 当前页面的助理消息按钮点击事件。
- * @return 无；不发送新指令，原助理任务在离页或断网后仍由电脑继续处理。
+ * @brief On click read the PC session history, not treating "assistant messages" as incremental polling after an old message ID.
+ * @param event Click event of the current page's assistant messages button.
+ * @return None; no new command is sent; the original assistant task continues on the computer after page exit or network loss.
  */
 void OnLocalMessages(lv_event_t* event) {
     auto* page = static_cast<Page*>(lv_event_get_user_data(event));
@@ -1088,9 +1088,9 @@ void OnLocalMessages(lv_event_t* event) {
 }
 
 /**
- * @brief 仅当屏触与BOOT都已松开才结束本轮，避免两种录音输入相互打断。
- * @param page 当前页面，允许为空。
- * @return 无；真正停止采集由状态定时器投递到音频任务。
+ * @brief End this turn only when both screen touch and BOOT are released, so the two recording inputs do not interrupt each other.
+ * @param page Current page; may be null.
+ * @return None; actual capture stop is posted to the audio task by the state timer.
  */
 void Release(Page* page) {
     if (page && page->turn && !page->touch_ptt_held && !BootKey_IsHeld()) page->turn->held.store(false);
@@ -1098,9 +1098,9 @@ void Release(Page* page) {
 }
 
 /**
- * @brief 取消尚未触发的长按定时器，松手或离页后不允许迟到开始录音。
- * @param page 当前LVGL页面。
- * @return 无。
+ * @brief Cancel a long-press timer not yet fired, so recording cannot start late after release or page exit.
+ * @param page Current LVGL page.
+ * @return None.
  */
 void CancelTouchArm(Page* page) {
     if (page->touch_arm_timer) {
@@ -1110,9 +1110,9 @@ void CancelTouchArm(Page* page) {
 }
 
 /**
- * @brief 清除本次屏触持有并按多源规则收尾，长按后的点击抑制由调用方保留。
- * @param page 当前LVGL页面。
- * @return 无。
+ * @brief Clear this screen-touch hold and tear down per multi-source rules; click suppression after a long press is kept by the caller.
+ * @param page Current LVGL page.
+ * @return None.
  */
 void EndTouchPress(Page* page) {
     CancelTouchArm(page);
@@ -1121,17 +1121,17 @@ void EndTouchPress(Page* page) {
     Release(page);
 }
 
-/** @brief 全屏短点翻页及长按录音入口；@param event 触摸事件。 */
+/** @brief Full-screen short-tap paging and long-press recording entry; @param event Touch event. */
 void OnContentTouch(lv_event_t* event);
-/** @brief 刷新当前扫码流程的二维码 */
+/** @brief Refresh the QR code of the current scan flow */
 void OnRefresh(lv_event_t* event);
-/** @brief 打开重新绑定确认框；@param event 菜单项点击事件。 */
+/** @brief Open the rebind confirmation dialog; @param event Menu item click event. */
 void OnSwitchAccount(lv_event_t* event);
 
 /**
- * @brief 离页只置取消位，HTTP 关闭和音频停止交给相应工作任务，避免卡住 LVGL。
- * @param page 即将卸载的页面。
- * @return 无；后台只持有共享请求上下文，随后完成资源回收。
+ * @brief Page exit only sets the cancel flag; HTTP close and audio stop are left to the respective worker tasks to avoid stalling LVGL.
+ * @param page Page about to be unloaded.
+ * @return None; the background holds only the shared request context and reclaims resources afterwards.
  */
 void Cancel(Page* page) {
     if (page->closed) return;
@@ -1141,7 +1141,7 @@ void Cancel(Page* page) {
     if (page->timer) { lv_timer_delete(page->timer); page->timer = nullptr; }
     EndTouchPress(page);
     SetListeningWave(page, false);
-    // 先拆子控件回调，避免父屏删除后按压丢失事件继续引用已释放的 Page。
+    // Detach child widget callbacks first, so lost press events after the parent screen is deleted do not keep referencing the freed Page.
     if (page->touch_hit) {
         lv_obj_remove_event_cb_with_user_data(page->touch_hit, OnContentTouch, page);
         HapticDetachClick(page->touch_hit);
@@ -1165,7 +1165,7 @@ void Cancel(Page* page) {
     }, Application::TaskDomain::Audio);
 }
 
-/** @brief 刷新当前扫码会话，不切换绑定意图或删除正式凭证 */
+/** @brief Refresh the current scan session without switching the binding intent or deleting official credentials */
 void OnRefresh(lv_event_t* event) {
     auto* page = static_cast<Page*>(lv_event_get_user_data(event));
     if (!page || page->closed || !page->authorization) return;
@@ -1176,9 +1176,9 @@ void OnRefresh(lv_event_t* event) {
 }
 
 /**
- * @brief 用户主动获取换绑二维码，停止旧回复读取并清理录音收尾，不删除助理任务。
- * @param event 顶部重新绑定按钮的点击事件。
- * @return 无；忙碌时忽略迟到点击，新账号成功授权后才替换设备凭证。
+ * @brief User explicitly requests a rebind QR code; stop old reply reading and clean up recording teardown, without deleting the assistant task.
+ * @param event Click event of the top rebind button.
+ * @return None; late clicks are ignored while busy; device credentials are replaced only after the new account authorizes successfully.
  */
 void OnConfirmSwitch(lv_event_t* event) {
     auto* page = static_cast<Page*>(lv_event_get_user_data(event));
@@ -1191,7 +1191,7 @@ void OnConfirmSwitch(lv_event_t* event) {
         auto previous = page->turn;
         previous->held.store(false);
         previous->gate.RequestCancel();
-        // Error阶段的采集收尾可能尚未执行，切换账号也必须先释放原麦克风持有。
+        // Capture teardown in the Error phase may not have run yet; switching accounts must also release the original microphone hold first.
         Application::GetInstance().Schedule([previous]() {
             if (!previous->is_local_refresh) previous->audio.Stop();
             previous->gate.AbortBoundHttp();
@@ -1226,19 +1226,19 @@ void OnSwitchAccount(lv_event_t* event) {
     lv_obj_move_foreground(page->binding_dialog);
 }
 
-/** @brief BOOT按下先等待长按阈值，短按不启动麦克风；@return 已消费按键。 */
+/** @brief On BOOT press, wait for the long-press threshold first; a short press does not start the microphone; @return Key consumed. */
 bool OnBootDown() { return true; }
-/** @brief BOOT满500毫秒后投递录音意图，与屏触共用长按语义；@return 已消费按键。 */
+/** @brief After BOOT is held 500 ms, post the recording intent, sharing long-press semantics with screen touch; @return Key consumed. */
 bool OnBootLong() { QueueInput(InputCommand::BootLong); return true; }
-/** @brief BOOT 松开只投递结束意图，不跨线程读取对话指针；@return 已消费按键。 */
+/** @brief BOOT release only posts the end intent, without reading the conversation pointer across threads; @return Key consumed. */
 bool OnBootUp() { QueueInput(InputCommand::BootUp); return true; }
-/** @brief 消费BOOT单击和双击，避免触发其它应用；@return true。 */
+/** @brief Consume BOOT single and double clicks to avoid triggering other apps; @return true. */
 bool OnBootConsumed() { return true; }
 
 /**
- * @brief 输入任务只投递翻页或返回意图，避免与 LVGL 绘制并发修改控件树。
- * @param key 统一虚拟键名。
- * @return 当前页面是否处理此按键。
+ * @brief The input task only posts paging or return intents, avoiding modifying the widget tree concurrently with LVGL drawing.
+ * @param key Unified virtual key name.
+ * @return Whether the current page handles this key.
  */
 bool OnKey(const char* key) {
     if (!key) return false;
@@ -1257,28 +1257,28 @@ bool OnKey(const char* key) {
     return false;
 }
 
-/** @brief 连翻只投递步长，控件访问和边界判断仍在 LVGL 线程执行。 */
+/** @brief Continuous paging only posts the step; widget access and boundary checks still run on the LVGL thread. */
 bool QueuePageRepeat(int page_delta) {
     if (s_active_input_generation.load(std::memory_order_acquire) == 0) return false;
     QueueInput(InputCommand::Repeat, page_delta);
     return true;
 }
 
-/** @brief 复用通用长按连翻节拍，每秒按方向切换十页。 */
+/** @brief Reuse the common long-press continuous paging tick, switching ten pages per second in the given direction. */
 bool OnKeyLongPress(const char* key) {
     if (key && std::strcmp(key, "vk_home") == 0) return OnKey(key);
     return VkPageRepeatTryStart(key, QueuePageRepeat);
 }
 
-/** @brief 盖板键松开后停止连翻。 */
+/** @brief Stop continuous paging after the cover key is released. */
 bool OnKeyPressUp(const char* key) {
     return VkPageRepeatOnPressUp(key);
 }
 
 /**
- * @brief 同百问AI在长按阈值到达时开始录音，已松手或正在发送时不会迟到开启。
- * @param timer 页面持有的一次性LVGL定时器，触发后由LVGL自动删除。
- * @return 无；先清句柄，避免松手和离页重复释放定时器。
+ * @brief Like Baiwen AI, start recording when the long-press threshold is reached; it will not start late if already released or sending.
+ * @param timer One-shot LVGL timer held by the page, deleted automatically by LVGL after firing.
+ * @return None; clear the handle first to avoid double-freeing the timer on release and page exit.
  */
 void ArmTouchRecording(lv_timer_t* timer) {
     auto* page = static_cast<Page*>(lv_timer_get_user_data(timer));
@@ -1289,16 +1289,16 @@ void ArmTouchRecording(lv_timer_t* timer) {
         EndTouchPress(page);
         return;
     }
-    // 长按即消费本次点击，即使授权状态刚变化，也不能在松手时误翻页。
+    // A long press consumes this click; even if the authorization state just changed, it must not page on release.
     page->touch_suppress_click = true;
     page->touch_ptt_held = true;
     Begin(page);
 }
 
 /**
- * @brief 全屏短点分区翻页、长按录音；明显移动取消待触发长按，长按后的点击不翻页。
- * @param event 全屏透明触摸层的按下、移动、松手、失压或点击事件。
- * @return 无；左三分之一上一页，右三分之一区域下一页，中间区域短点不翻页。
+ * @brief Full-screen short tap pages by zone, long press records; noticeable movement cancels the pending long press, and the click after a long press does not page.
+ * @param event Press, move, release, press-lost or click event of the full-screen transparent touch layer.
+ * @return None; left third goes to the previous page, right third to the next page, short taps in the middle do not page.
  */
 void OnContentTouch(lv_event_t* event) {
     auto* page = static_cast<Page*>(lv_event_get_user_data(event));
@@ -1349,9 +1349,9 @@ void OnContentTouch(lv_event_t* event) {
 }
 
 /**
- * @brief 仅由LVGL定时器消费实体键输入，合并翻页并过滤已经松开的迟到长按。
- * @param page 当前有效页面；旧页面代号的输入直接丢弃。
- * @return 已处理返回动作时为 true，调用方应结束本次界面更新。
+ * @brief Hardware key input is consumed only by the LVGL timer, merging paging and filtering late long presses already released.
+ * @param page Current valid page; input with an old page ID is discarded.
+ * @return true when a return action was handled; the caller should end this UI update.
  */
 bool ProcessInput(Page* page) {
     InputMessage message{};
@@ -1362,7 +1362,7 @@ bool ProcessInput(Page* page) {
         return true;
     };
     if (s_input_overflow_generation.exchange(0, std::memory_order_acq_rel) == page->input_generation) {
-        // 固定上限保证本次消费不会被持续输入占住；溢出时优先结束可能仍在采集的录音。
+        // A fixed limit ensures this consumption is not held up by continuous input; on overflow, prefer ending a recording that may still be capturing.
         for (UBaseType_t count = 0; count < kInputQueueLength; ++count) {
             if (xQueueReceive(s_input_queue, &message, 0) != pdPASS) break;
         }
@@ -1414,9 +1414,9 @@ bool ProcessInput(Page* page) {
 }
 
 /**
- * @brief 在 LVGL 线程渲染授权阶段，二维码只编码登录网址。
- * @param page 当前有效页面。
- * @return 已授权时返回 true，允许继续渲染语音内容。
+ * @brief Render the authorization phase on the LVGL thread; the QR code encodes only the login URL.
+ * @param page Current valid page.
+ * @return true when authorized, allowing voice content to continue rendering.
  */
 bool PaintAuthorization(Page* page) {
     auto authorization = page->authorization;
@@ -1470,16 +1470,16 @@ bool PaintAuthorization(Page* page) {
 }
 
 /**
- * @brief 低频检查线程状态，正文仅变化时刷新，倾听波形由独立小区域定时器处理。
- * @param timer 页面拥有的 LVGL 定时器。
- * @return 无；同步录音可见状态并合并正文更新。
+ * @brief Check thread state at low frequency; refresh body text only on change; the listening waveform is handled by a separate small-area timer.
+ * @param timer LVGL timer owned by the page.
+ * @return None; syncs recording visibility and merges body updates.
  */
 void OnTick(lv_timer_t* timer) {
     auto* page = static_cast<Page*>(lv_timer_get_user_data(timer));
     if (page->closed || s_standby) return;
-    // 绘制导致LVGL松手事件迟到时，以触摸驱动的实际状态兜底，不让录音多持续一轮。
+    // When drawing delays the LVGL release event, fall back to the touch driver's actual state so recording does not last an extra round.
     if (page->touch_active && !TouchUiFingerIsDown()) {
-        // 短点仍交给CLICKED翻页；已臂听或达到长按阈值时必须抑制该点击。
+        // Short taps still go to CLICKED for paging; the click must be suppressed once listening is armed or the long-press threshold is reached.
         if (page->touch_ptt_held || esp_timer_get_time() - page->touch_pressed_us >=
                 static_cast<int64_t>(kBootLongPressMs) * 1000) {
             page->touch_suppress_click = true;
@@ -1550,7 +1550,7 @@ void OnTick(lv_timer_t* timer) {
     page->last_result_paint_us = esp_timer_get_time();
 }
 
-/** @brief 统一清理页面、定时器和异步任务引用；@param event 页面卸载或删除事件。 */
+/** @brief Uniformly clean up page, timer and async task references; @param event Page unload or delete event. */
 void OnLifecycle(lv_event_t* event) {
     auto* page = static_cast<Page*>(lv_event_get_user_data(event));
     Cancel(page);
@@ -1559,11 +1559,11 @@ void OnLifecycle(lv_event_t* event) {
 }
 
 /**
- * @brief 创建使用统一中文字体的多行文本标签。
- * @param parent 父控件。
- * @param text 初始文案。
- * @param width 标签宽度。
- * @return 标签对象。
+ * @brief Create a multi-line text label using the unified Chinese font.
+ * @param parent Parent widget.
+ * @param text Initial text.
+ * @param width Label width.
+ * @return Label object.
  */
 lv_obj_t* Label(lv_obj_t* parent, const char* text, int width) {
     auto* label = lv_label_create(parent);
@@ -1574,10 +1574,10 @@ lv_obj_t* Label(lv_obj_t* parent, const char* text, int width) {
     return label;
 }
 /**
- * @brief 统一顶部功能按钮为黑白样式，禁用主题动画并保持按下时文字可读。
- * @param button 需要设置的按钮。
- * @param dark 是否使用黑底白字作为主要动作。
- * @return 无。
+ * @brief Give top function buttons a uniform black-and-white style, disable theme animation and keep text readable when pressed.
+ * @param button Button to style.
+ * @param dark Whether to use white-on-black as the primary action.
+ * @return None.
  */
 void StyleActionButton(lv_obj_t* button, bool dark) {
     lv_obj_set_style_bg_color(button, dark ? lv_color_black() : lv_color_white(), 0);
@@ -1597,7 +1597,7 @@ void StyleActionButton(lv_obj_t* button, bool dark) {
     lv_obj_set_style_transition(button, &kNoTransition, 0);
 }
 
-/** @brief 创建透明菜单层和确认层，仅弹窗自身绘制背景，底层对话保持原位。 */
+/** @brief Create the transparent menu layer and confirmation layer; only the dialogs draw a background, the underlying conversation stays in place. */
 void CreateMenus(Page* page, lv_coord_t bar_height) {
     auto create_overlay = [page]() {
         auto* overlay = lv_obj_create(page->root);
@@ -1695,9 +1695,9 @@ void CreateMenus(Page* page, lv_coord_t bar_height) {
 }
 
 /**
- * @brief 创建正文透明触摸层，标题状态不响应翻页或录音，菜单保持可点击。
- * @param page 已创建正文和顶部功能按钮的页面。
- * @return 无；热区自身没有可见边框、按钮或按压动画。
+ * @brief Create the transparent body touch layer; the title status does not respond to paging or recording, menus stay clickable.
+ * @param page Page with the body and top function buttons created.
+ * @return None; the hot zone itself has no visible border, button or press animation.
  */
 void CreateTouchLayer(Page* page) {
     page->touch_hit = lv_obj_create(page->root);
@@ -1721,8 +1721,8 @@ void CreateTouchLayer(Page* page) {
 }  // namespace
 
 /**
- * @brief 创建黑白整页对话界面，支持屏幕短点翻页、500毫秒长按录音及实体按键。
- * @return 按 470 可绘区域缩放的独立 LVGL 屏幕。
+ * @brief Create the black-and-white full-page conversation UI, supporting short-tap paging, 500 ms long-press recording and hardware keys.
+ * @return Independent LVGL screen scaled to the 470 drawable area.
  */
 lv_obj_t* WorkBuddyScreen::Create() {
     auto* page = new Page();
@@ -1834,14 +1834,14 @@ lv_obj_t* WorkBuddyScreen::Create() {
     keys.on_boot_long_press = OnBootLong;
     keys.on_boot_double_click = OnBootConsumed;
     VkKey_AttachScreen(page->root, "WorkBuddyScreen", keys);
-    // 控件和固定队列准备完成后才接收输入；离页后同一代号立即失效。
+    // Accept input only after widgets and the fixed queue are ready; after page exit the same ID becomes invalid immediately.
     s_active_input_generation.store(page->input_generation, std::memory_order_release);
     return page->root;
 }
 
 /**
- * @brief 供显示驱动判断状态栏中央是否由WorkBuddy倾听动画占用。
- * @return 是否存在可见波形；原子读取不访问LVGL对象，可跨任务调用。
+ * @brief Lets the display driver determine whether the status bar center is occupied by the WorkBuddy listening animation.
+ * @return Whether a visible waveform exists; atomic read without accessing LVGL objects, callable across tasks.
  */
 bool WorkBuddyScreen::IsPttWaveVisible() {
     return s_wave_generation.load() != 0;

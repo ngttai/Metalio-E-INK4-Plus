@@ -21,7 +21,7 @@ bool AdjustDirty() {
     return Wallpaper_State().preview.rot_cw != 0 || Wallpaper_State().preview.mirror_h;
 }
 
-// 顺时针 90°；dst 宽高互换
+// Rotate 90 deg clockwise; dst width and height are swapped
 void RotateCw90(const reader::RasterImage& src, reader::RasterImage& dst) {
     const int w = src.width;
     const int h = src.height;
@@ -40,7 +40,7 @@ void RotateCw90(const reader::RasterImage& src, reader::RasterImage& dst) {
     dst.BindDsc();
 }
 
-// 若对边都有明显白边（旧版 90° 烤进去的留白），裁到墨迹包围盒，便于再次旋转铺满
+// If opposite edges both have obvious white margins (padding baked in by the old 90 deg rotation), crop to the ink bounding box so it fills again after re-rotation
 void TrimBakedLetterbox(reader::RasterImage& img) {
     if (img.empty()) {
         return;
@@ -102,7 +102,7 @@ void TrimBakedLetterbox(reader::RasterImage& img) {
     img.BindDsc();
 }
 
-// 朝向：先水平镜像，再顺时针 rot_cw×90°。 90°/270° 后宽高对调，不把留白烤进像素——预览/待机靠白底居中露出空白；
+// Orientation: mirror horizontally first, then rotate clockwise rot_cw x 90 deg. After 90/270 deg width and height swap; padding is not baked into pixels - preview/standby show blank space by centering on a white background;
 void ApplyWallpaperOrient(const reader::RasterImage& src, uint8_t rot_cw, bool mirror_h,
                           reader::RasterImage& out) {
     if (src.empty()) {
@@ -192,7 +192,7 @@ void UpdateAdjustUi() {
             lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
         }
     };
-    // 两行槽位高度固定；只切换槽内整行，避免预览框被挤动
+    // Both row slots have fixed height; only swap whole rows inside the slot to avoid shifting the preview box
     set_hidden(Wallpaper_State().ui.actions_normal_row, !show_normal);
     set_hidden(Wallpaper_State().ui.actions_adjust_row, show_normal);
     set_hidden(Wallpaper_State().ui.delete_btn, !show_normal);
@@ -277,7 +277,7 @@ void OnMirrorHClicked(lv_event_t* /*e*/) {
     if (!Wallpaper_State().preview.adjust_open || Wallpaper_State().workers.save_busy.load()) {
         return;
     }
-    // 对当前画面水平镜像：H∘R^r∘H^m = R^{-r}∘H^{m+1}
+    // Horizontally mirror the current image: H o R^r o H^m = R^{-r} o H^{m+1}
     Wallpaper_State().preview.rot_cw = static_cast<uint8_t>((4 - Wallpaper_State().preview.rot_cw) & 3);
     Wallpaper_State().preview.mirror_h = !Wallpaper_State().preview.mirror_h;
     RefreshPreviewFromBase();
@@ -334,7 +334,7 @@ void ShowOverwriteDialog() {
     lv_obj_add_event_cb(card, [](lv_event_t* e) { lv_event_stop_bubbling(e); }, LV_EVENT_CLICKED,
                         nullptr);
 
-    // 文案槽：控件本身居中（本板 text_align 对部分字体不生效）
+    // Text slot: center the widget itself (on this board text_align does not work for some fonts)
     lv_obj_t* title_slot = lv_obj_create(card);
     lv_obj_remove_style_all(title_slot);
     lv_obj_set_width(title_slot, text_w);

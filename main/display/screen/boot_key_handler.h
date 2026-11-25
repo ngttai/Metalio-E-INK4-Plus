@@ -1,20 +1,20 @@
 #pragma once
 
-/** @brief BOOT 键按下 */
+/** @brief BOOT key pressed */
 void BootKey_OnPressDown();
-/** @brief BOOT 键抬起 */
+/** @brief BOOT key released */
 void BootKey_OnPressUp();
-/** @brief BOOT 键短按单击 */
+/** @brief BOOT key short single click */
 void BootKey_OnClick();
-/** @brief BOOT 键双击 */
+/** @brief BOOT key double click */
 void BootKey_OnDoubleClick();
-/** @brief BOOT 键长按 */
+/** @brief BOOT key long press */
 void BootKey_OnLongPress();
 
-/** @brief 电源键短按：进入低功耗待机 Overlay */
+/** @brief Power key short press: enter low-power standby overlay */
 void PowerKey_OnClick();
 
-/** @brief 当前 BOOT 键是否仍按住 */
+/** @brief Whether the BOOT key is still held */
 bool BootKey_IsHeld();
-/** @brief 本轮按下是否已触发过长按（用于抑制短按） */
+/** @brief Whether this press has already triggered a long press (used to suppress short press) */
 bool BootKey_DidLongPress();

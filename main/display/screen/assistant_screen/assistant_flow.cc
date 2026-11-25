@@ -31,7 +31,7 @@ void AdjustPinAfterDrop(size_t drop) {
     }
 }
 
-// 总页超过 kMaxPages 时从 flow 头丢掉旧内容，保留最近 kMaxPages 页。
+// When total pages exceed kMaxPages, drop old content from the head of the flow, keeping the latest kMaxPages pages.
 bool Assistant_TrimFlowToMaxPages() {
     if (static_cast<int>(Assistant_State().layout.pages.size()) <= kMaxPages) {
         return false;
@@ -81,7 +81,7 @@ void Assistant_ClearSession() {
         Assistant_State().layout.has_a2ui_content = false;
     }
     ScreenPaintCoalesceReset(&Assistant_State().stream.page_paint);
-    // 与 a2ui updateComponents / deleteSurface 一致：Assistant_abort → 毁控件 → 释像素
+    // Consistent with a2ui updateComponents / deleteSurface: Assistant_abort -> destroy widgets -> free pixels
     a2ui_image_abort_loads();
     if (Assistant_State().chrome.content != nullptr && lv_obj_is_valid(Assistant_State().chrome.content)) {
         lv_obj_clean(Assistant_State().chrome.content);
@@ -236,7 +236,7 @@ void CoalesceTimerCb(void* /*arg*/) {
         }
         Assistant_AppendFlowAndShow(std::move(chunk), false);
     })) {
-        // 保留合并缓存，队列暂满时重试最后一段回复的显示。
+        // Keep the merge cache; retry showing the last reply segment when the queue is temporarily full.
         auto* timer = Assistant_State().stream.coalesce_timer;
         if (timer != nullptr && AssistantScreen::IsActive() &&
             esp_timer_start_once(timer, kStreamCoalesceUs) != ESP_OK) {
@@ -267,7 +267,7 @@ void Assistant_QueueOrShowChunk(FlowList&& chunk, bool jump_to_new) {
     if (chunk.empty()) {
         return;
     }
-    // 用户开口 / 回放：立刻排版；assistant 流式合并，避免主循环被每包堵住
+    // User speaking / replay: lay out immediately; assistant streaming is merged so the main loop is not blocked by every packet
     if (jump_to_new || Assistant_State().layout.replaying_history) {
         if (Assistant_State().stream.coalesce_pending) {
             FlowList merged = std::move(Assistant_State().stream.coalesce_buf);
@@ -362,7 +362,7 @@ void Assistant_ReplayHistoryFromStore()
 
     ESP_LOGD(TAG, "history replay %u record(s) skip=%u", acc.ok, acc.skip);
     if (!acc.chunk.empty()) {
-        // 进页回放落在末条所在页（最近一轮）
+        // Replay on page entry lands on the page with the last item (latest round)
         Assistant_AppendFlowAndShow(std::move(acc.chunk), true);
     }
     Assistant_State().layout.replaying_history = false;

@@ -1,7 +1,7 @@
-// 映射来源：WHATWG Encoding Standard（数据按 CC0 发布）。
+// Mapping source: WHATWG Encoding Standard (data published under CC0).
 // https://encoding.spec.whatwg.org/index-gb18030-ranges.txt
 // https://encoding.spec.whatwg.org/index-gb18030.txt
-// 双字节表仅保存相对 FatFs R0.13+ CP936 的补充及修正，沿用现有汉字表。
+// The double-byte table only stores additions and corrections relative to FatFs R0.13+ CP936, reusing the existing Hanzi table.
 
 constexpr Gb18030Range kGb18030FourByteRanges[] = {
     {0u, 35u, 0x0080u},

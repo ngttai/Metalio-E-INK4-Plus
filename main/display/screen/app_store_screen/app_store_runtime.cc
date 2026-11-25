@@ -22,28 +22,28 @@
 
 namespace {
 struct Runtime {
-    AppStore::Item item; // 本次运行的不可变安装信息
-    esp_elf_t elf {}; // ELF 运行资源
-    bool initialized = false; // 是否需要释放加载器
-    std::atomic<bool> ready {false}; // 工作任务发布加载结果
-    bool loaded = false; // 重定位是否完成
-    std::string error; // 加载错误
-    xz_app_api_t api {}; // 生命周期与页面相同的宿主接口
-    AppRuntimeServices::State services; // 随页面清理的基础服务
+    AppStore::Item item; // Immutable install info for this run
+    esp_elf_t elf {}; // ELF runtime resources
+    bool initialized = false; // Whether the loader needs to be released
+    std::atomic<bool> ready {false}; // Worker task publishes the load result
+    bool loaded = false; // Whether relocation is complete
+    std::string error; // Load error
+    xz_app_api_t api {}; // Host interface with the same lifetime as the page
+    AppRuntimeServices::State services; // Base services cleaned up with the page
     ~Runtime() { if(initialized) esp_elf_deinit(&elf); }
 };
 struct Page {
-    std::shared_ptr<Runtime> runtime; // 页面与加载任务共享运行资源
-    lv_timer_t* timer = nullptr; // 等待异步加载完成
-    lv_obj_t* content = nullptr; // 应用可绘制区域
-    lv_obj_t* loading = nullptr; // 应用内容就绪前的居中加载层
-    lv_obj_t* status = nullptr; // 加载状态
-    bool closing = false; // 已离页时禁止执行 ELF 入口
-    uint32_t loading_sequence = 0; // 加载页创建前最后提交的物理帧
+    std::shared_ptr<Runtime> runtime; // Runtime resources shared by the page and the load task
+    lv_timer_t* timer = nullptr; // Waiting for async load to complete
+    lv_obj_t* content = nullptr; // App drawable area
+    lv_obj_t* loading = nullptr; // Centered loading layer shown before app content is ready
+    lv_obj_t* status = nullptr; // Load state
+    bool closing = false; // Forbid running the ELF entry after leaving the page
+    uint32_t loading_sequence = 0; // Last physical frame submitted before the loading page was created
 };
 struct ButtonContext {
-    xz_app_click_t callback; // ELF 内按钮回调
-    void* context; // 应用自持回调数据
+    xz_app_click_t callback; // Button callback inside the ELF
+    void* context; // App-owned callback data
 };
 AppStore::Item s_pending;
 std::weak_ptr<Runtime> s_active_runtime;
@@ -252,7 +252,7 @@ lv_obj_t* CreateRuntime() {
     keys.on_key=RuntimeKey;
     VkKey_AttachScreen(root,"AppRuntime",keys);
     auto* holder=new(std::nothrow) std::shared_ptr<Runtime>(page->runtime);
-    // 加载器会同步 PSRAM 代码缓存，任务栈必须位于内部 RAM。
+    // The loader syncs the PSRAM code cache, so the task stack must be in internal RAM.
     if(!holder || xTaskCreatePinnedToCore(Load,"app_load",12*1024,holder,2,nullptr,0)!=pdPASS) {
         ESP_LOGE("AppRuntime", "operation=launch stage=create_task result=failed stack_bytes=12288");
         delete holder;

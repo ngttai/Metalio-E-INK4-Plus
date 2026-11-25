@@ -1,4 +1,4 @@
 #pragma once
 
-/** @brief 注册 SD 配置存储并在联网前完成开机同步 */
+/** @brief Register SD config storage and finish boot sync before networking */
 void WifiConfigStorage_Init();

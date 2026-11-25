@@ -80,7 +80,7 @@ void Home_OnAppNameDraw(lv_event_t* e)
         #endif
     };
 
-    // 仅对外展示用户可见的应用，保持首页与设计稿一致。
+    // Expose only user-visible apps, keeping the home page consistent with the design mockup.
     const AppEntry kBuiltinSlashApps[] = {
         {"A:ic_app_home_book.spng", Home_AppNameBook, BookScreen::Create},
         {"A:ic_app_home_wallpaper.spng", Home_AppNameWallpaper, WallpaperScreen::Create},
@@ -93,7 +93,7 @@ void Home_OnAppNameDraw(lv_event_t* e)
         #endif
     };
 
-    // 每页六个应用，新增应用自动进入后续页。
+    // Six apps per page; newly added apps automatically go to subsequent pages.
     std::vector<AppEntry> kApps;
     std::vector<AppEntry> kSlashApps;
     int kTotalApps = 0;
@@ -134,8 +134,8 @@ static void Home_ApplyStorageApps(std::vector<AppStore::Item> items);
 namespace {
 
 struct HomeStorageWait {
-    lv_timer_t* timer; // 首次挂载等待定时器
-    unsigned ticks = 0; // 无卡时的有限等待次数
+    lv_timer_t* timer; // First-mount wait timer
+    unsigned ticks = 0; // Limited number of waits when there is no card
 };
 void Home_DeleteStorageWait(lv_event_t* event) {
     auto* wait = static_cast<HomeStorageWait*>(lv_event_get_user_data(event));
@@ -170,7 +170,7 @@ void Home_WaitForStorage(lv_obj_t* screen) {
 lv_obj_t *Home_apps = nullptr;
 lv_obj_t *Home_page_lbl = nullptr;
 lv_obj_t *Home_scr = nullptr;
-int Home_page = 0; // 普通返回保留页码，Home 操作返回第一页
+int Home_page = 0; // Normal back keeps the page number; Home action returns to the first page
 bool Home_slash_layout = false;
 lv_coord_t Home_slash_apps_h = 0;
 
@@ -279,7 +279,7 @@ static void Home_ApplyStorageApps(std::vector<AppStore::Item> items) {
             lv_obj_align(Home_apps, LV_ALIGN_BOTTOM_MID, 0, -bottom_inset);
         }
     }
-    // 仅更新应用区，不重新进入首页，也不请求切页推白。
+    // Only update the app area, without re-entering the home page or requesting a white page-switch refresh.
     Home_FillAppsPage();
     ESP_LOGI(TAG, "installed apps loaded in place count=%u", static_cast<unsigned>(s_home_installed.size()));
 }
@@ -314,7 +314,7 @@ bool HomeScreen::GoToFirstPage() {
     {
         const int pages = Home_PageCount();
         if (pages <= 1 || page_delta == 0) return false;
-        // 长按调度传入阅读器的十页步长，首页只取方向逐页循环。
+        // Long-press dispatch passes the reader's ten-page step; the home page only takes the direction and cycles one page at a time.
         const int next = (Home_page + (page_delta > 0 ? 1 : pages - 1)) % pages;
         Home_page = next;
         Home_RequestFillAppsPage();
@@ -356,7 +356,7 @@ bool HomeScreen::GoToFirstPage() {
         return VkPageRepeatOnPressUp(key);
     }
 
-    // BOOT 长按快捷进百问（仍按住则 hold-through 聆听）；短按进待机改走电源键
+    // BOOT long press is a shortcut into Baiwen (hold-through listening if still held); short press for standby moved to the power key
     bool Home_OnBootLongPress()
     {
         ESP_LOGI(TAG, "boot long -> assistant (hold-through PTT if still pressed)");
@@ -366,7 +366,7 @@ bool HomeScreen::GoToFirstPage() {
 
     void Home_OnHomeDeleted(lv_event_t *e)
     {
-        // ScreenLoadReplace 会 async 删旧屏；勿清掉新首页的指针
+        // ScreenLoadReplace deletes the old screen asynchronously; don't clear the new home page's pointer
         if (lv_event_get_target(e) != Home_scr)
         {
             return;
@@ -416,21 +416,21 @@ bool HomeScreen::GoToFirstPage() {
         {
             return;
         }
-        // 事件回调里删当前屏不安全，延后一拍再切（与返回键一致）
+        // Deleting the current screen inside an event callback is unsafe; defer one tick before switching (same as back key)
         auto* launch = new(std::nothrow) AppEntry(*entry);
         if (launch && lv_async_call(Home_LaunchAppAsync, launch) != LV_RESULT_OK) delete launch;
     }
 
     lv_obj_t *Home_CreateAppCell(lv_obj_t *parent, const AppEntry &entry, int card_style)
     {
-        // 整卡为唯一点击热区；样式来自设置→主题（NVS）。
+        // The whole card is the only click hot zone; style comes from Settings -> Theme (NVS).
         lv_obj_t *cell = lv_obj_create(parent);
         lv_obj_remove_style_all(cell);
         lv_obj_set_size(cell, HomeAppCardWidth(), HOME_APP_CARD_H);
         lv_obj_set_style_pad_all(cell, 0, 0);
         Home_ApplyCardStyle(cell, card_style);
         lv_obj_set_style_radius(cell, kCardRadius, 0);
-        // 子控件无需圆角裁剪，避免名称上下部分分别走黑白直绘与 ARGB 混合。
+        // Child widgets need no rounded-corner clipping, so the name's top and bottom halves don't split between black-and-white direct draw and ARGB blending.
         lv_obj_set_style_layout(cell, LV_LAYOUT_NONE, 0);
         lv_obj_clear_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
@@ -493,7 +493,7 @@ int HomeScreen::LoadCardStyle()
 {
     if (!Home_card_style_ready)
     {
-        // 首次读取：只读 NVS；之后一律走内存缓存，避免 LVGL 任务反复碰 flash。
+        // First read: read NVS only; afterwards always use the memory cache, so the LVGL task doesn't repeatedly touch flash.
         Home_LoadCardStyleFromNvs();
     }
     return Home_card_style;
@@ -504,7 +504,7 @@ void HomeScreen::SaveCardStyle(int style)
     style = Home_NormalizeCardStyle(style);
     Home_card_style = style;
     Home_card_style_ready = true;
-    // 立刻更新内存；写 NVS 放到内部 RAM 栈任务（与网络切换同理）。
+    // Update memory immediately; NVS write goes to an internal-RAM-stack task (same as network switching).
     if (xTaskCreate(Home_PersistCardStyleTask, "card_style", 4096,
                     reinterpret_cast<void *>(static_cast<intptr_t>(style)), 5, nullptr) != pdPASS)
     {
@@ -527,7 +527,7 @@ lv_obj_t *HomeScreen::Create()
     lv_obj_set_style_text_font(scr, fontpack_lv_font_ui(), 0);
     lv_obj_set_style_text_color(scr, lv_color_black(), 0);
 
-    // 与其它 App 共用 ScreenCreateStatusBar 高度，勿再强制 HOME 专用高度（图标会相对上移）
+    // Share ScreenCreateStatusBar height with other Apps; don't force a HOME-specific height (icons would shift up)
     EpdStatusBar status = ScreenCreateStatusBar(scr);
 
     const int card_style = LoadCardStyle();
@@ -556,7 +556,7 @@ lv_obj_t *HomeScreen::Create()
         HomeHero_MountSlash(scr, status.height);
         HomeHero_Start();
 
-        // 下半约一半高度留给 3 行斜切宫格（与 397 同比例；勿用 get_height，创建当下可能仍为 0）
+        // Roughly the lower half is left for the 3-row slash grid (same ratio as 397; don't use get_height, it may still be 0 at creation)
         const lv_coord_t content_h = LV_VER_RES - status.height;
         Home_slash_apps_h = content_h / 2;
         if (Home_slash_apps_h < HOME_SLASH_ROWS * HOME_SLASH_ROW_MIN_H)
@@ -588,7 +588,7 @@ lv_obj_t *HomeScreen::Create()
         return scr;
     }
 
-    // 上半：时分 + 日期天气（历史经典待机上半区；不含待办）
+    // Top half: hour:minute + date/weather (historical classic standby top half; no todos)
     HomeHero_Mount(scr, status.height);
     HomeHero_Start();
 

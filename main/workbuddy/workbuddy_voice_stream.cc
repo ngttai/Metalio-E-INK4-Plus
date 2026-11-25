@@ -19,27 +19,27 @@
 namespace workbuddy {
 static constexpr const char* kTag = "WorkBuddyStream";
 
-/** @brief TCP回调只发布状态，shared_ptr使关闭期间迟到的回调仍有有效存储。 */
+/** @brief TCP callbacks only publish state; shared_ptr keeps storage valid for callbacks arriving late during close. */
 struct ReceiveState {
-    std::mutex mutex; // 保护回调与识别工作任务共享的状态
-    bool ready = false; // 上游已允许发送音频
-    bool final = false; // 已收到最终识别结果
-    bool disconnected = false; // 底层连接已断开
-    const char* failure_stage = "receive"; // 安全的失败阶段标识，不记录上游正文
-    int code = 0; // 业务或 HTTP 状态码
-    uint32_t revision = 0; // 识别文本快照版本
-    std::string session; // 上游会话编号，用于校验消息归属
-    std::string text; // 当前识别全文
-    std::string error; // 可直接显示的错误信息
+    std::mutex mutex; // Protects state shared by callbacks and the recognition worker task
+    bool ready = false; // Upstream has allowed sending audio
+    bool final = false; // Final recognition result received
+    bool disconnected = false; // Underlying connection disconnected
+    const char* failure_stage = "receive"; // Safe failure stage identifier; upstream body is not logged
+    int code = 0; // Business or HTTP status code
+    uint32_t revision = 0; // Recognized text snapshot version
+    std::string session; // Upstream session ID, used to verify message ownership
+    std::string text; // Current full recognized text
+    std::string error; // Error message ready for display
 };
 
-/** @param root JSON对象；@param name 字段名；@return 字符串字段或空串。 */
+/** @param root JSON object; @param name Field name; @return String field or empty string. */
 static std::string Field(const cJSON* root, const char* name) {
     const cJSON* value = cJSON_GetObjectItemCaseSensitive(root, name);
     return cJSON_IsString(value) && value->valuestring ? value->valuestring : "";
 }
 
-/** @param state 当前接收状态；@param data 完整消息；@param size 字节数；@param binary 是否二进制；@return 无。 */
+/** @param state Current receive state; @param data Complete message; @param size Byte count; @param binary Whether binary; @return None. */
 static void Receive(const std::shared_ptr<ReceiveState>& state, const char* data, size_t size, bool binary) {
     std::lock_guard<std::mutex> lock(state->mutex);
     if (state->final || !state->error.empty()) return;
@@ -84,7 +84,7 @@ static void Receive(const std::shared_ptr<ReceiveState>& state, const char* data
     }
 }
 
-/** @param url 已配置的实时入口；@param token 本机授权秘密；在 PSRAM 申请有界 Opus 包队列与发送暂存区。 */
+/** @param url Configured realtime endpoint; @param token Local authorization secret; allocates a bounded Opus packet queue and send staging area in PSRAM. */
 VoiceStream::VoiceStream(std::string url, std::string token) : url_(std::move(url)), token_(std::move(token)) {
     ring_ = static_cast<uint8_t*>(heap_caps_malloc(kCapacity + kMaxPacketBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!ring_) {
@@ -95,10 +95,10 @@ VoiceStream::VoiceStream(std::string url, std::string token) : url_(std::move(ur
     }
 }
 
-/** @return 无；销毁前网络工作任务已退出，录音接收器已停止。 */
+/** @return None; the network worker task has exited and the recording sink has stopped before destruction. */
 VoiceStream::~VoiceStream() { heap_caps_free(ring_); }
 
-/** @return 无；识别与采音均已退出才可调用，取消标志阻止迟到写入，清空指针避免重复释放。 */
+/** @return None; call only after recognition and capture have both exited; the cancel flag blocks late writes, and pointers are cleared to avoid double free. */
 void VoiceStream::ReleaseAudioBuffer() {
     std::lock_guard<std::mutex> lock(mutex_);
     cancelled_.store(true);
@@ -108,7 +108,7 @@ void VoiceStream::ReleaseAudioBuffer() {
     read_ = 0;
 }
 
-/** @brief 接收共享编码任务输出的单个 Opus 包，队列中的长度前缀仅供本地分帧。 */
+/** @brief Receive a single Opus packet from the shared encoder task; the length prefix in the queue is only for local framing. */
 bool VoiceStream::PushOpus(const uint8_t* packet, size_t size, size_t samples, const char*& error) {
     std::unique_lock<std::mutex> lock(mutex_);
     error = nullptr;
@@ -146,18 +146,18 @@ bool VoiceStream::PushOpus(const uint8_t* packet, size_t size, size_t samples, c
     return true;
 }
 
-/** @return 无；只有录音回调退出后调用，确保finish排在最后一帧之后。 */
+/** @return None; call only after the recording callback exits, ensuring finish comes after the last frame. */
 void VoiceStream::FinishInput() {
     std::lock_guard<std::mutex> lock(mutex_);
     finished_ = true;
 }
 
-/** @return 无；可从任何线程调用，实际断开由网络工作任务执行。 */
+/** @return None; callable from any thread; the actual disconnect is done by the network worker task. */
 void VoiceStream::Cancel() { cancelled_.store(true); }
 
 /**
- * @param gate 页面取消门闩；@param on_ready 请求开始采音；@param on_text 发布全文快照。
- * @return 只有收到服务端final且本地已发送finish时才返回成功。
+ * @param gate Page cancellation gate; @param on_ready Requests capture start; @param on_text Publishes full-text snapshots.
+ * @return Success only after the server's final is received and finish has been sent locally.
  */
 TurnResult VoiceStream::Recognize(DownloadGate& gate, const std::function<void()>& on_ready,
                                 const std::function<void(const std::string&, bool)>& on_text) {
@@ -177,7 +177,7 @@ TurnResult VoiceStream::Recognize(DownloadGate& gate, const std::function<void()
     }
     if (gate.IsCancelled() || cancelled_.load()) return result;
     auto* network = Board::GetInstance().GetNetwork();
-    // 与电脑消息HTTP的连接号4隔离，避免蜂窝网络上旧查询收尾关闭新语音连接。
+    // Isolated from connection ID 4 used by PC message HTTP, so an old query's teardown on cellular does not close the new voice connection.
     auto socket = network ? network->CreateWebSocket(5) : nullptr;
     if (!socket) {
         result.error = Lang::Strings::WB_VOICE_CONNECTION_CREATE;
@@ -284,7 +284,7 @@ TurnResult VoiceStream::Recognize(DownloadGate& gate, const std::function<void()
         if (input_error) { result.error = input_error; failure_stage = "input"; break; }
         if (count > 0) {
             if (!send(frame, count, true)) { result.error = Lang::Strings::WB_VOICE_SEND_FAILED; failure_stage = "audio_send"; break; }
-            // 与 Java CRC32 一致，按发送顺序只累计 Opus 包正文，不含 WebSocket 帧头。
+            // Consistent with Java CRC32: accumulates only Opus packet bodies in send order, excluding WebSocket frame headers.
             for (size_t i = 0; i < count; ++i) {
                 audio_crc ^= frame[i];
                 for (int bit = 0; bit < 8; ++bit) audio_crc = (audio_crc >> 1) ^ (0xedb88320U & (0U - (audio_crc & 1U)));
@@ -304,7 +304,7 @@ TurnResult VoiceStream::Recognize(DownloadGate& gate, const std::function<void()
     if (!result.ok && result.error.empty()) result.error = Lang::Strings::WB_VOICE_CANCELLED;
     result.authorization_required = result.error_code == 401;
     result.permission_required = result.error_code == 403;
-    // 关闭连接前停止接收采样，收尾期间的迟到帧不能覆盖真实网络错误。
+    // Stop receiving samples before closing the connection, so late frames during teardown cannot overwrite the real network error.
     const bool cancelled = gate.IsCancelled() || cancelled_.load();
     Cancel();
     if (result.ok) {
@@ -314,7 +314,7 @@ TurnResult VoiceStream::Recognize(DownloadGate& gate, const std::function<void()
         ESP_LOGW(kTag, "ASR failed: stage=%s ready=%d finish_sent=%d service_code=%d elapsed_ms=%lld",
                  failure_stage, notified_ready, finish_sent, result.error_code, static_cast<long long>((esp_timer_get_time() - started) / 1000));
     }
-    // Close及析构可能等待接收任务退出，只在本网络任务调用，禁止移至LVGL或音频回调。
+    // Close and destruction may wait for the receive task to exit; call only from this network task, never move to LVGL or audio callbacks.
     socket->Close();
     socket.reset();
     return result;

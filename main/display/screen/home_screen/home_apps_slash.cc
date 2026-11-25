@@ -37,7 +37,7 @@
         const lv_coord_t inner_h =
             Home_slash_apps_h - HOME_SLASH_ROW_GAP * (HOME_SLASH_ROWS - 1);
         const lv_coord_t row_h = inner_h / HOME_SLASH_ROWS;
-        // 左右斜边平行，水平间隙 = COL_GAP（与行间距同）；bbox 仍重叠 SLANT-COL_GAP
+        // Left/right slanted edges are parallel, horizontal gap = COL_GAP (same as row spacing); bboxes still overlap by SLANT-COL_GAP
         const lv_coord_t cell_w =
             (LV_HOR_RES - 2 * HOME_SLASH_SIDE_PAD + HOME_SLASH_SLANT - HOME_SLASH_COL_GAP) / 2;
         for (int r = 0; r < HOME_SLASH_ROWS; ++r)
@@ -79,10 +79,10 @@
         const intptr_t flags = reinterpret_cast<intptr_t>(lv_event_get_user_data(e));
         const bool left = (flags & 1) != 0;
         const bool black = (flags & 2) != 0;
-        // 用整格坐标画梯形；content_coords 会扣掉 pad，中缝会被垫宽
+        // Draw the trapezoid using whole-cell coordinates; content_coords subtracts pad, which would widen the center seam
         lv_area_t a;
         lv_obj_get_coords(obj, &a);
-        // 描边沿路径两侧展开，内缩半个线宽避免外侧被格子裁掉。
+        // Stroke spreads to both sides of the path; inset by half the line width so the outer side isn't clipped by the cell.
         if (!black)
         {
             const lv_coord_t inset = (HOME_SLASH_BORDER_W + 1) / 2;
@@ -96,7 +96,7 @@
         lv_point_precise_t p[4];
         if (left)
         {
-            // 左卡：右缘为反斜线
+            // Left card: right edge is a backslash
             p[0].x = a.x1;
             p[0].y = a.y1;
             p[1].x = a.x2;
@@ -108,7 +108,7 @@
         }
         else
         {
-            // 右卡：左缘为反斜线
+            // Right card: left edge is a backslash
             p[0].x = a.x1 + slant;
             p[0].y = a.y1;
             p[1].x = a.x2;
@@ -134,7 +134,7 @@
 
         if (!black)
         {
-            // 白卡四边同宽描边（含斜边）
+            // White card with equal-width stroke on all four sides (including slanted edges)
             lv_draw_line_dsc_t line;
             lv_draw_line_dsc_init(&line);
             line.color = lv_color_black();
@@ -165,11 +165,11 @@
         lv_obj_remove_style_all(cell);
         lv_obj_set_size(cell, cell_w, row_h);
         lv_obj_set_pos(cell, x, 0);
-        // 不用矩形 bg/border，外形完全由 Home_OnSlashCellDraw 梯形决定
+        // No rectangular bg/border; the shape is fully determined by the Home_OnSlashCellDraw trapezoid
         lv_obj_set_style_bg_opa(cell, LV_OPA_TRANSP, 0);
         lv_obj_set_style_pad_all(cell, 0, 0);
         lv_obj_set_flex_flow(cell, LV_FLEX_FLOW_ROW);
-        // 图标+文字成组靠外侧，勿 SPACE_BETWEEN 把字顶到中缝
+        // Icon + text grouped toward the outer side; don't SPACE_BETWEEN pushing text to the center seam
         if (left)
         {
             lv_obj_set_flex_align(cell, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
@@ -183,7 +183,7 @@
             lv_obj_set_flex_align(cell, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER,
                                   LV_FLEX_ALIGN_CENTER);
             lv_obj_set_style_pad_left(cell, HOME_SLASH_SLANT + HOME_SLASH_PAD_SLANT, 0);
-            // 右卡文字略贴图标、整体更靠右（如「每日清单」）
+            // Right card text slightly closer to the icon, shifted further right overall (e.g. "Daily Checklist")
             lv_obj_set_style_pad_right(cell, HOME_SLASH_PAD_OUTER - 6, 0);
             lv_obj_set_style_pad_column(cell, HOME_SLASH_PAD_COL - HOME_SLASH_NAME_NUDGE_R / 2, 0);
         }

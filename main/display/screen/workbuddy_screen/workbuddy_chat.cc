@@ -18,7 +18,7 @@
 #include <esp_random.h>
 
 namespace {
-constexpr size_t kWelcomeMessageCount = 3; // 欢迎语数量
+constexpr size_t kWelcomeMessageCount = 3; // Number of greetings
 
 const char* WelcomeMessage(size_t index) {
     const char* messages[] = {Lang::Strings::WB_WELCOME_READY, Lang::Strings::WB_WELCOME_TASK,
@@ -26,10 +26,10 @@ const char* WelcomeMessage(size_t index) {
     static_assert(sizeof(messages) / sizeof(messages[0]) == kWelcomeMessageCount);
     return messages[index % kWelcomeMessageCount];
 }
-constexpr size_t kMessageBytes = 4096; // 单条消息的 UTF-8 字节上限
-constexpr int32_t kPad = 20; // 气泡内边距
-constexpr int32_t kLineSpace = 8; // 物理行间距
-constexpr int32_t kGap = 24; // 相邻消息间距
+constexpr size_t kMessageBytes = 4096; // UTF-8 byte limit per message
+constexpr int32_t kPad = 20; // Bubble padding
+constexpr int32_t kLineSpace = 8; // Physical line spacing
+constexpr int32_t kGap = 24; // Spacing between adjacent messages
 
 std::string_view BoundedText(const std::string& text) {
     size_t size = std::min(text.size(), kMessageBytes);
@@ -152,7 +152,7 @@ bool WorkBuddyChat::StoreMessage(uint32_t id, bool mine, const std::string& text
             }
             return true;
         } catch (const std::bad_alloc&) {
-            // 分配包含字符串和容器扩容的峰值；先归还最旧消息，再尝试申请。
+            // Peak allocation including strings and container growth; return the oldest messages first, then try allocating.
             if (!DropOldest()) return false;
         }
     }
@@ -199,7 +199,7 @@ void WorkBuddyChat::SetMessage(uint32_t id, bool mine, const std::string& text, 
 }
 
 bool WorkBuddyChat::ReplaceMessages(const std::vector<workbuddy::LocalMessage>& messages) {
-    // 网络结果仍持有完整快照，释放旧缓存后逐条接收，避免双份历史挤占预算。
+    // The network result still holds a full snapshot; free the old cache and receive messages one by one so two copies of history do not exhaust the budget.
     decltype(messages_){}.swap(messages_);
     decltype(fragments_){}.swap(fragments_);
     intro_.clear();
@@ -236,7 +236,7 @@ void WorkBuddyChat::Layout(Message& message, int32_t width) {
             uint32_t cp = 0;
             const size_t n = reader::Utf8Next(reinterpret_cast<const uint8_t*>(text.data() + end), text.size() - end, &cp);
             if (!n) break;
-            // 复用阅读器标点禁则，优先在英文单词之间断行。
+            // Reuse the reader's punctuation line-break rules, preferring breaks between English words.
             if (previous && reader::VerticalCanBreak(previous, cp) &&
                     !(IsLatinWord(previous) && IsLatinWord(cp))) last_break = end;
             const int32_t advance = lv_font_get_glyph_width(Font(), cp, 0);

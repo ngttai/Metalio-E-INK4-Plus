@@ -9,8 +9,8 @@
 #include "sd_paths.h"
 
 /**
- * @brief SDMMC 单例：VFS 挂载 + MSC raw card
- * @note 挂载点 SD_MOUNT_POINT；板级引脚来自 config.h
+ * @brief SDMMC singleton: VFS mount + MSC raw card
+ * @note Mount point SD_MOUNT_POINT; board pins come from config.h
  */
 class SdCardManager {
 public:
@@ -21,41 +21,41 @@ public:
     SdCardManager(const SdCardManager&) = delete;
     SdCardManager& operator=(const SdCardManager&) = delete;
 
-    /** @brief 挂载 FAT 到 SD_MOUNT_POINT（可重复调用） */
+    /** @brief Mount FAT at SD_MOUNT_POINT (can be called repeatedly) */
     bool Mount();
-    /** @brief 卸载 VFS；若持有 raw card 一并释放 */
+    /** @brief Unmount VFS; also release the raw card if held */
     bool Unmount();
 
     /**
-     * @brief 卸 VFS 后重新 sdmmc_card_init，供 TinyUSB MSC 使用
-     * @return raw card，失败为 nullptr
+     * @brief After unmounting VFS, re-run sdmmc_card_init for TinyUSB MSC use
+     * @return raw card, nullptr on failure
      */
     sdmmc_card_t* InitRawCardForMsc();
-    /** @brief 释放 InitRawCardForMsc 持有的 card */
+    /** @brief Release the card held by InitRawCardForMsc */
     void ReleaseRawCard();
 
-    /** @brief MSC 把卡交回本机 APP 挂载时同步标志 */
+    /** @brief Sync flags when MSC hands the card back to the local APP for mounting */
     void NotifyExternalAppMount(sdmmc_card_t* card);
-    /** @brief 卡已导出给 USB 主机（本机 VFS 不可用） */
+    /** @brief Card is exported to the USB host (local VFS unavailable) */
     void NotifyExportedToHost();
-    /** @brief USB 停用后尽量恢复本机 VFS */
+    /** @brief Try to restore local VFS after USB is disabled */
     bool RemountVfsFromCard();
 
-    /** @brief 查询挂载状态快照，实际文件访问仍须经过统一访问许可 */
+    /** @brief Query a mount state snapshot; actual file access must still go through the unified access permit */
     bool IsMounted() const;
-    /** @brief 查询是否持有卡对象的状态快照 */
+    /** @brief Query a snapshot of whether a card object is held */
     bool HasCard() const;
     /**
-     * @brief 查询最近一次初始化或挂载错误快照，成功或主动卸载后为 ESP_OK
-     * @param mount_failed 可选输出，底层明确返回分区挂载失败时为 true
+     * @brief Query a snapshot of the latest init or mount error; ESP_OK after success or intentional unmount
+     * @param mount_failed Optional output, true when the lower layer explicitly reports a partition mount failure
      */
     esp_err_t GetLastInitError(bool* mount_failed = nullptr) const {
         if (mount_failed) *mount_failed = last_mount_failed_.load(std::memory_order_relaxed);
         return last_init_error_.load(std::memory_order_relaxed);
     }
-    /** @brief 本次启动是否发生过 SD 数据读写错误 */
+    /** @brief Whether an SD data read/write error has occurred since this boot */
     bool HasIoError() const { return io_error_.load(std::memory_order_relaxed); }
-    /** @brief 获取借用的卡对象，仅在持有 sd_access::Transition 时使用 */
+    /** @brief Get the borrowed card object; use only while holding sd_access::Transition */
     sdmmc_card_t* GetCard() const;
     const char* GetMountPoint() const;
 
@@ -72,10 +72,10 @@ private:
 
     std::atomic<sdmmc_card_t*> card_{nullptr};
     std::atomic<bool> mounted_{false};
-    std::atomic<bool> last_mount_failed_{false}; // 区别文件系统挂载失败与原始卡初始化失败
-    std::atomic<esp_err_t> last_init_error_{ESP_OK}; // 保留底层初始化错误供界面诊断
-    std::atomic<bool> io_error_{false}; // 数据读写故障保持到重启，避免重复提示
-    uint32_t init_freq_khz_ = SDMMC_FREQ_PROBING; // 当前识别尝试的时钟，失败后降至 100 kHz
+    std::atomic<bool> last_mount_failed_{false}; // Distinguish filesystem mount failure from raw card init failure
+    std::atomic<esp_err_t> last_init_error_{ESP_OK}; // Keep the low-level init error for UI diagnostics
+    std::atomic<bool> io_error_{false}; // Data read/write faults persist until reboot, to avoid repeated notices
+    uint32_t init_freq_khz_ = SDMMC_FREQ_PROBING; // Clock for the current identification attempt; drops to 100 kHz after failure
     bool raw_owned_ = false;
-    void* dma_buffer_ = nullptr; // 随卡生命周期复用的对齐传输缓冲
+    void* dma_buffer_ = nullptr; // Aligned transfer buffer reused for the card's lifetime
 };

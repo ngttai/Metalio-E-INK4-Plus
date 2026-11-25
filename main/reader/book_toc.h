@@ -6,11 +6,11 @@
 namespace reader {
 
 struct TocEntry {
-    std::string title; // 章节标题，保留源文
-    uint16_t depth = 0; // 原生目录层级，TXT 与旧 EBOOK 默认为零
-    uint32_t first_line = 0; // TXT 显示行索引
-    uint32_t first_byte_off = 0; // TXT 源文件字节锚点
-    int first_page = 0; // 已绑定的页码
+    std::string title; // Chapter title, keeping the source text
+    uint16_t depth = 0; // Native TOC level; zero by default for TXT and old EBOOK
+    uint32_t first_line = 0; // TXT display line index
+    uint32_t first_byte_off = 0; // TXT source file byte anchor
+    int first_page = 0; // Bound page number
 };
 
 } // namespace reader

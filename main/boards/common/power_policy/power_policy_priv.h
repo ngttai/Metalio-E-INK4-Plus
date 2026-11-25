@@ -1,6 +1,6 @@
 /*
- * power_policy 目录内部头：调度层与子模块共享状态与 API。
- * 仅 power_policy.cc / power_policy_standby_lp.cc 包含。
+ * Internal header of the power_policy directory: state and API shared by the scheduler and submodules.
+ * Included only by power_policy.cc / power_policy_standby_lp.cc.
  */
 #pragma once
 
@@ -18,103 +18,103 @@
 namespace pwr {
 
 enum class Mode : uint8_t {
-    Full = 0,   // 电话/BT：满频 + PA
-    NetActive,  // 满频 + 保 WiFi（PA 另算）
-    KeepNet,    // 保留档位（评估暂不选用）
-    AppIdle,    // 关 PA + 关 WiFi + 空闲降频
-    StandbyUi,  // 浅睡待机
+    Full = 0,   // Phone/BT: full speed + PA
+    NetActive,  // Full speed + keep WiFi (PA handled separately)
+    KeepNet,    // Reserved level (not selected by evaluation for now)
+    AppIdle,    // PA off + WiFi off + idle down-clock
+    StandbyUi,  // Light-sleep standby
 };
 
-inline constexpr int kNetGraceSecDefault = 30;                  // 断网前暂留默认秒数
-inline constexpr uint64_t kLightSleepSliceUs = 60ULL * 1000 * 1000; // 单次浅睡切片上限
-inline constexpr bool kStandbyLpUseLightSleep = true; // true=浅睡；false=vTaskDelay（串口排查）
+inline constexpr int kNetGraceSecDefault = 30;                  // Default linger seconds before disconnect
+inline constexpr uint64_t kLightSleepSliceUs = 60ULL * 1000 * 1000; // Max duration of a single light-sleep slice
+inline constexpr bool kStandbyLpUseLightSleep = true; // true=light sleep; false=vTaskDelay (for UART debugging)
 
-extern Board* board;                         // 当前板实例
-extern SemaphoreHandle_t mu;                 // 策略互斥锁
-extern uint8_t need_ref[static_cast<int>(PowerNeed::kCount)]; // PowerNeed 重入计数
-extern DeviceState device_state;             // 最近一次业务态
-extern Mode mode;                            // 当前电源档位
-extern bool wifi_stopped_by_policy;          // 本策略是否已 pause WiFi
-extern bool wifi_stop_pending;               // 待锁外 Pause WiFi
-extern bool wifi_start_pending;              // 待锁外 Resume WiFi
-extern bool main_rail_off_by_policy;         // 本策略是否已请求 MAIN_PWR 掉电
-extern bool main_rail_off_pending;           // 待锁外 MAIN_PWR off
-extern bool main_rail_on_pending;            // 待锁外 MAIN_PWR on（含 BT 模式1）
-extern bool standby_show_pending;            // 待锁外排队 StandbyScreen::Show
-extern bool restore_provisioning_ui_pending; // 待锁外恢复配网/激活 UI
-extern bool touch_asleep;                    // 触摸芯片是否已写深睡
-extern int idle_cpu_mhz;                     // AppIdle 目标 CPU MHz
-extern int queued_cpu_mhz;                   // 最近投递/应用的目标 MHz；0=未知
-inline constexpr int idle_to_standby_sec = 5 * 60; // 无操作进入待机的固定秒数
-extern int net_grace_sec;                    // 断网前暂留（秒）；0=永不因空闲断网
-inline constexpr int kStandbyToShutdownSecDefault = 30 * 60; // 默认待机累计关机时长，单位秒
-extern int standby_to_shutdown_sec; // 待机累计关机时长，单位秒
-extern int64_t last_user_activity_us;        // 最近用户活动时间戳
-extern int64_t standby_elapsed_us;           // 已闭合的待机时长（清醒段+已完成浅睡段）
-extern int64_t standby_awake_mark_us;        // 当前清醒段起点；0=不在清醒段
-extern bool standby_ui_requested;            // 已请求显示待机 Overlay
-extern bool shutdown_requested;              // 已发起硬关机
-extern esp_timer_handle_t tick;              // 1s 评估定时器
-extern TaskHandle_t lp_task;                 // 待机浅睡任务
-extern bool lp_session_active;               // LP 会话进行中
-extern bool standby_wake_exit;               // 本轮退出待机：挡请求位重进
+extern Board* board;                         // Current board instance
+extern SemaphoreHandle_t mu;                 // Policy mutex
+extern uint8_t need_ref[static_cast<int>(PowerNeed::kCount)]; // PowerNeed reentrant counts
+extern DeviceState device_state;             // Most recent business state
+extern Mode mode;                            // Current power level
+extern bool wifi_stopped_by_policy;          // Whether this policy has paused WiFi
+extern bool wifi_stop_pending;               // Pending Pause WiFi outside the lock
+extern bool wifi_start_pending;              // Pending Resume WiFi outside the lock
+extern bool main_rail_off_by_policy;         // Whether this policy has requested MAIN_PWR power down
+extern bool main_rail_off_pending;           // Pending MAIN_PWR off outside the lock
+extern bool main_rail_on_pending;            // Pending MAIN_PWR on outside the lock (includes BT mode 1)
+extern bool standby_show_pending;            // Pending queued StandbyScreen::Show outside the lock
+extern bool restore_provisioning_ui_pending; // Pending restore of provisioning/activation UI outside the lock
+extern bool touch_asleep;                    // Whether the touch chip has been put into deep sleep
+extern int idle_cpu_mhz;                     // AppIdle target CPU MHz
+extern int queued_cpu_mhz;                   // Most recently posted/applied target MHz; 0=unknown
+inline constexpr int idle_to_standby_sec = 5 * 60; // Fixed idle seconds before entering standby
+extern int net_grace_sec;                    // Linger before disconnect (seconds); 0=never disconnect due to idle
+inline constexpr int kStandbyToShutdownSecDefault = 30 * 60; // Default cumulative standby power-off time, in seconds
+extern int standby_to_shutdown_sec; // Cumulative standby power-off time, in seconds
+extern int64_t last_user_activity_us;        // Timestamp of the most recent user activity
+extern int64_t standby_elapsed_us;           // Closed standby time (awake segments + completed light-sleep segments)
+extern int64_t standby_awake_mark_us;        // Start of the current awake segment; 0=not in an awake segment
+extern bool standby_ui_requested;            // Standby Overlay display requested
+extern bool shutdown_requested;              // Hard power-off initiated
+extern esp_timer_handle_t tick;              // 1s evaluation timer
+extern TaskHandle_t lp_task;                 // Standby light-sleep task
+extern bool lp_session_active;               // LP session in progress
+extern bool standby_wake_exit;               // Exiting standby this round: block request bit from re-entering
 
-/** @brief 无操作 → 待机阈值（微秒） */
+/** @brief Idle -> standby threshold (microseconds) */
 inline int64_t UserIdleToStandbyUs()
 {
     return static_cast<int64_t>(idle_to_standby_sec) * 1000000LL;
 }
 
-/** @brief 断网前暂留阈值（微秒） */
+/** @brief Linger threshold before disconnect (microseconds) */
 inline int64_t NetGraceUs()
 {
     return static_cast<int64_t>(net_grace_sec) * 1000000LL;
 }
 
-/** @brief 清除断网暂留（兼容调用点；计时改由 last_user_activity_us 推导） */
+/** @brief Clear disconnect linger (kept for call-site compatibility; timing now derived from last_user_activity_us) */
 void ClearNetGraceLocked();
 
-/** @brief 浅睡累计 → 关机阈值（微秒） */
+/** @brief Cumulative light sleep -> power-off threshold (microseconds) */
 inline int64_t StandbyToShutdownUs()
 {
     return static_cast<int64_t>(standby_to_shutdown_sec) * 1000000LL;
 }
 
-/** @brief 档位名（日志用） */
+/** @brief Level name (for logging) */
 const char* ModeName(Mode m);
 
-/** @brief 持锁重算并 Apply */
+/** @brief Recompute and Apply under the lock */
 void ReevaluateLocked();
-/** @brief 释放锁后投递/执行待改 CPU 频，并执行待 Pause/Resume WiFi */
+/** @brief After releasing the lock, post/execute pending CPU frequency change and pending Pause/Resume WiFi */
 void FlushCpuFreqOutsideLock();
-/** @brief 查询是否仍有网络或共享电源操作等待执行或正在收尾 */
+/** @brief Query whether any network or shared-power operation is still pending or finishing */
 bool HasPendingHardwareWork();
-/** @brief 持锁登记目标 CPU MHz（同值跳过） */
+/** @brief Register target CPU MHz under the lock (skip if unchanged) */
 void QueueCpuMhzLocked(int mhz);
-/** @brief 持锁发起硬关机（幂等） */
+/** @brief Initiate hard power-off under the lock (idempotent) */
 void BeginPowerOffLocked();
 
-/** @brief 若未在会话中则唤醒 standby_lp 任务 */
+/** @brief Wake the standby_lp task if not already in a session */
 void ArmStandbyLpTaskLocked();
-/** @brief 异步 Show 待机 Overlay（幂等） */
+/** @brief Asynchronously Show the standby Overlay (idempotent) */
 void RequestStandbyUiAsync();
-/** @brief 清待机累计与清醒 mark */
+/** @brief Clear standby accumulation and awake mark */
 void ClearStandbyElapsedLocked();
-/** @brief 待机计时归零并打开清醒段 */
+/** @brief Reset standby timer to zero and open an awake segment */
 void ResetStandbyElapsedLocked();
-/** @brief 触摸在睡则硬件 RST 唤醒 */
+/** @brief If touch is asleep, wake it via hardware RST */
 void WakeTouchLocked();
-/** @brief 触摸未睡则写 A5 深睡 */
+/** @brief If touch is not asleep, write A5 to enter deep sleep */
 void EnsureTouchSleepLocked();
-/** @brief 待机累计是否已达关机阈值 */
+/** @brief Whether cumulative standby has reached the power-off threshold */
 bool StandbyUiLongEnoughLocked();
-/** @brief 待机超时：打日志并 BeginPowerOff */
+/** @brief Standby timeout: log and BeginPowerOff */
 void RequestShutdownLocked();
-/** @brief 标记退出待机并清累计（挡重进） */
+/** @brief Mark standby exit and clear accumulation (blocks re-entry) */
 void PrepareStandbyWakeExitLocked();
-/** @brief 持锁准备退出并异步 Dismiss Overlay */
+/** @brief Prepare exit under the lock and asynchronously Dismiss the Overlay */
 void RequestDismissStandbyOverlay();
-/** @brief Init 时创建 standby_lp 任务（幂等） */
+/** @brief Create the standby_lp task at Init (idempotent) */
 void StartStandbyLpTask();
 
 }  // namespace pwr

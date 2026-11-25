@@ -1,10 +1,10 @@
 /**
  * @file a2ui_math.c
- * @brief 设备端 LaTeX 子集：解析 → TeX 盒模型（width/height/depth）→ LVGL 绝对定位。
+ * @brief On-device LaTeX subset: parse -> TeX box model (width/height/depth) -> LVGL absolute positioning.
  *
- * 绘制要点：lv_label 必须按「数学基线」放置（label_y = bl - font_ascent），
- * 不能把盒顶当作 label 顶，否则不同升部字符（如 n 与 !）会错位。
- * 大括号：矮用整字；高用 U+239B.. 零件竖拼。分数线/根号顶线为实心 lv_obj。
+ * Drawing notes: lv_label must be placed by the "math baseline" (label_y = bl - font_ascent);
+ * do not treat the box top as the label top, or characters with different ascenders (e.g. n and !) misalign.
+ * Braces: short ones use the whole glyph; tall ones are stacked vertically from U+239B.. pieces. Fraction bar / radical top line are solid lv_obj.
  */
 
 #include "a2ui_math.h"
@@ -28,8 +28,8 @@ static const char *TAG = "a2ui_math";
 /* ---------- AST ---------- */
 
 typedef enum {
-    MN_ORD = 0,   /* 原子（字符/符号串） */
-    MN_ROW,       /* 水平列表 */
+    MN_ORD = 0,   /* Atom (character/symbol string) */
+    MN_ROW,       /* Horizontal list */
     MN_FRAC,
     MN_SQRT,
     MN_SCRIPT,    /* base + optional sub/sup */
@@ -59,7 +59,7 @@ struct MathNode {
     MathNode *c; /* script sup / sqrt index */
     MathNode *kids[MATH_CHILD_MAX];
     uint8_t nkids;
-    /* layout：TeX 盒 w / h(基线上) / d(基线下)；place 后 bl=绝对基线 y，x/y=盒顶左 */
+    /* layout: TeX box w / h(above baseline) / d(below baseline); after place, bl = absolute baseline y, x/y = box top-left */
     int16_t w, h, d;
     int16_t x, y;
     int16_t bl;
@@ -140,7 +140,7 @@ static void glyph_metrics(const lv_font_t *font, uint32_t cp, int16_t *adv, int1
         return;
     }
     *adv = (int16_t)dsc.adv_w;
-    /* ofs_y = bitmap_top - box_h → bitmap_top = ofs_y + box_h；底相对基线 = ofs_y */
+    /* ofs_y = bitmap_top - box_h -> bitmap_top = ofs_y + box_h; bottom relative to baseline = ofs_y */
     int16_t top = (int16_t)(dsc.ofs_y + dsc.box_h);
     int16_t bot = dsc.ofs_y;
     if (top > *above) {
@@ -191,13 +191,13 @@ static uint32_t math_italic_cp(uint32_t cp)
         return 0x1D434u + (cp - 'A');
     }
     if (cp >= 'a' && cp <= 'z') {
-        /* U+1D455 未定义，h → U+210E */
+        /* U+1D455 is undefined, h -> U+210E */
         if (cp == 'h') {
             return 0x210Eu;
         }
         uint32_t base = 0x1D44Eu + (cp - 'a');
         if (cp > 'h') {
-            base -= 1; /* 跳过空洞后码位连续：实际 a..g = 1D44E..1D454, i=1D456... */
+            base -= 1; /* Code points are contiguous after skipping the hole: actual a..g = 1D44E..1D454, i=1D456... */
             /* Unicode: a=1D44E ... g=1D454, (1D455 reserved), i=1D456 ... z=1D467
              * So for c>'h': offset = (c-'a') but after h the code is 1D44E+(c-'a')
              * Wait: i should be 1D456 = 1D44E + 8, and i-'a'=8. h would be 1D44E+7=1D455.
@@ -253,7 +253,7 @@ static bool starts_with(MathParser *mp, const char *s)
 
 static void strip_math_delimiters(char *buf)
 {
-    /* 去掉外层 $ / $$ / \( \) / \[ \] */
+    /* Strip outer $ / $$ / \( \) / \[ \] */
     char *s = buf;
     while (*s == ' ' || *s == '\t' || *s == '\n') {
         s++;
@@ -447,7 +447,7 @@ static MathNode *parse_command(MathParser *mp)
             name[ni++] = *mp->p++;
         }
         name[ni] = 0;
-        /* 吃掉命令后一个空格（LaTeX 惯例） */
+        /* Consume one space after a command (LaTeX convention) */
         if (mp->p < mp->end && *mp->p == ' ') {
             mp->p++;
         }
@@ -481,12 +481,12 @@ static MathNode *parse_command(MathParser *mp)
         n->a = parse_group(mp);
         return n;
     }
-    /* \left 由 parse_atom / parse_left_right 处理，不会走到这里 */
+    /* \left is handled by parse_atom / parse_left_right and never reaches here */
     if (strcmp(name, "mathrm") == 0 || strcmp(name, "rm") == 0 || strcmp(name, "text") == 0 ||
         strcmp(name, "operatorname") == 0) {
         MathNode *g;
         if (strcmp(name, "rm") == 0) {
-            /* \rm e → 下一 atom 直立 ASCII */
+            /* \rm e -> next atom as upright ASCII */
             skip_ws(mp);
             if (mp->p < mp->end && isalpha((unsigned char)*mp->p)) {
                 char ch = *mp->p++;
@@ -501,7 +501,7 @@ static MathNode *parse_command(MathParser *mp)
         }
         g->face = MF_UPRIGHT;
         if (g->kind == MN_ORD) {
-            /* 斜体数学字母 → 直立 ASCII */
+            /* Italic math letters -> upright ASCII */
             const char *s = g->text;
             uint32_t cp = (uint8_t)s[0];
             if ((uint8_t)s[0] >= 0xF0) {
@@ -568,7 +568,7 @@ static MathNode *parse_command(MathParser *mp)
         }
     }
 
-    /* 未知命令：原样显示 */
+    /* Unknown command: display as-is */
     char tmp[40];
     snprintf(tmp, sizeof(tmp), "\\%s", name);
     return make_ord_utf8(mp, tmp, MF_UPRIGHT, mp->size_script);
@@ -576,7 +576,7 @@ static MathNode *parse_command(MathParser *mp)
 
 static MathNode *parse_left_right(MathParser *mp)
 {
-    /* 已看到 \left */
+    /* \left already seen */
     skip_ws(mp);
     char ld = '.';
     if (mp->p < mp->end) {
@@ -587,7 +587,7 @@ static MathNode *parse_left_right(MathParser *mp)
             ld = *mp->p++;
         }
     }
-    MathNode *body = parse_expr(mp, 0); /* 停在 \right */
+    MathNode *body = parse_expr(mp, 0); /* Stop at \right */
     char rd = '.';
     skip_ws(mp);
     if (starts_with(mp, "\\right")) {
@@ -620,7 +620,7 @@ static MathNode *parse_atom(MathParser *mp)
     }
 
     if (starts_with(mp, "\\right")) {
-        return NULL; /* 让上层停止 */
+        return NULL; /* Make the caller stop */
     }
     if (starts_with(mp, "\\left")) {
         mp->p += 5;
@@ -637,9 +637,9 @@ static MathNode *parse_atom(MathParser *mp)
         return NULL;
     }
 
-    /* 普通字符：合并连续 ORD（字母数字）*/
+    /* Plain characters: merge consecutive ORD (alphanumeric) */
     if ((unsigned char)*mp->p >= 0x80) {
-        /* UTF-8 多字节：当一个 ORD */
+        /* UTF-8 multi-byte: treat as one ORD */
         const char *start = mp->p;
         unsigned char c0 = (unsigned char)*mp->p;
         int len = 1;
@@ -665,7 +665,7 @@ static MathNode *parse_atom(MathParser *mp)
 
     char ch = *mp->p++;
     if (ch == '^' || ch == '_') {
-        mp->p--; /* 脚本由 parse_scripted 处理 */
+        mp->p--; /* Scripts are handled by parse_scripted */
         return NULL;
     }
 
@@ -682,7 +682,7 @@ static MathNode *parse_script_piece(MathParser *mp)
     if (mp->p < mp->end && *mp->p == '{') {
         return parse_group(mp);
     }
-    /* 单 atom */
+    /* Single atom */
     return parse_atom(mp);
 }
 
@@ -754,9 +754,9 @@ static MathNode *parse_expr(MathParser *mp, char stop)
         }
         MathNode *piece = parse_scripted(mp);
         if (!piece) {
-            /* parse_atom 返回 NULL：可能是 ^/_ 孤立或 right */
+            /* parse_atom returned NULL: possibly an isolated ^/_ or right */
             if (mp->p < mp->end && (*mp->p == '^' || *mp->p == '_')) {
-                /* 无 base 的脚本：用空 base */
+                /* Script without base: use an empty base */
                 MathNode *empty = alloc_node(mp, MN_ORD);
                 if (empty) {
                     empty->text[0] = 0;
@@ -838,18 +838,18 @@ static void layout_ord(MathNode *n)
                  (((uint8_t)s[2] & 0x3F) << 6) | ((uint8_t)s[3] & 0x3F);
             len = 4;
         }
-        /* upright 字母：若仍是数学斜体码点且 face upright，尝试用 ASCII */
+        /* upright letter: if still a math-italic code point and face is upright, try ASCII */
         if (n->face == MF_UPRIGHT && cp >= 0x1D400 && cp <= 0x1D7FF) {
-            /* 粗体/斜体区：映射回 ASCII 再画直立（MiSans/LM 直立） */
+            /* Bold/italic ranges: map back to ASCII and draw upright (MiSans/LM upright) */
             if (cp >= 0x1D434 && cp <= 0x1D44D) {
                 cp = 'A' + (cp - 0x1D434);
             } else if (cp >= 0x1D44E && cp <= 0x1D467) {
                 cp = 'a' + (cp - 0x1D44E);
                 if (cp >= 'h') {
-                    /* 已跳过空洞时需校正——简化：直接用 UTF8 原文若是斜体则保持 */
+                    /* Needs correction when the hole was skipped -- simplified: if the UTF8 source is italic, keep it */
                 }
             }
-            utf8_encode(cp, n->text); /* 仅单字母 ORD 常见 */
+            utf8_encode(cp, n->text); /* Only single-letter ORD is common */
             s = n->text;
             continue;
         }
@@ -906,12 +906,12 @@ static void layout_frac(MathNode *n)
     int16_t nw = n->a ? n->a->w : 0;
     int16_t dw = n->b ? n->b->w : 0;
     const int16_t rule = 2;
-    const int16_t gap = 5; /* 分子/分母与分数线间隙，避免压字 */
+    const int16_t gap = 5; /* Gap between numerator/denominator and fraction bar, to avoid overlapping glyphs */
     int16_t inner = nw > dw ? nw : dw;
     n->w = (int16_t)(inner + 8);
     int16_t num_h = n->a ? (int16_t)(n->a->h + n->a->d) : 0;
     int16_t den_h = n->b ? (int16_t)(n->b->h + n->b->d) : 0;
-    /* 数学轴 = 分数线中线 */
+    /* Math axis = fraction bar center line */
     n->h = (int16_t)(num_h + gap + rule / 2);
     n->d = (int16_t)(den_h + gap + (rule - rule / 2));
 }
@@ -931,7 +931,7 @@ static void layout_sqrt(MathNode *n)
     if (rad_adv < 12) {
         rad_adv = (int16_t)(n->size * 2 / 3);
     }
-    /* √ 顶对齐 vinculum：整字高度 rad_h 从顶线往下挂，左撇勾在字形下部 */
+    /* sqrt top aligned with vinculum: full glyph height rad_h hangs down from the top line, left hook at the lower part of the glyph */
     const int16_t over_gap = 3;
     const int16_t rad_h = (int16_t)(rad_above + rad_below);
     int16_t body_h = n->a ? n->a->h : 0;
@@ -939,7 +939,7 @@ static void layout_sqrt(MathNode *n)
     int16_t idx_w = n->c ? n->c->w : 0;
     n->w = (int16_t)(idx_w + rad_adv + (n->a ? n->a->w : 0) + 8);
     n->h = (int16_t)(body_h + over_gap);
-    /* 顶线在 bl-body_h-over_gap；√ 底相对 bl = -body_h-over_gap+rad_h */
+    /* Top line at bl-body_h-over_gap; sqrt bottom relative to bl = -body_h-over_gap+rad_h */
     int16_t rad_depth = (int16_t)(rad_h - body_h - over_gap);
     if (rad_depth < 0) {
         rad_depth = 0;
@@ -990,7 +990,7 @@ static int16_t delim_fixed_size_for(int16_t content_hd, uint16_t base_size)
     if (need <= 36 + 8) {
         return 36;
     }
-    return 36; /* 更高走拼接 */
+    return 36; /* Taller ones use stacked pieces */
 }
 
 static bool delim_needs_stretch(int16_t content_hd, uint16_t base_size)
@@ -1031,7 +1031,7 @@ static void layout_delim(MathNode *n)
     n->w = (int16_t)(dw + (n->a ? n->a->w : 0) + dw2);
     n->h = ch;
     n->d = cd;
-    /* 定界符至少覆盖内容 */
+    /* Delimiter covers at least the content */
     int16_t half = (int16_t)(hd / 2);
     if (half + 2 > n->h) {
         n->h = (int16_t)(half + 2);
@@ -1073,7 +1073,7 @@ static void layout_node(MathNode *n)
     }
 }
 
-/* 第二遍：相对根内容区；baseline_y 为数学基线（分式则为分数线轴） */
+/* Second pass: relative to root content area; baseline_y is the math baseline (fraction bar axis for fractions) */
 static void place_node(MathNode *n, int16_t x, int16_t baseline_y);
 
 static void place_row(MathNode *n, int16_t x, int16_t baseline_y)
@@ -1107,7 +1107,7 @@ static void place_node(MathNode *n, int16_t x, int16_t baseline_y)
     case MN_FRAC: {
         const int16_t gap = 5;
         const int16_t rule = 2;
-        /* baseline_y = 分数线中线 */
+        /* baseline_y = fraction bar center line */
         if (n->a) {
             int16_t num_bl = (int16_t)(baseline_y - gap - rule / 2 - n->a->d);
             int16_t nx = (int16_t)(x + (n->w - n->a->w) / 2);
@@ -1122,7 +1122,7 @@ static void place_node(MathNode *n, int16_t x, int16_t baseline_y)
     }
     case MN_SQRT:
         if (n->c) {
-            /* 指数靠左上 */
+            /* Exponent at upper left */
             int16_t idx_bl = (int16_t)(baseline_y - n->h + n->c->h + 2);
             place_node(n->c, x, idx_bl);
         }
@@ -1138,7 +1138,7 @@ static void place_node(MathNode *n, int16_t x, int16_t baseline_y)
         }
         int16_t bx = (int16_t)(x + (n->a ? n->a->w : 0));
         if (n->c) {
-            /* 上标：基座升部附近 */
+            /* Superscript: near the base ascender */
             int16_t sbl = (int16_t)(baseline_y - (n->a ? (n->a->h * 2 / 3) : 8));
             place_node(n->c, bx, sbl);
         }
@@ -1172,9 +1172,9 @@ static void place_node(MathNode *n, int16_t x, int16_t baseline_y)
 }
 
 /* ---------- LVGL paint ----------
- * lv_label 按字体固定 ascent（line_height-base_line）定基线，
- * 因此必须「数学基线 → label 顶」，不能把盒顶当 label 顶。
- * ∫/√/∑ 等降部/升部常超出 line_height，须加高并 OVERFLOW_VISIBLE。
+ * lv_label sets the baseline from the font's fixed ascent (line_height-base_line),
+ * so we must map "math baseline -> label top" and must not treat the box top as the label top.
+ * Descenders/ascenders of integral/sqrt/sum often exceed line_height; add height and use OVERFLOW_VISIBLE.
  */
 
 static void utf8_max_extents(const lv_font_t *font, const char *s, int16_t *max_above,
@@ -1237,12 +1237,12 @@ static void add_label_bl(lv_obj_t *parent, const char *txt, const lv_font_t *fon
     lv_obj_set_style_bg_opa(lab, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(lab, 0, 0);
     if (top_extra > 0) {
-        /* 垫高：LVGL 基线 = label_y + pad_top + ascent = 数学基线 */
+        /* Padding: LVGL baseline = label_y + pad_top + ascent = math baseline */
         lv_obj_set_style_pad_top(lab, top_extra, 0);
     }
     lv_obj_add_flag(lab, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
 
-    /* pad_top + ascent + 真实降部；覆盖 ∫ 上下两端 */
+    /* pad_top + ascent + real descent; covers both ends of the integral sign */
     int16_t need_h = (int16_t)(top_extra + asc + max_below + 8);
     if (need_h < (int16_t)font->line_height + top_extra + 8) {
         need_h = (int16_t)(font->line_height + top_extra + 8);
@@ -1251,7 +1251,7 @@ static void add_label_bl(lv_obj_t *parent, const char *txt, const lv_font_t *fon
     lv_obj_set_pos(lab, x, (int32_t)baseline_y - asc - top_extra);
 }
 
-/** 将字形顶边对齐到 desired_top（√ 与顶线衔接；零件定界符）。 */
+/** Align the glyph top edge to desired_top (sqrt joins the top line; piece delimiters). */
 static void add_label_glyph_top(lv_obj_t *parent, const char *txt, const lv_font_t *font,
                                 uint32_t cp, int16_t x, int16_t desired_top)
 {
@@ -1268,7 +1268,7 @@ static void add_label_glyph_top(lv_obj_t *parent, const char *txt, const lv_font
     lv_obj_set_style_bg_opa(lab, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(lab, 0, 0);
     lv_obj_add_flag(lab, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
-    /* 显式加高，避免 label 默认行高裁掉 √ 左撇勾 */
+    /* Set height explicitly so the label default line height does not clip the sqrt left hook */
     int16_t adv = 0, above = 0, below = 0;
     glyph_metrics(font, cp, &adv, &above, &below);
     int16_t need_h = (int16_t)(font_ascent(font) + below + 4);
@@ -1392,7 +1392,7 @@ static void paint_node(lv_obj_t *parent, MathNode *n)
     case MN_FRAC: {
         paint_node(parent, n->a);
         paint_node(parent, n->b);
-        /* 分数线画在数学轴（n->bl），厚度 2，顶边 = bl-1 */
+        /* Fraction bar drawn on the math axis (n->bl), thickness 2, top edge = bl-1 */
         add_rule(parent, (int16_t)(n->x + 2), (int16_t)(n->bl - 1), (int16_t)(n->w - 4), 2);
         break;
     }
@@ -1411,7 +1411,7 @@ static void paint_node(lv_obj_t *parent, MathNode *n)
         const int16_t over_gap = 3;
         int16_t body_h = n->a ? n->a->h : 0;
         int16_t body_bl = n->a ? n->a->bl : n->bl;
-        /* 顶线与 √ 顶对齐，左撇勾在字形下方完整画出 */
+        /* Top line aligned with the sqrt top; left hook drawn fully below the glyph */
         int16_t over_y = (int16_t)(body_bl - body_h - over_gap);
         if (over_y < n->y) {
             over_y = n->y;
@@ -1420,7 +1420,7 @@ static void paint_node(lv_obj_t *parent, MathNode *n)
         utf8_encode(0x221A, rad);
         add_label_glyph_top(parent, rad, font, 0x221A, (int16_t)(n->x + idx_w), over_y);
         if (n->a) {
-            /* 顶线从 √ 斜勾右缘接到内容右端 */
+            /* Top line runs from the right edge of the sqrt slant to the right end of the content */
             int16_t over_x = (int16_t)(n->x + idx_w + rad_adv - 2);
             if (over_x < n->x + idx_w + 8) {
                 over_x = (int16_t)(n->x + idx_w + 8);
@@ -1510,7 +1510,7 @@ static lv_obj_t *create_from_tree(lv_obj_t *parent, MathNode *root, int32_t max_
     lv_obj_set_size(box, root->w + 4, total_h + 4);
     lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(box, 0, 0);
-    /* √ 等降部超出行盒时仍可见 */
+    /* Descenders such as sqrt remain visible when exceeding the line box */
     lv_obj_add_flag(box, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
     paint_node(box, root);
     return box;

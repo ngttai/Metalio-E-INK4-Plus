@@ -4,8 +4,8 @@
 
 class SettingsTestMarginScreen {
 public:
-    /** @brief 创建四边边距调节与可显示区域预览页 */
+    /** @brief Create the page for adjusting four margins and previewing the displayable area */
     static lv_obj_t* Create();
-    /** @brief 在待机底图捕获前暂停边距预览，唤醒后恢复 */
+    /** @brief Pause the margin preview before the standby background capture, resume after wakeup */
     static void SetStandby(bool standby);
 };

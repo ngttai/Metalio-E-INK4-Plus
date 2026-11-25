@@ -19,7 +19,7 @@
 
 namespace reader::jpeg {
 namespace {
-constexpr size_t kWorkBudget = 3 * 1024 * 1024; // 条带及格式工作区上限，不含最终 L8
+constexpr size_t kWorkBudget = 3 * 1024 * 1024; // Limit for strips and format workspace, excluding the final L8
 
 bool Position(FILE* file, uint32_t offset) {
     return file && offset <= LONG_MAX &&

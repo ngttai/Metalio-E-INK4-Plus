@@ -40,11 +40,11 @@ enum class SettingsTab : int {
     kFrontlight = 5,
     kConversation = 6,
     kBluetooth = 7,
-    kPager = 12, // BLE 翻页器
+    kPager = 12, // BLE pager
     kTest = 8,
     kLog = 9,
-    kCharging = 11, // 充电电流配置
-    kAbout = 10, // 关于始终放最后
+    kCharging = 11, // Charging current config
+    kAbout = 10, // About always goes last
 };
 
 struct SettingsTabEntry {

@@ -2,14 +2,14 @@
 #include "reader_types.h"
 
 namespace reader {
-/** @brief 检查相邻页缩略图预取的内存余量 */
+/** @brief Check the memory headroom for prefetching adjacent-page thumbnails */
 bool CanPrefetchListThumbnail(size_t pixels);
-/** @brief 从限额缓存复制匹配尺寸及文件版本的缩略图，未命中不读取 SD */
+/** @brief Copy a thumbnail matching size and file version from the bounded cache; a miss does not read the SD card */
 bool GetListThumbnail(const char* path, int width, int height, size_t bytes, int64_t mtime, RasterImage& out);
-/** @brief 查询该文件版本是否已确认没有封面，不将临时读取失败视为无封面 */
+/** @brief Query whether this file version is confirmed to have no cover; transient read failures are not treated as no cover */
 bool ListThumbnailUnavailable(const char* path, size_t bytes, int64_t mtime);
-/** @brief 缓存缩略图，空图表示已确认无封面；内存不足时淘汰或跳过 */
+/** @brief Cache a thumbnail; an empty image means confirmed no cover; evict or skip when memory is low */
 void CacheListThumbnail(const char* path, int width, int height, size_t bytes, int64_t mtime, const RasterImage& image);
-/** @brief 离页、待机或文件变更时释放缩略图预取缓存 */
+/** @brief Release the thumbnail prefetch cache on leaving the page, standby or file change */
 void ClearListThumbnailCache();
 } // namespace reader

@@ -4,7 +4,7 @@
 #include <memory>
 #include <string>
 
-/** @brief Emote 表情显示 stub（本板不用 EMOTE 风格） */
+/** @brief Emote display stub (this board does not use the EMOTE style) */
 namespace emote {
 
 class EmoteDisplay : public Display {

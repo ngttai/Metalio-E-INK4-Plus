@@ -72,7 +72,7 @@ bool EspSsl::Connect(const std::string& host, int port) {
         tls_client_ = nullptr;
         return false;
     }
-    // 握手完成后仅缩短单次接收等待，让主动关闭通过退出标志完成，不中断底层 TLS 读取。
+    // After the handshake only shorten the per-receive wait so an active close completes via the exit flag, without interrupting the underlying TLS read.
     timeval receive_slice{};
     receive_slice.tv_usec = 200000;
     if (setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &receive_slice, sizeof(receive_slice)) != 0) {
@@ -107,7 +107,7 @@ void EspSsl::Disconnect() {
     connected_ = false;
     
     if (tls_client_ != nullptr) {
-        // 套接字仍由 TLS 持有，接收任务退出后只释放一次，避免重复关闭及描述符复用。
+        // The socket is still owned by TLS; release it only once after the receive task exits to avoid double close and descriptor reuse.
         if (receive_task_handle_ != nullptr) {
             while (!(xEventGroupWaitBits(event_group_, ESP_SSL_EVENT_RECEIVE_TASK_EXIT,
                     pdFALSE, pdFALSE, pdMS_TO_TICKS(10000)) & ESP_SSL_EVENT_RECEIVE_TASK_EXIT)) {
@@ -175,7 +175,7 @@ void EspSsl::ReceiveTask() {
                 ESP_LOGE(TAG, "SSL receive failed: tls_code=%d socket_errno=%d", ret, read_errno);
             }
             connected_ = false;
-            // 接收失败或连接断开时调用断连回调
+            // Invoke the disconnect callback on receive failure or disconnection
             if (disconnect_callback_) {
                 disconnect_callback_();
             }

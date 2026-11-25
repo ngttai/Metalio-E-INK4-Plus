@@ -118,11 +118,11 @@ bool BookCoverLoader_LoadBookDetailCover(reader::BookInfo& info, int max_w, int 
     if (reader::ListThumbnailUnavailable(info.path.c_str(), info.file_size, info.mtime)) {
         return false;
     }
-    // 旁路分辨率足够时直接缩放到槽位。
+    // When the sidecar resolution is sufficient, scale directly to the slot.
     if (BookCoverLoader_TryLoadBookDetailSidecar(info, max_w, max_h, out)) {
         return true;
     }
-    // 内嵌封面按旁路目标尺寸解码，保存后再缩放到显示槽位。
+    // Decode the embedded cover at the sidecar target size, save it, then scale to the display slot.
     reader::RasterImage auth;
     bool unavailable = false;
     if (LoadCoverFromDocument(info, auth, unavailable) && !auth.empty()) {

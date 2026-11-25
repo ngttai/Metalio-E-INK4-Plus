@@ -6,7 +6,7 @@
 
 namespace reader {
 
-/** 友好字节数：>=1GB 用 GB，>=1MB 用 MB（一位小数），否则 KB（向上取整）。 */
+/** Friendly byte count: >=1GB uses GB, >=1MB uses MB (one decimal place), otherwise KB (rounded up). */
 inline void FormatFileSize(char* buf, size_t buf_size, uint64_t bytes) {
     if (bytes >= 1024ULL * 1024ULL * 1024ULL) {
         std::snprintf(buf, buf_size, "%.1f GB",

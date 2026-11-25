@@ -9,7 +9,7 @@
 
 #define TAG "BTAudioCodec"
 
-static constexpr unsigned kBtDmaDescNum = 4; // 每个方向的 DMA 缓冲块数
+static constexpr unsigned kBtDmaDescNum = 4; // Number of DMA buffer blocks per direction
 
 BTAudioCodec::~BTAudioCodec() { ReleaseHardware(); }
 
@@ -44,7 +44,7 @@ BTAudioCodecDuplex::BTAudioCodecDuplex(int input_sample_rate, int output_sample_
     duplex_ = true;
     input_sample_rate_ = input_sample_rate;
     output_sample_rate_ = output_sample_rate;
-    // 与 397 一致：参考输入开 → 双声道（麦 + 回采）
+    // Same as 397: reference input on -> stereo (mic + loopback)
     input_reference_ = true;
     input_channels_ = input_reference_ ? 2 : 1;
 
@@ -83,7 +83,7 @@ void BTAudioCodecDuplex::Start() {
         return;
     }
 
-    // 对齐 397：Slave + 立体声 32bit；勿再设 bclk_div（由主机蓝牙芯片提供 BCLK）
+    // Aligned with 397: Slave + stereo 32bit; do not set bclk_div (BCLK is provided by the host Bluetooth chip)
     i2s_std_config_t std_cfg = {};
     std_cfg.clk_cfg.sample_rate_hz = static_cast<uint32_t>(output_sample_rate_);
     std_cfg.clk_cfg.clk_src = I2S_CLK_SRC_DEFAULT;
@@ -139,7 +139,7 @@ void BTAudioCodecDuplex::Start() {
 int BTAudioCodec::Write(const int16_t* data, int samples) {
     std::lock_guard<std::mutex> lock(data_if_mutex_);
     if (!hardware_ready_.load() || !tx_handle_) return 0;
-    // 双声道：每个采样点输出左右两个声道（与 397 一致）
+    // Stereo: each sample point outputs left and right channels (same as 397)
     std::vector<int32_t> buffer(static_cast<size_t>(samples) * 2);
     int32_t volume_factor =
         static_cast<int32_t>(pow(double(output_volume_) / 100.0, 2) * 65536);
@@ -153,7 +153,7 @@ int BTAudioCodec::Write(const int16_t* data, int samples) {
         buffer[static_cast<size_t>(i) * 2 + 1] = processed;
     }
 
-    // 播放路径不经 MetalioAudio_WriteSpk，这里补拉 PA（PowerPolicy 亦会按状态开）
+    // Playback path does not go through MetalioAudio_WriteSpk, so enable PA here (PowerPolicy also enables it by state)
     MetalioAudio_SetPa(true);
 
     size_t bytes_written = 0;
@@ -167,7 +167,7 @@ int BTAudioCodec::Write(const int16_t* data, int samples) {
 int BTAudioCodec::Read(int16_t* dest, int samples) {
     std::lock_guard<std::mutex> lock(read_mutex_);
     if (!hardware_ready_.load() || !rx_handle_) return 0;
-    // 与 397 一致：samples 已含 input_channels_，按 slot 1:1 读，勿再 *2
+    // Same as 397: samples already includes input_channels_, read 1:1 per slot, do not *2 again
     size_t bytes_read = 0;
     std::vector<int32_t> bit32_buffer(static_cast<size_t>(samples));
     const auto err = i2s_channel_read(rx_handle_, bit32_buffer.data(),

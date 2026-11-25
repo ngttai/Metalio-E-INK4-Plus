@@ -41,7 +41,7 @@
 #include "epd_board_metalio_eink4_plus.h"
 #endif
 #if CONFIG_IDF_TARGET_ESP32S3
-// S3 内置 USB OTG FS：D-=GPIO19、D+=GPIO20（与 USJ 共用）
+// S3 built-in USB OTG FS: D-=GPIO19, D+=GPIO20 (shared with USJ)
 #ifndef USB_OTG_DM_PIN
 #define USB_OTG_DM_PIN GPIO_NUM_19
 #endif
@@ -56,7 +56,7 @@
 #define USB_OTG_DP_PIN GPIO_NUM_25
 #endif
 #endif
-// ESP32-S31：HS UTMI 内置 PHY，无 GPIO D+/D-，TinyUSB 自行初始化
+// ESP32-S31: HS UTMI built-in PHY, no GPIO D+/D-, TinyUSB initializes it itself
 
 namespace {
 
@@ -64,7 +64,7 @@ constexpr const char* TAG = "UsbVirtualDisk";
 constexpr uint32_t kUsbDisconnectMs = 250;
 constexpr uint32_t kUsbRouteSettleMs = 100;
 
-// 启用期间挡住无操作进待机；与 s_gadget_active 对齐，避免重复 Acquire/Release
+// While enabled, block idle standby; kept in step with s_gadget_active to avoid duplicate Acquire/Release
 std::atomic<bool> s_standby_block_held{false};
 
 void SetStandbyBlock(bool hold)
@@ -83,7 +83,7 @@ void SetStandbyBlock(bool hold)
 enum UsbReq : int {
     kReqEnableGadget = 0,
     kReqDisableGadget,
-    kReqForceDisableGadget,  // 离开页面：重试后仍强制拆栈恢复 USJ
+    kReqForceDisableGadget,  // Leaving the page: force teardown and restore USJ even after retries fail
     kReqSdToUsb,
     kReqSdToApp,
 };
@@ -104,8 +104,8 @@ std::atomic<bool> s_sd_to_usb{false};
 std::atomic<bool> s_op_in_progress{false};
 std::atomic<bool> s_usb_switching{false};
 std::atomic<bool> s_inited{false};
-std::atomic<bool> s_want_active{false};  // 期望启用态；Toggle 改它，worker 结束后再对齐
-std::atomic<bool> s_reconcile_pending{false};  // 仅忙时改期望后置位，避免 DisableFailed 死循环重试
+std::atomic<bool> s_want_active{false};  // Desired enabled state; Toggle changes it, reconciled after the worker finishes
+std::atomic<bool> s_reconcile_pending{false};  // Set the flag after changing the desired state only when busy, to avoid an endless DisableFailed retry loop
 std::atomic<int> s_ui_hint{static_cast<int>(UsbVirtualDisk::UiHint::Idle)};
 
 enum class UsbStopState { Running, Requested, Parked };
@@ -192,7 +192,7 @@ void NotifyUi() {
 
 void UsbWorkerTask(void* arg);
 
-// 调用方持有 s_usb_work_mu；任务只在处理请求期间占用栈。
+// Caller holds s_usb_work_mu; the task occupies its stack only while handling requests.
 bool StartUsbWorkerLocked() {
     if (s_usb_worker != nullptr) return true;
     if (xTaskCreate(UsbWorkerTask, "usb_vd_worker", 12288, nullptr, 6, &s_usb_worker) != pdPASS) {
@@ -205,7 +205,7 @@ bool StartUsbWorkerLocked() {
     return true;
 }
 
-// 启停请求可覆盖队列；调用方持有 s_usb_work_mu。
+// Start/stop requests may overwrite the queue; caller holds s_usb_work_mu.
 bool PostGadgetRequest(UsbReq req) {
     if (s_usb_req_queue == nullptr) return false;
     xQueueOverwrite(s_usb_req_queue, &req);
@@ -215,7 +215,7 @@ bool PostGadgetRequest(UsbReq req) {
 void PostMountRequest(UsbReq req) {
     std::lock_guard<std::mutex> lock(s_usb_work_mu);
     if (s_usb_req_queue == nullptr) return;
-    // 挂载请求不能覆盖尚未处理的启停请求。
+    // Mount requests must not overwrite unprocessed start/stop requests.
     if (xQueueSend(s_usb_req_queue, &req, 0) == pdTRUE) StartUsbWorkerLocked();
 }
 
@@ -228,10 +228,10 @@ bool PostReconcileLocked() {
 
 void RoutePhyToOtg() {
 #if CONFIG_IDF_TARGET_ESP32S31
-    // S31：HS UTMI 与 USJ 分离，TinyUSB 管 PHY，此处无操作
+    // S31: HS UTMI is separate from USJ, TinyUSB manages the PHY, nothing to do here
     ESP_LOGI(TAG, "PHY: S31 UTMI (TinyUSB managed)");
 #elif CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32P4
-    // S3：USJ 与 USB OTG 共用内置 FSLS PHY，靠 RTCCNTL.sw_usb_phy_sel 切换。
+    // S3: USJ and USB OTG share the built-in FSLS PHY, switched via RTCCNTL.sw_usb_phy_sel.
     usb_serial_jtag_ll_phy_enable_pad(false);
 #if CONFIG_IDF_TARGET_ESP32S3
     usb_serial_jtag_ll_phy_enable_external(true);
@@ -247,7 +247,7 @@ void RoutePhyToOtg() {
 
 void RoutePhyToUsj() {
 #if CONFIG_IDF_TARGET_ESP32S31
-    // 先让主机看到 USJ 断开，再切回线路并重新连接，避免沿用切盘前的枚举状态。
+    // Let the host see USJ disconnect first, then switch the lines back and reconnect, to avoid reusing the pre-switch enumeration state.
     usb_serial_jtag_ll_enable_bus_clock(true);
     usb_serial_jtag_ll_phy_enable_pad(false);
     epd_board_metalio_eink4_plus_ana_sw_set(true);
@@ -304,7 +304,7 @@ void SyncUiFromState() {
     NotifyUi();
 }
 
-// PC 可能已改书库；交还本机后作废缓存，下次进阅读 Load 再扫盘。
+// The PC may have changed the library; invalidate caches after handing back, rescan on next reader Load.
 void InvalidateBookLibraryAfterHostExport() {
     reader::InvalidateBookLibraryCache();
 }
@@ -437,7 +437,7 @@ esp_err_t EnsureMscStorage() {
     }
 
     auto& sd = SdCardManager::GetInstance();
-    // 无卡可挂时直接失败（避免空 init）
+    // Fail directly when there is no card to mount (avoid empty init)
     if (!sd.IsMounted() && !sd.HasCard()) {
         ESP_LOGE(TAG, "no SD card present");
         SetHint(UsbVirtualDisk::UiHint::NoSdCard);
@@ -445,13 +445,13 @@ esp_err_t EnsureMscStorage() {
         return ESP_ERR_INVALID_STATE;
     }
 
-    // unmount 后原 card 已 free，必须重新 sdmmc_card_init。
+    // After unmount the original card is freed; sdmmc_card_init must be run again.
     sdmmc_card_t* card = sd.InitRawCardForMsc();
     if (card == nullptr) {
         ESP_LOGE(TAG, "InitRawCardForMsc failed");
         SetHint(UsbVirtualDisk::UiHint::NoSdCard);
         NotifyUi();
-        // 尽量恢复本机浏览
+        // Try to restore local browsing
         sd.RemountVfsFromCard();
         return ESP_ERR_INVALID_STATE;
     }
@@ -492,7 +492,7 @@ esp_err_t EnsureMscStorage() {
     return ESP_OK;
 }
 
-// 在 TinyUSB 任务内排空已接纳的事件，确保 SDMMC 读写和延迟写入均已释放锁。
+// Drain admitted events inside the TinyUSB task, ensuring SDMMC reads/writes and deferred writes have released the lock.
 void ParkUsbTask(void* /*arg*/) {
     if (s_usb_stop_state.load() != UsbStopState::Requested) return;
     if (tud_task_event_ready()) {
@@ -546,7 +546,7 @@ esp_err_t UsbGadgetTeardownUnlocked() {
         s_phy_hdl = nullptr;
     }
 #endif
-    // 先断连再切回 USJ，给主机时间卸掉 MSC，再重新枚举调试口。
+    // Disconnect first then switch back to USJ, giving the host time to unmount MSC, then re-enumerate the debug port.
     vTaskDelay(pdMS_TO_TICKS(150));
 #if !CONFIG_IDF_TARGET_ESP32S31
     RoutePhyToUsj();
@@ -573,8 +573,8 @@ esp_err_t MountToAppWithRetry(int attempts, uint32_t delay_ms) {
     return err;
 }
 
-// USB 已拆后，删除 MSC 的 VFS/磁盘注册，再释放 raw card 并普通挂载。
-// TinyUSB APP mount 没有 IDF esp_vfs_fat_sdmmc_mount 的 context，不能留给普通卸载。
+// After USB is torn down, remove the MSC VFS/disk registration, then release the raw card and mount normally.
+// TinyUSB APP mount lacks the context of IDF esp_vfs_fat_sdmmc_mount, so it cannot be left to normal unmount.
 esp_err_t ReclaimSdAfterUsbDown() {
     if (s_storage_hdl != nullptr) {
         // delete_storage handles both APP and USB mount states and does not free the card.
@@ -601,7 +601,7 @@ esp_err_t ReclaimSdAfterUsbDown() {
         ESP_LOGE(TAG, "RemountVfsFromCard failed after USB down");
         return ESP_FAIL;
     }
-    // 普通挂载后作废主机可能改动过的书库缓存。
+    // After normal mount, invalidate library caches the host may have changed.
     InvalidateBookLibraryAfterHostExport();
     return ESP_OK;
 }
@@ -622,7 +622,7 @@ esp_err_t UsbGadgetStart() {
     RoutePhyToOtg();
 
 #if CONFIG_IDF_TARGET_ESP32S31
-    // S31：HS UTMI，TinyUSB 默认建 PHY（skip_setup=false）
+    // S31: HS UTMI, TinyUSB creates the PHY by default (skip_setup=false)
     tinyusb_config_t tusb_cfg = TINYUSB_CONFIG_HIGH_SPEED(UsbEventCb, nullptr);
     tusb_cfg.task =
         TINYUSB_TASK_CUSTOM(TINYUSB_DEFAULT_TASK_SIZE, TINYUSB_DEFAULT_TASK_PRIO, 0);
@@ -719,7 +719,7 @@ esp_err_t UsbGadgetStart() {
     return ESP_OK;
 }
 
-// 停用时先排空 USB 任务并拆栈，再收回 SD，避免删除仍持有 SDMMC 锁的任务。
+// On disable, drain the USB task and tear down the stack first, then reclaim SD, to avoid deleting a task still holding the SDMMC lock.
 esp_err_t UsbGadgetStop(bool /*force*/) {
     if (!s_gadget_active.load(std::memory_order_relaxed)) {
         const esp_err_t err = ReclaimSdAfterUsbDown();
@@ -738,7 +738,7 @@ esp_err_t UsbGadgetStop(bool /*force*/) {
     }
     const esp_err_t reclaim_err = ReclaimSdAfterUsbDown();
 #if CONFIG_IDF_TARGET_ESP32S31
-    // SD 重新初始化完成后再恢复 USJ，与待机退出保持相同顺序。
+    // Restore USJ only after SD re-init completes, the same order as standby exit.
     RoutePhyToUsj();
 #endif
     if (reclaim_err != ESP_OK) {
@@ -798,7 +798,7 @@ void UsbWorkerTask(void* /*arg*/) {
 
         switch (req) {
             case kReqEnableGadget:
-                // 切换中途被取消：跳过本次启用
+                // Cancelled mid-switch: skip this enable
                 if (!s_want_active.load(std::memory_order_relaxed)) {
                     SyncUiFromState();
                     break;
@@ -914,7 +914,7 @@ void UsbVirtualDisk::Toggle() {
         return;
     }
 
-    // 忙：翻转期望态，等当前请求结束后 reconcile；闲：相对实际态取反。
+    // Busy: flip the desired state and reconcile after the current request ends; idle: invert relative to the actual state.
     const bool busy = s_op_in_progress.load(std::memory_order_relaxed);
     const bool new_want =
         busy ? !s_want_active.load(std::memory_order_relaxed)
@@ -955,7 +955,7 @@ void UsbVirtualDisk::DisableIfActive() {
     }
     s_want_active.store(false, std::memory_order_relaxed);
     s_reconcile_pending.store(false, std::memory_order_relaxed);
-    // 已启用，或正在启用/切换：强制停用覆盖队列，离开页面必须恢复 USJ。
+    // Already enabled, or enabling/switching: force disable overwriting the queue; leaving the page must restore USJ.
     if (!s_gadget_active.load(std::memory_order_relaxed) &&
         !s_op_in_progress.load(std::memory_order_relaxed)) {
         return;

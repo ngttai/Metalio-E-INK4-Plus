@@ -24,13 +24,13 @@
 #include <mutex>
 
 static const char* TAG = "PanelVcom";
-// 数据编号 470 由本工程保留；单条记录避免标识与电压分别更新。
+// Data ID 470 is reserved by this project; a single record avoids updating the identifier and voltage separately.
 static constexpr int kSlot = 470;
 struct Request {
-    bool write; // 写入或读取
-    int mv; // 负毫伏值
-    uint32_t id; // 工具请求编号，0 为设备界面操作
-    char panel[80]; // 屏幕标签标识
+    bool write; // Write or read
+    int mv; // Negative millivolt value
+    uint32_t id; // Tool request ID, 0 for device UI operations
+    char panel[80]; // Panel label identifier
 };
 
 static QueueHandle_t s_queue;
@@ -61,7 +61,7 @@ static void NotifyResult(bool write, const char* error) {
 }
 
 static bool ValidMv(int mv) {
-    // 按板级校准范围校验负毫伏值，保留驱动所需的 10mV 步进。
+    // Validate the negative millivolt value against the board calibration range, keeping the 10mV step required by the driver.
     return mv <= -EPD_VCOM_MIN_MV && mv >= -EPD_VCOM_MAX_MV && mv % 10 == 0;
 }
 
@@ -204,7 +204,7 @@ static void Reply(uint32_t id, const char* code, const char* stage) {
         static_cast<unsigned long>(id), strcmp(code, "OK") == 0 ? "true" : "false", code, stage,
         state.vcom_mv, EpdGetVcomMv(), s_panel, state.ok && state.vcom_mv ? "true" : "false", BOARD_TYPE, mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     if (length > 0 && static_cast<size_t>(length) < sizeof(output) && s_usb) {
-        // 与标准日志共用输出锁，等待整帧离开 FIFO 后再允许日志输出。
+        // Shares the output lock with standard logging; logging is allowed again only after the whole frame leaves the FIFO.
         flockfile(stdout);
         const int written = usb_serial_jtag_write_bytes(output, length, pdMS_TO_TICKS(1000));
         const esp_err_t sent = usb_serial_jtag_wait_tx_done(pdMS_TO_TICKS(1000));
@@ -216,7 +216,7 @@ static void Reply(uint32_t id, const char* code, const char* stage) {
 
 static void HandleLine(const char* line) {
     if (strncmp(line, "@VCOM ", 6)) return;
-    // 请求字段均为标量，拒绝嵌套，限制外部输入引起的解析栈占用。
+    // Request fields are all scalars; nesting is rejected to limit parse stack usage caused by external input.
     bool quoted = false, escaped = false;
     int depth = 0;
     for (const char* p = line + 6; *p; ++p) {
@@ -272,7 +272,7 @@ static void RecordResult(const char* error) {
 }
 
 static void Worker(void*) {
-    // 等待启动复位与模式初始化完成后读取；此时不依赖任何页面。
+    // Read after startup reset and mode init complete; does not depend on any page at this point.
     Request boot{};
     const char* error = Execute(boot);
     RecordResult(error);

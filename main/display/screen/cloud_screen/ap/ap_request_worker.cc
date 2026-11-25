@@ -76,7 +76,7 @@ void ApRequestWorker::CancelRequests() {
     if (!queue_) return;
     xSemaphoreTake(mutex_, portMAX_DELAY);
     accepting_ = false;
-    // 持锁关闭读写方向，工作任务移除登记后才允许 SDK 回收和复用描述符。
+    // Shut down read/write directions under lock; SDK may reclaim and reuse the descriptor only after the worker task removes its registration.
     for (const auto fd : fds_) if (fd >= 0) shutdown(fd, SHUT_RDWR);
     xSemaphoreGive(mutex_);
 }

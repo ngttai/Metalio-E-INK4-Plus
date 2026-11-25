@@ -53,10 +53,10 @@ struct OpenDoneMsg {
 
 struct OpenWorkerArg {
     uint32_t token = 0;
-    reader::BookInfo info;  // 拷贝，避免 Create 重建书库时 vector 失效
+    reader::BookInfo info;  // Copy, so the vector is not invalidated when Create rebuilds the library
 };
 
-// worker → Tick：勿 ScreenLvAsyncUrgent 抢锁（Tick 整屏 I1 时可占锁十余秒）
+// worker -> Tick: do not grab the lock via ScreenLvAsyncUrgent (Tick can hold it for over ten seconds on a full-screen I1)
 static std::atomic<OpenDoneMsg*> s_pending_open_done{nullptr};
 
 static void AsyncOpenDone(void* user_data);
@@ -92,7 +92,7 @@ void ShowOpenProgress(int percent) {
         st.reader.open_bar = nullptr;
         st.reader.open_pct_lbl = nullptr;
         lv_obj_clean(st.reader.content);
-        // 打开进度 UI 用书库边距；避免阅读页边距档位导致 Book_ContentWidth 溢出
+        // Open progress UI uses library margins; avoids Book_ContentWidth overflow from reading page margin levels
         ApplyOverlayListContentPads(0);
         lv_obj_set_style_layout(st.reader.content, LV_LAYOUT_NONE, 0);
         Book_DisableScroll(st.reader.content);
@@ -113,7 +113,7 @@ void ShowOpenProgress(int percent) {
         lv_obj_set_style_text_color(title, lv_color_black(), 0);
         lv_obj_clear_flag(title, LV_OBJ_FLAG_CLICKABLE);
 
-        // 轨道：白底黑框；指示器：实心黑块（墨水屏清晰）
+        // Track: white with black border; indicator: solid black block (clear on e-ink)
         lv_coord_t bar_w = kOpenBarW;
         if (bar_w > Book_ContentWidth() - 8) {
             bar_w = Book_ContentWidth() - 8;
@@ -197,7 +197,7 @@ static void AsyncOpenDone(void* user_data) {
         return;
     }
 
-    // 文档元数据回写书库，下次详情秒开可见 OPF 书名/作者
+    // Write document metadata back to the library so next time detail opens instantly with the OPF title/author
     if (st.shelf.selected >= 0 && st.shelf.selected < static_cast<int>(st.shelf.books.size()) &&
         st.shelf.books[static_cast<size_t>(st.shelf.selected)].path == st.reader.session->Info().path) {
         auto& bi = st.shelf.books[static_cast<size_t>(st.shelf.selected)];
@@ -239,7 +239,7 @@ void OpenBookWorker(void* arg) {
                                            reinterpret_cast<void*>(static_cast<uintptr_t>(ctx->token)));
         ok = st.reader.session->Open(ctx->info);
         st.reader.session->SetOpenProgress(nullptr, nullptr);
-        // 打开路径统一补旁路封面，供书架/详情/目录取用（失败不阻断阅读）
+        // Open path always fills in the sidecar cover for bookshelf/detail/directory (failure does not block reading)
         if (ok && ctx->token == st.reader.open_token.load() &&
             (ctx->info.format == reader::BookFormat::kEbook ||
              ctx->info.format == reader::BookFormat::kEpub)) {
@@ -256,7 +256,7 @@ void OpenBookWorker(void* arg) {
     auto* done = new OpenDoneMsg{};
     done->token = ctx->token;
     done->ok = ok;
-    // 无锁投递：Tick 持锁后先 BookDrainPendingOpenDone，再跑 timer_handler
+    // Lock-free post: after Tick takes the lock it first runs BookDrainPendingOpenDone, then timer_handler
     OpenDoneMsg* stale = s_pending_open_done.exchange(done, std::memory_order_acq_rel);
     if (stale != nullptr) {
         delete stale;
@@ -315,7 +315,7 @@ void StartReadAsync(void* user_data) {
     if (index < 0 || index >= static_cast<int>(st.shelf.books.size())) {
         return;
     }
-    // 编排/打开 worker 仍握旧 session：勿 CreateReaderScreen 拆掉
+    // Layout/open worker still holds the old session: do not tear it down with CreateReaderScreen
     if (ReaderWorkersBusy()) {
         WarnReaderWorkersBusy("start read");
         return;
@@ -324,15 +324,15 @@ void StartReadAsync(void* user_data) {
     ESP_LOGI(TAG, "start read idx=%d path=%s", index,
              st.shelf.books[static_cast<size_t>(index)].path.c_str());
     CancelDetailCoverLoad();
-    // 勿在此 Reset detail_cover：旧详情屏异步删除前仍引用封面缓冲
+    // Do not Reset detail_cover here: the old detail screen still references the cover buffer until its async delete
     ScreenLoadReplace(CreateReaderScreen(st.shelf.books[static_cast<size_t>(index)]));
 }
 
 void BackToLibraryAsync(void* /*user_data*/) {
-    // 详情 vk_home / vk_prev → 书架或阅读首页。
+    // Detail vk_home / vk_prev -> bookshelf or reading home.
     CancelDetailCoverLoad();
-    // Create / CreateBookshelf 统一收尾正文 session / SD 字库（含 opening 中途离开的 deferred）。
-    // detail_scr / cover 由详情屏 LV_EVENT_DELETE 清理，勿在此 Reset。
+    // Create / CreateBookshelf uniformly clean up the body session / SD font (including the deferred case of leaving mid-opening).
+    // detail_scr / cover are cleaned up by the detail screen's LV_EVENT_DELETE; do not Reset here.
     if (Book_State().shelf.back_root == BookUiState::NavRoot::kShelf) {
         ScreenLoadReplace(CreateBookshelfScreen());
     } else {
@@ -436,7 +436,7 @@ void DispatchTapZoneAction(BookTapZoneAction action) {
             ShowReadSettingsSheet();
             break;
         case BookTapZoneAction::kBack:
-            // 与 vk_home 同路：勿在 CLICKED 栈里同步拆 session
+            // Same path as vk_home: do not tear down the session synchronously in the CLICKED stack
             BookLvAsync(BackToDetailAsync);
             break;
         case BookTapZoneAction::kToc:

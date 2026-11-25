@@ -7,16 +7,16 @@
 #include <atomic>
 
 /**
- * @brief 外置蓝牙音频芯片 I2S duplex（ESP 为 Slave）
+ * @brief I2S duplex for the external Bluetooth audio chip (ESP is Slave)
  */
 class BTAudioCodec : public AudioCodec {
 protected:
     std::mutex data_if_mutex_;
-    std::mutex read_mutex_; // 保护接收操作与资源释放
-    std::mutex lifecycle_mutex_; // 串行化初始化和释放
-    std::atomic<bool> hardware_ready_{false}; // 双工通道均已启用
-    bool tx_enabled_ = false; // 发送通道已启用
-    bool rx_enabled_ = false; // 接收通道已启用
+    std::mutex read_mutex_; // Protects receive operations and resource release
+    std::mutex lifecycle_mutex_; // Serializes init and release
+    std::atomic<bool> hardware_ready_{false}; // Both duplex channels enabled
+    bool tx_enabled_ = false; // TX channel enabled
+    bool rx_enabled_ = false; // RX channel enabled
     void ReleaseChannelsLocked();
 
     int Write(const int16_t* data, int samples) override;
@@ -24,20 +24,20 @@ protected:
 
 public:
     ~BTAudioCodec() override;
-    /** @brief 查询双工硬件是否已初始化并启用 */
+    /** @brief Query whether duplex hardware is initialized and enabled */
     bool HardwareReady() const override { return hardware_ready_.load(); }
-    /** @brief 等待读写完成后释放 I2S 通道与 DMA 资源 */
+    /** @brief Release I2S channels and DMA resources after reads/writes complete */
     void ReleaseHardware() override;
 };
 
 /**
- * @brief 全双工 I2S 通道
+ * @brief Full-duplex I2S channel
  */
 class BTAudioCodecDuplex : public BTAudioCodec {
 public:
     BTAudioCodecDuplex(int input_sample_rate, int output_sample_rate, gpio_num_t bclk,
                        gpio_num_t ws, gpio_num_t dout, gpio_num_t din);
-    /** @brief 按需初始化双工 I2S，重复调用保持幂等 */
+    /** @brief Initialize duplex I2S on demand; repeated calls are idempotent */
     void Start() override;
 private:
     gpio_num_t bclk_, ws_, dout_, din_;

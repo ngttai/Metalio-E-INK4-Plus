@@ -11,7 +11,7 @@
 // P14 supplies the modem. Stop before power-off and rebuild after waking.
 class Nt26Board : public Board {
 protected:
-    // shared_ptr：SendAt 与 TearDown 并发时延长 lifetime，避免 Stop 后 UAF
+    // shared_ptr: extends lifetime when SendAt and TearDown run concurrently, avoiding UAF after Stop
     std::shared_ptr<UartEthModem> modem_;
     gpio_num_t tx_pin_;
     gpio_num_t rx_pin_;
@@ -21,9 +21,9 @@ protected:
     NetworkEventCallback network_event_callback_;
     EventGroupHandle_t network_wait_event_ = nullptr;
 
-    // 生命周期：PreparePowerOff / StartOrRestart / Ensure 互斥
+    // Lifecycle: PreparePowerOff / StartOrRestart / Ensure are mutually exclusive
     mutable std::mutex lifecycle_mu_;
-    /** 串行化 StartOrRestart 整段（含 wait），避免 Ensure 与上升沿恢复互相 TearDown */
+    /** Serializes the whole StartOrRestart (including wait), so Ensure and rising edge recovery do not TearDown each other */
     std::timed_mutex start_mu_;
     std::atomic<bool> retry_needed_{false};
     std::atomic<int64_t> last_start_us_{0};
@@ -43,13 +43,13 @@ protected:
 
     void OnNetworkEvent(NetworkEvent event, const std::string& data = "", uint32_t expected_epoch = 0);
 
-    /** 停模组、唤醒等待者、清 ready；递增 epoch。Stop 在锁外，避免与回调死锁 */
+    /** Stop the module, wake waiters, clear ready; increment epoch. Stop is outside the lock to avoid deadlock with callbacks */
     void TearDownModem();
-    /** 安全唤醒 StartOrRestart 的 WaitBits（短持锁取 handle） */
+    /** Safely wake StartOrRestart's WaitBits (hold lock briefly to get the handle) */
     void SignalWaitBits(uint32_t bits);
-    /** 启动（或重建）模组并等待 Connected；可与 Ensure / 上升沿恢复共用 */
+    /** Start (or rebuild) the module and wait for Connected; shared by Ensure / rising edge recovery */
     bool StartOrRestartModem(int timeout_ms);
-    /** P14 上升沿恢复任务入口（需访问 recover_busy_） */
+    /** P14 rising edge recovery task entry (needs access to recover_busy_) */
     static void CellularRecoverTask(void* arg);
 
 public:
@@ -67,37 +67,37 @@ public:
     virtual AudioCodec* GetAudioCodec() override { return nullptr; }
     virtual std::string GetDeviceStatusJson() override;
 
-    // AT+CSQ：0–31 有效，99/-1 未知；modem 未就绪时返回 99。
+    // AT+CSQ: 0-31 valid, 99/-1 unknown; returns 99 when the modem is not ready.
     int GetSignalStrength();
 
-    // 读取开机联网已缓存的 ICCID，不发 AT；未就绪或未缓存时返回空。
+    // Read the ICCID cached during boot network attach, no AT sent; returns empty when not ready or not cached.
     std::string GetIccid();
 
     /**
-     * P14 掉电前调用（供电仍在）：干净 Stop + 释放 modem，避免掉电后
-     * 软件仍以为已初始化、或 UART/DMA 任务空转。
+     * Call before P14 power loss (power still on): clean Stop + release the modem, so after power loss
+     * software does not still think it is initialized, or UART/DMA tasks spin idle.
      */
     void PreparePowerOff();
     void OnPowerRestored();
 
     /**
-     * P14 上升沿后异步恢复：未初始化则重新走 Start 流程。
-     * 单飞：重复上升沿不叠任务；与 EnsureNetworkReady 共用 lifecycle_mu_。
+     * Asynchronous recovery after P14 rising edge: rerun the Start flow if not initialized.
+     * Single-flight: repeated rising edges do not stack tasks; shares lifecycle_mu_ with EnsureNetworkReady.
      */
     void RecoverAfterPowerOnAsync();
 
-    // 转发到 UartEthModem::SendAt。线程安全（modem 内部用 mutex 串行化）。
-    // 在 modem 还没初始化、或 4G 网络未就绪时返回 ESP_ERR_INVALID_STATE。
-    // bypass_init_check=true: 跳过本地的 IsInitialized() 检查，只要 modem
-    // 实例存在就直接转发到底层 SendAt（UartEthModem 内部仍然有它自己的
-    // handshake / stop_flag 保护）。专门给 SIM 卡切换之类的场景用：外置卡
-    // 没插的时候 modem 不会进入 “initialized” 状态，但 AT 通道本身是通的，
-    // 拒绝下发会让用户永远卡死在没卡的槽位上。
+    // Forwards to UartEthModem::SendAt. Thread-safe (modem serializes internally with a mutex).
+    // Returns ESP_ERR_INVALID_STATE when the modem is not yet initialized or the 4G network is not ready.
+    // bypass_init_check=true: skip the local IsInitialized() check; as long as the modem
+    // instance exists, forward directly to the underlying SendAt (UartEthModem still has its own
+    // handshake / stop_flag protection). Meant for scenarios like SIM card switching: when the external card
+    // is not inserted the modem never enters the "initialized" state, but the AT channel itself works,
+    // and refusing to send would leave the user stuck forever on the empty slot.
     esp_err_t SendAtCommand(const std::string& cmd, std::string& response,
                             uint32_t timeout_ms = 5000,
                             bool bypass_init_check = false);
 
-    // 发送 AT 并持续收集 URC，直到出现 done_marker（如 "+ECPING: DONE"）。
+    // Send AT and keep collecting URCs until done_marker appears (e.g. "+ECPING: DONE").
     esp_err_t SendAtCommandCollectUntil(const std::string& cmd,
                                         std::string& response,
                                         uint32_t timeout_ms,

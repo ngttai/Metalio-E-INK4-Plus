@@ -9,29 +9,29 @@ extern "C" {
 #endif
 
 /**
- * @brief 获取 Flash 主字库字体，缺字时回退至 SD 扩展字库。
- * 需先烧录 fonts.fontpack 到 font_data 分区（含 25/30@2 等）。
- * SD 文件路径由 SD_PATH_FONT_EXT 定义，扩展字形须匹配字号和灰度。
- * Flash 主字库或所需规格不可用时返回 nullptr。
+ * @brief Get the Flash main font, falling back to the SD extension font for missing glyphs.
+ * fonts.fontpack must be flashed to the font_data partition first (including 25/30@2 etc.).
+ * The SD file path is defined by SD_PATH_FONT_EXT; extension glyphs must match size and grayscale.
+ * Returns nullptr when the Flash main font or the required spec is unavailable.
  */
 const lv_font_t* fontpack_lv_font_get(uint16_t size, uint16_t bpp);
 
 /**
- * @brief 获取指定规格的 SD 扩展字体，供阅读字体缺字回退
- * @note 不依赖 Flash 包包含同一规格；无文件或缺字时由字形回调返回不可用。
+ * @brief Get the SD extension font of the given spec, for reading font missing-glyph fallback
+ * @note Does not require the Flash pack to contain the same spec; with no file or missing glyph the glyph callback returns unavailable.
  */
 const lv_font_t* fontpack_lv_font_sd(uint16_t size, uint16_t bpp);
 
 /**
- * 全局 UI 默认字：fontpack **30@2**（397 为 25@2；字库无中间档，取最接近同比例的一档）。
- * 可重复调用；首次成功后缓存。失败返回 nullptr。
+ * Global UI default font: fontpack **30@2** (397 uses 25@2; library has no intermediate level, take the closest proportional one).
+ * Can be called repeatedly; cached after first success. Returns nullptr on failure.
  */
 const lv_font_t* fontpack_lv_font_ui(void);
 
-/** 若 font 由 fontpack_lv_font_get 创建，返回其 bpp；否则返回 0。 */
+/** If font was created by fontpack_lv_font_get, return its bpp; otherwise return 0. */
 uint16_t fontpack_lv_font_bpp(const lv_font_t* font);
 
-/** 若尚未 mmap，尝试 font_loader_init_flash；可重复调用。 */
+/** If not mmapped yet, try font_loader_init_flash; can be called repeatedly. */
 bool fontpack_lv_ensure_ready(void);
 
 #ifdef __cplusplus

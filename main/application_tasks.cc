@@ -10,12 +10,12 @@ constexpr const char* TAG = "AppTasks";
 using Domain = Application::TaskDomain;
 
 struct Worker {
-    const char* name; // FreeRTOS 任务名称
-    uint32_t stack_bytes; // 内部 RAM 栈大小，涵盖 NVS 和驱动调用
-    size_t capacity; // 等待队列上限，不包含正在执行的任务
-    std::mutex mutex; // 仅保护任务句柄与队列，不覆盖业务执行
-    std::deque<std::function<void()>> jobs; // 拥有回调及其捕获数据
-    TaskHandle_t task = nullptr; // 空闲退出前在锁内清空
+    const char* name; // FreeRTOS task name
+    uint32_t stack_bytes; // Internal RAM stack size, covers NVS and driver calls
+    size_t capacity; // Max pending queue length, excluding the task currently running
+    std::mutex mutex; // Protects only the task handle and queue, not the business execution
+    std::deque<std::function<void()>> jobs; // Owns the callback and its captured data
+    TaskHandle_t task = nullptr; // Cleared under the lock before idle exit
 };
 
 std::array<Worker, 5>& Workers() {
@@ -50,7 +50,7 @@ void RunWorker(void* context) {
         if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(2000)) != 0) continue;
         const auto& workers = Workers();
         auto& app = Application::GetInstance();
-        // 硬件会话仍在使用时保留控制任务，收尾不再依赖重新申请任务栈。
+        // Keep the control task while the hardware session is still in use, so teardown no longer depends on reallocating a task stack.
         if ((&worker == &workers[static_cast<size_t>(Domain::Voice)] && app.IsXiaozhiVoiceActive()) ||
             (&worker == &workers[static_cast<size_t>(Domain::Audio)] && app.GetAudioService().IsStarted())) {
             continue;
@@ -58,7 +58,7 @@ void RunWorker(void* context) {
         {
             std::lock_guard<std::mutex> lock(worker.mutex);
             if (!worker.jobs.empty()) continue;
-            // 队列与句柄一起交还，后续投递只能唤醒有效任务或创建新任务。
+            // Queue and handle are released together; later posts can only wake a valid task or create a new one.
             worker.task = nullptr;
         }
         break;
@@ -80,7 +80,7 @@ bool Application::Schedule(std::function<void()> callback, TaskDomain domain) tr
             worker.jobs.back().swap(callback);
             if (worker.task == nullptr &&
                 xTaskCreate(RunWorker, worker.name, worker.stack_bytes, &worker, 3, &worker.task) != pdPASS) {
-                // 捕获对象可能归还电源或音频占用，移出后在队列锁外析构。
+                // Captured objects may release power or audio claims; destroy them outside the queue lock after moving out.
                 worker.jobs.back().swap(callback);
                 worker.jobs.pop_back();
                 worker.task = nullptr;
@@ -90,7 +90,7 @@ bool Application::Schedule(std::function<void()> callback, TaskDomain domain) tr
             }
         }
     }
-    // 日志后端也可能持锁或访问存储，不在消息队列锁内调用。
+    // The log backend may also hold locks or access storage, so do not call it inside the message queue lock.
     ESP_LOGW(TAG, "%s %s", worker.name, full ? "queue full" : "task allocation failed");
     return false;
 } catch (const std::bad_alloc&) {

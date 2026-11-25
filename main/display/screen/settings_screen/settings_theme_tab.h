@@ -2,7 +2,7 @@
 
 #include "lvgl.h"
 
-/** @brief 构建设置→主题页选项 */
+/** @brief Build Settings -> Theme page options */
 void SettingsThemeTab_Build(lv_obj_t* page);
-/** @brief 重置主题页 UI 指针 */
+/** @brief Reset the Theme page UI pointers */
 void SettingsThemeTab_Reset();

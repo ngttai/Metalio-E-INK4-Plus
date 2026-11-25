@@ -1,5 +1,5 @@
 /**
- * @brief BOOT/电源键分发
+ * @brief BOOT/power key dispatch
  */
 #include "boot_key_handler.h"
 

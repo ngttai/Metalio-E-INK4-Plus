@@ -15,17 +15,17 @@
 
 namespace {
 struct UiMessage {
-    void (*callback)(void*); // 仅由 UI 线程执行
-    void* context; // 接收成功后交给回调释放
-    int64_t queued_us; // 用于定位排队与执行两个阶段
+    void (*callback)(void*); // Executed only by the UI thread
+    void* context; // After a successful receive, the callback frees it
+    int64_t queued_us; // Used to locate the queued and executed phases
 };
 
 struct UiMailboxes {
-    static constexpr size_t kNormalDepth = 80; // 普通结果和进度消息
-    static constexpr size_t kUrgentDepth = 16; // 导航、待机等优先消息
-    StaticQueue_t normal_storage{}, urgent_storage{}; // 静态队列控制块
-    uint8_t normal_buffer[kNormalDepth * sizeof(UiMessage)]{}; // 有界普通消息缓冲
-    uint8_t urgent_buffer[kUrgentDepth * sizeof(UiMessage)]{}; // 独立优先缓冲
+    static constexpr size_t kNormalDepth = 80; // Ordinary result and progress messages
+    static constexpr size_t kUrgentDepth = 16; // Priority messages such as navigation and standby
+    StaticQueue_t normal_storage{}, urgent_storage{}; // Static queue control block
+    uint8_t normal_buffer[kNormalDepth * sizeof(UiMessage)]{}; // Bounded normal message buffer
+    uint8_t urgent_buffer[kUrgentDepth * sizeof(UiMessage)]{}; // Separate priority buffer
     QueueHandle_t normal = xQueueCreateStatic(kNormalDepth, sizeof(UiMessage), normal_buffer, &normal_storage);
     QueueHandle_t urgent = xQueueCreateStatic(kUrgentDepth, sizeof(UiMessage), urgent_buffer, &urgent_storage);
 };
@@ -36,7 +36,7 @@ UiMailboxes& Mailboxes() {
 }
 }
 
-/** S31 走 LvAdapterEpdiy，不用 esp_lv_adapter */
+/** S31 uses LvAdapterEpdiy, not esp_lv_adapter */
 static bool ScreenAdapterReady() {
     auto* d = LvAdapterEpdiy::Instance();
     return d != nullptr && d->IsReady();
@@ -59,7 +59,7 @@ void ScreenLoadReplace(lv_obj_t* new_scr) {
     if (old_scr != nullptr && old_scr != new_scr) {
         lv_obj_delete_async(old_scr);
     }
-    // 清掉跨页残留的 press/gesture，避免新页首击被当成旧拖拽吞掉
+    // Clear press/gesture left over from the previous page so the first tap on the new page is not swallowed as an old drag
     for (lv_indev_t* indev = lv_indev_get_next(nullptr); indev != nullptr;
          indev = lv_indev_get_next(indev)) {
         if (lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER) {
@@ -70,7 +70,7 @@ void ScreenLoadReplace(lv_obj_t* new_scr) {
 
 void ScreenRequestHome() {
     EpdCancelPageTurn();
-    // 导航优先进入 UI 队列，避免普通结果和重绘消息延迟主页操作。
+    // Navigation enters the UI queue with priority so ordinary results and redraw messages do not delay home actions.
     if (!ScreenLvAsyncUrgent(ScreenCommon_GoHomeAsync)) {
         ScreenLvAsync(ScreenCommon_GoHomeAsync);
     }
@@ -125,7 +125,7 @@ void ScreenLvAsyncDrain() {
                 last_log = finished; suppressed = 0;
             } else ++suppressed;
         }
-        // 单个回调可能绘制整页；本轮完成后交还输入采样与刷新。
+        // A single callback may draw a whole page; after this round, hand back input sampling and refresh.
         if (esp_timer_get_time() - begin >= 5000) break;
     }
 }
@@ -144,7 +144,7 @@ void ScreenPaintCoalesceAsync(void* user_data) {
     if (want == c->done.load(std::memory_order_acquire)) {
         return;
     }
-    // 重建统一等待物理更新结束；尚未起波的待提交帧不阻止合并最新目标。
+    // Rebuilds always wait for the physical update to finish; pending frames whose waveform has not started do not block merging into the latest target.
     if (!EpdTryBeginUiRender()) {
         ScreenPaintCoalesceArmDefer(c, 20000);
         return;
@@ -152,7 +152,7 @@ void ScreenPaintCoalesceAsync(void* user_data) {
     struct UiGuard {
         ~UiGuard() { EpdEndUiRender(); }
     } guard;
-    // 每次只画一帧；落后则立刻再排队（不再防抖），让 LVGL/墨水有机会 flush
+    // Draw only one frame at a time; if behind, requeue immediately (no more debounce) so LVGL/ink gets a chance to flush
     c->paint();
     c->done.store(want, std::memory_order_release);
     if (c->seq.load(std::memory_order_acquire) != c->done.load(std::memory_order_acquire)) {
@@ -168,10 +168,10 @@ void ScreenPaintCoalesceEnqueue(ScreenPaintCoalesce* c) {
     if (!c->queued.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
         return;
     }
-    // 重绘直接进入 UI 队列，与网络和语音任务独立。
+    // Redraws go directly into the UI queue, independent of network and voice tasks.
     if (ScreenLvAsync(ScreenPaintCoalesceAsync, c)) return;
     c->queued.store(false, std::memory_order_release);
-    // 不阻塞触摸或定时器任务；队列满时保留序号并稍后重试。
+    // Do not block the touch or timer task; when the queue is full keep the sequence number and retry later.
     if (ScreenAdapterReady() && ScreenPaintCoalesceEnsureTimer(c)) {
         auto* timer = static_cast<esp_timer_handle_t>(c->defer_timer.load());
         esp_timer_stop(timer);
@@ -224,14 +224,14 @@ void ScreenPaintCoalesceRequest(ScreenPaintCoalesce* c) {
     }
     c->seq.fetch_add(1, std::memory_order_acq_rel);
 
-    // 屏内连点：边沿还在队列 / 下一拍已按下 → 只记序号，让 LVGL 继续交 CLICKED
-    // （固定短窗就开画会堵 indev，连点又变一页一刷）
+    // Rapid taps on screen: edge still queued / next tap already pressed -> only record the sequence number and let LVGL keep delivering CLICKED
+    // (starting to draw after a fixed short window blocks indev, and rapid taps would again refresh once per page)
     if (TouchUiHasPendingEdges() || TouchUiFingerIsDown()) {
         ScreenPaintCoalesceArmDefer(c, kPaintCoalescePendingFallbackUs);
         return;
     }
 
-    // 触摸空闲（含刚交完最后一拍）：立刻排队画最终页；盖板键连点靠 seq 合并
+    // Touch idle (including right after delivering the last tap): queue the final page draw immediately; rapid cover-key presses merge via seq
     if (c->defer_timer != nullptr) {
         esp_timer_stop(static_cast<esp_timer_handle_t>(c->defer_timer.load()));
     }
@@ -247,7 +247,7 @@ void ScreenPaintCoalesceRequestDebounced(ScreenPaintCoalesce* c, uint64_t delay_
     if (wait == 0) {
         wait = kPaintCoalescePendingFallbackUs;
     }
-    // 边沿未交完时至少撑过兜底窗，避免中途开画堵 indev
+    // While edges are not fully delivered, hold at least until the fallback window, to avoid drawing midway and blocking indev
     if ((TouchUiHasPendingEdges() || TouchUiFingerIsDown()) &&
         wait < kPaintCoalescePendingFallbackUs) {
         wait = kPaintCoalescePendingFallbackUs;

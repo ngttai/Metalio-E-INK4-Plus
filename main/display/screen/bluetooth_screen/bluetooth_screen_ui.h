@@ -2,45 +2,45 @@
 
 #include "bluetooth_screen_priv.h"
 
-/** @brief LV 异步：模式 3 设置完成 */
+/** @brief LV async: mode 3 set done */
 void Bluetooth_async_on_mode3_set(void* user_data);
-/** @brief 投递清空设备列表 */
+/** @brief Post clearing the device list */
 void Bluetooth_post_clear_list();
-/** @brief 点击通话模式 */
+/** @brief Call mode clicked */
 void Bluetooth_on_call_mode_clicked(lv_event_t* e);
-/** @brief LV 异步：模式 1 设置完成 */
+/** @brief LV async: mode 1 set done */
 void Bluetooth_async_on_mode1_set(void* user_data);
-/** @brief 显示模式 2 设备管理入口，隐藏时收起管理页 */
+/** @brief Show the mode 2 device management entry; when hidden, close the management page */
 void Bluetooth_show_mode2_panel(bool show);
-/** @brief 刷新模式按钮选中态 */
+/** @brief Refresh the mode button selected state */
 void Bluetooth_refresh_mode_buttons();
-/** @brief 投递状态栏文案 */
+/** @brief Post status bar text */
 void Bluetooth_post_status(const char* text);
-/** @brief 点击复位蓝牙模块 */
+/** @brief Reset Bluetooth module clicked */
 void Bluetooth_on_reset_bt_clicked(lv_event_t* e);
-/** @brief 向列表追加设备 */
+/** @brief Append a device to the list */
 void Bluetooth_add_device_to_list(const char* address, const char* name);
-/** @brief LV 异步：模式 2 设置完成 */
+/** @brief LV async: mode 2 set done */
 void Bluetooth_async_on_mode2_set(void* user_data);
-/** @brief 蓝牙复位后台任务 */
+/** @brief Bluetooth reset background task */
 void Bluetooth_bt_reset_task(void* param);
-/** @brief 去掉容器多余样式 */
+/** @brief Remove extra container styles */
 void Bluetooth_strip_container(lv_obj_t* obj);
-/** @brief 更新状态标签文案 */
+/** @brief Update the status label text */
 void Bluetooth_update_status_label(const char* text);
-/** @brief LV 异步：更新状态标签 */
+/** @brief LV async: update the status label */
 void Bluetooth_async_update_status(void* user_data);
-/** @brief 点击扫描 */
+/** @brief Scan clicked */
 void Bluetooth_on_scan_clicked(lv_event_t* e);
-/** @brief 取蓝牙页 UI 状态 */
+/** @brief Get the Bluetooth page UI state */
 BluetoothUiState& Bluetooth_State();
-/** @brief 点击音乐模式 */
+/** @brief Music mode clicked */
 void Bluetooth_on_music_mode_clicked(lv_event_t* e);
-/** @brief LV 异步：清空列表 */
+/** @brief LV async: clear the list */
 void Bluetooth_async_clear_list(void* user_data);
-/** @brief 点击模式按钮 */
+/** @brief Mode button clicked */
 void Bluetooth_on_mode_btn_clicked(lv_event_t* e);
-/** @brief 清空设备列表 UI */
+/** @brief Clear the device list UI */
 void Bluetooth_clear_device_list_ui();
-/** @brief LV 异步：追加设备项 */
+/** @brief LV async: append a device item */
 void Bluetooth_async_add_device_item(void* user_data);

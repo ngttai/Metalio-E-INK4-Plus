@@ -1,6 +1,6 @@
 /**
  * @file metalio_epd.c
- * @brief Metalio-E-Ink4-Plus 并行墨水屏门面（EPDiy）
+ * @brief Metalio-E-Ink4-Plus parallel e-paper facade (EPDiy)
  */
 
 #include "metalio_epd.h"
@@ -20,7 +20,7 @@ static bool s_ready = false;
 
 bool MetalioEpd_Init(void) {
 #if !EPD_VERBOSE_LOG
-    // 刷屏路径默认静默；改 config.h 里 EPD_VERBOSE_LOG=1 再开
+    // Refresh path is silent by default; set EPD_VERBOSE_LOG=1 in config.h to enable
     esp_log_level_set("epdiy", ESP_LOG_WARN);
     esp_log_level_set("epd_path", ESP_LOG_WARN);
     esp_log_level_set("epd_lcd", ESP_LOG_WARN);
@@ -36,9 +36,9 @@ bool MetalioEpd_Init(void) {
 
     epd_init(&epd_board_metalio_eink4_plus, &E0470A14_AF, EPD_LUT_1K);
     epd_set_vcom(EPD_VCOM_MV);
-    // 与 ebook 一致：原生横屏 + 业务侧 logical_to_physical，勿用 INVERTED_PORTRAIT
+    // Same as ebook: native landscape + app-side logical_to_physical, do not use INVERTED_PORTRAIT
     epd_set_rotation(EPD_ROT_LANDSCAPE);
-    // 默认均衡完整 GC/GL；设置→屏幕可切换快速裁剪波形，DU 保持完整。
+    // Default is balanced full GC/GL; Settings → Screen can switch to fast trimmed waveforms, DU stays full.
     my_waveform_init();
     s_hl = epd_hl_init(&MY_WAVEFORM);
 
@@ -59,7 +59,7 @@ bool MetalioEpd_Init(void) {
     ESP_LOGI(TAG,
              "path: rotation=LANDSCAPE waveform=MY_WAVEFORM modes=%d hl.front=%p VE_pack=REV",
              MY_WAVEFORM.num_modes, (void*)s_hl.front_fb);
-    // TPS 就绪标志在 poweron 序列里置位；勿在上电前读 tps_ok
+    // TPS ready flag is set in the poweron sequence; do not read tps_ok before power-up
     epd_poweron();
     s_ready = epd_board_metalio_eink4_plus_tps_ok();
     if (!s_ready) {

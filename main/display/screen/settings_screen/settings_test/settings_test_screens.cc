@@ -1,6 +1,6 @@
 /**
  * @file settings_test_screens.cc
- * @brief S31 测试子页：自动 / 老化（触摸、电池见独立文件；4G 双卡测试）
+ * @brief S31 test subpages: auto / aging (touch and battery in separate files; 4G dual-SIM test)
  */
 
 #include <algorithm>
@@ -109,7 +109,7 @@ static void UpdateAutoTestRowHeight(lv_obj_t* row) {
     const int border_height = ((sides & LV_BORDER_SIDE_TOP) ? border : 0) +
                               ((sides & LV_BORDER_SIDE_BOTTOM) ? border : 0);
     const int height = std::max<int>(UiSy(44), content_height + padding + border_height);
-    // 显式行高使 flex 的交叉方向居中生效，长文本仍按实际高度扩展。
+    // An explicit row height makes flex cross-axis centering work; long text still expands to its actual height.
     if (lv_obj_get_style_height(row, LV_PART_MAIN) != height) {
         lv_obj_set_height(row, height);
     }
@@ -169,8 +169,8 @@ static lv_obj_t* AddStatusRow(lv_obj_t* parent, const char* name, const char* va
 
 static constexpr const char* kAutoScreenId = "settings_test_auto";
 static lv_obj_t* s_auto_scr = nullptr;
-static int s_light_step = 0; // 下次点击依次选择冷暖、冷、暖、关闭
-static bool s_light_changed = false; // 测试结束时恢复进入测试前的前光状态
+static int s_light_step = 0; // The next tap selects cool+warm, cool, warm, off in turn
+static bool s_light_changed = false; // Restore the frontlight state from before the test when the test ends
 static FrontlightCct s_saved_cct = FrontlightCct::kOff;
 static uint8_t s_saved_brightness = 0;
 static uint8_t s_saved_warmth = 50;
@@ -185,8 +185,8 @@ static bool s_bt_query_done = false;
 static int64_t s_bt_query_deadline = 0;
 
 struct SettingsTestCapacityResult {
-    uint32_t generation; // 所属自动测试会话
-    char text[128]; // SD 状态及容量
+    uint32_t generation; // Owning auto test session
+    char text[128]; // SD state and capacity
 };
 
 static void ApplySdCapacity(void* arg) {
@@ -249,7 +249,7 @@ static void RefreshBluetoothVersion() {
         s_bt_query_done = true;
         return;
     }
-    // 版本查询只依赖 UART 供电/初始化，不要求 MODE1 已就绪（开机跳过 P14 时 mode 可能失败）
+    // Version query depends only on UART power/init, not on MODE1 being ready (mode may fail when P14 is skipped at boot)
     if (!s_bt_query_sent) {
         const esp_err_t err = MetalioAudio_QueryVersion();
         if (err == ESP_OK) {

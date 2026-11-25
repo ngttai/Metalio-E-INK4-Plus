@@ -135,7 +135,7 @@ constexpr uint32_t kRadioMemoryCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
 
 std::atomic<uint32_t> s_radio_gen{0};
 std::atomic<int> s_radio_mode{kRadioClosed};
-bool s_radio_stop_pending = false; // 受工作锁保护，快速重进也必须先完成旧服务清理
+bool s_radio_stop_pending = false; // Protected by work lock; fast re-entry must also finish cleaning up the old service first
 TaskHandle_t s_radio_task = nullptr;
 std::mutex s_radio_work_mu;
 StaticSemaphore_t s_radio_ui_storage;
@@ -297,7 +297,7 @@ void RadioTask(void* /*arg*/) {
             PostRadioResult(gen, mode, true, nullptr, nullptr);
         } else if (mode == kCloudModeApp) {
             if (!stop_pending) ApTransferStop(true);
-            // 云同步复用 NetPrepTask 的通用联网流程，不依赖 STA 状态。
+            // Cloud sync reuses NetPrepTask's generic network flow and does not depend on STA state.
             PostRadioResult(gen, mode, true, nullptr, nullptr);
         } else if (mode == kCloudModeUsb && !stop_pending) {
             ApTransferStop(false);
@@ -312,7 +312,7 @@ void RadioTask(void* /*arg*/) {
             vTaskDeleteWithCaps(nullptr);
             return;
         }
-        // 页面拥有任务期间保留通知等待，退出无需再分配清理任务。
+        // Keep notification wait while the page owns the task; no cleanup task needs allocating on exit.
         while (s_radio_gen.load() == gen) {
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         }
@@ -360,7 +360,7 @@ void ParkApForStandby() {
     if (st.chrome.screen == nullptr || st.data.mode != kCloudModeAp) {
         return;
     }
-    // 待机先阻止旧启动继续接收请求，关闭和任务回收仍由射频任务完成。
+    // Standby first stops the old start from accepting requests; close and task reclaim are still done by the radio task.
     KickRadio(kRadioStandby);
 }
 
@@ -432,7 +432,7 @@ void OnTabClicked(lv_event_t* e) {
         return;
     }
     auto& st = Cloud_State();
-    // Tab 仅本地筛选；下载进度页打开时不可切
+    // Tab only filters locally; cannot switch while the download progress page is open
     if (st.xfer.dl_page_open || st.preview.open || st.dialogs.dialog_mask != nullptr ||
         st.dialogs.action_mask != nullptr) {
         return;
@@ -510,7 +510,7 @@ void OnSyncClicked(lv_event_t* e) {
 
 void BuildCloudMainChrome(lv_obj_t* scr, lv_coord_t status_height) {
     auto& st = Cloud_State();
-    // 为贴底页码留出 kFooterOutsideH，列表区可多挤一行
+    // Leave kFooterOutsideH for the bottom page number so the list area fits one more row
     const lv_coord_t body_h = LV_VER_RES - status_height - kFooterOutsideH;
 
     lv_obj_t* body = lv_obj_create(scr);
@@ -594,7 +594,7 @@ void BuildCloudMainChrome(lv_obj_t* scr, lv_coord_t status_height) {
     lv_obj_clear_flag(st.chrome.status_lbl, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(st.chrome.status_lbl, LV_OBJ_FLAG_HIDDEN);
 
-    // 传输内容共用细外框；App 列表的页码贴底放在框外
+    // Transfer content shares a thin outer frame; App list page number sits at the bottom outside the frame
     lv_obj_t* list_frame = lv_obj_create(body);
     st.chrome.list_frame = list_frame;
     lv_obj_remove_style_all(list_frame);
@@ -674,7 +674,7 @@ void BuildCloudMainChrome(lv_obj_t* scr, lv_coord_t status_height) {
     lv_obj_clear_flag(footer, LV_OBJ_FLAG_CLICKABLE);
     st.chrome.footer = footer;
 
-    // 分割线 + 居中「刷新」下划线（多选时隐藏，换 multi_bar）
+    // Divider + centered underlined "Refresh" (hidden in multi-select, replaced by multi_bar)
     st.chrome.sync_btn = lv_obj_create(footer);
     lv_obj_remove_style_all(st.chrome.sync_btn);
     lv_obj_set_width(st.chrome.sync_btn, lv_pct(100));
@@ -719,7 +719,7 @@ void BuildCloudMainChrome(lv_obj_t* scr, lv_coord_t status_height) {
     lv_obj_clear_flag(st.chrome.multi_bar, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(st.chrome.multi_bar, LV_OBJ_FLAG_HIDDEN);
 
-    // 与「刷新」同款：下划线文字；多项间居中「·」
+    // Same style as "Refresh": underlined text; centered " . " between items
     auto make_multi_action = [](lv_obj_t* parent, const char* text, lv_event_cb_t cb) {
         lv_obj_t* btn = lv_obj_create(parent);
         lv_obj_remove_style_all(btn);
@@ -772,7 +772,7 @@ void BuildCloudMainChrome(lv_obj_t* scr, lv_coord_t status_height) {
     make_multi_dot(st.chrome.multi_bar);
     make_multi_action(st.chrome.multi_bar, Lang::Strings::CLOUD_SAVE, OnMultiSave);
 
-    // 页码贴底，对齐壁纸页
+    // Page number at the bottom, aligned with the wallpaper page
     st.chrome.page_lbl = lv_label_create(scr);
     lv_label_set_text(st.chrome.page_lbl, "");
     lv_obj_set_width(st.chrome.page_lbl, LV_HOR_RES - kPageLblMargin);
@@ -796,7 +796,7 @@ void BuildCloudMainChrome(lv_obj_t* scr, lv_coord_t status_height) {
     lv_obj_add_flag(st.chrome.radio_status_lbl, LV_OBJ_FLAG_HIDDEN);
     Cloud_DisableScroll(st.chrome.radio_status_lbl);
 
-    // 本地传输面板共用列表外框
+    // List outer frame shared by local transfer panels
     lv_obj_t* ap_panel = lv_obj_create(list_frame);
     st.chrome.ap_panel = ap_panel;
     lv_obj_remove_style_all(ap_panel);
@@ -880,13 +880,13 @@ void BuildCloudMainChrome(lv_obj_t* scr, lv_coord_t status_height) {
     Cloud_DisableScroll(usb_panel);
     lv_obj_add_flag(usb_panel, LV_OBJ_FLAG_HIDDEN);
 
-    // 固定 6 条/页（Tab+标题后列表区刚好可排下）
+    // Fixed 6 items/page (fits exactly in the list area after Tab + title)
     st.data.page_size = 6;
 }
 
 void BuildWallpaperPreviewChrome(lv_obj_t* scr, lv_coord_t status_height) {
     auto& st = Cloud_State();
-    // 预览：图框 → 双行文件名 → 类型/大小胶囊 → 保存（对齐壁纸设置页）
+    // Preview: image frame -> two-line file name -> type/size pill -> save (matches wallpaper settings page)
     lv_obj_t* preview_body = lv_obj_create(scr);
     lv_obj_remove_style_all(preview_body);
     lv_obj_set_size(preview_body, LV_HOR_RES, LV_VER_RES - status_height);
@@ -941,7 +941,7 @@ void BuildWallpaperPreviewChrome(lv_obj_t* scr, lv_coord_t status_height) {
     lv_obj_set_style_text_color(preview_title, lv_color_black(), 0);
     lv_obj_set_style_text_align(preview_title, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_all(preview_title, 0, 0);
-    // 文案已按像素拆成最多两行；CLIP 避免再走 LVGL 整词换行
+    // Text already split into at most two lines by pixels; CLIP avoids LVGL word wrapping again
     lv_label_set_long_mode(preview_title, LV_LABEL_LONG_CLIP);
     lv_label_set_text(preview_title, "");
     st.preview.title = preview_title;

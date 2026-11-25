@@ -1,5 +1,5 @@
 /**
- * @brief EPDiy + LVGL9 真刷：产品首页 / 百问钩子
+ * @brief EPDiy + LVGL9 real refresh: product home page / Baiwen hooks
  */
 #pragma once
 
@@ -12,49 +12,49 @@
 struct EpdStatusBar;
 
 /**
- * @brief EPDiy + LVGL9：默认 I1，内容按需 L8 灰度渲染；转发百问 SetChatMessage / 状态栏
+ * @brief EPDiy + LVGL9: default I1, content rendered in L8 grayscale on demand; forwards Baiwen SetChatMessage / status bar
  */
 class LvAdapterEpdiy : public Display {
 public:
-    /** @brief 当前适配器单例（Board Display 即本类） */
+    /** @brief Current adapter singleton (Board Display is this class) */
     static LvAdapterEpdiy* Instance();
 
-    /** @brief LVGL 已初始化并可刷屏 / lv_async */
+    /** @brief LVGL initialized and can refresh / lv_async */
     bool IsReady() const {
         return lvgl_ready_;
     }
 
-    /** @brief 抢 LVGL 递归锁（供 ScreenLvAsync 等非 DisplayLockGuard 路径） */
+    /** @brief Acquire the LVGL recursive lock (for non-DisplayLockGuard paths such as ScreenLvAsync) */
     bool LockUi(int timeout_ms) {
         return Lock(timeout_ms);
     }
 
-    /** @brief 释放 LVGL 递归锁 */
+    /** @brief Release the LVGL recursive lock */
     void UnlockUi() {
         Unlock();
     }
 
-    /** @brief 初始化 LVGL、挂载资源/字库并加载首页 */
+    /** @brief Initialize LVGL, mount resources/fonts and load the home page */
     bool Init();
 
-    /** @brief 轮询 LVGL 定时器与 BOOT 键 */
+    /** @brief Poll LVGL timers and the BOOT key */
     void Tick();
 
-    /** @brief 标记系统准备完成 */
+    /** @brief Mark system ready */
     void SetSystemReady();
 
-    /** @brief 强制 GC16 全刷当前帧 */
+    /** @brief Force a GC16 full refresh of the current frame */
     void FullRefresh();
 
-    /** @brief 流式刷新期间抑制周期性 GC16（仅 DU） */
+    /** @brief Suppress periodic GC16 during streaming refresh (DU only) */
     void SetStreamPaintMode(bool on);
 
-    /** @brief 状态栏标题前缀（如百问会话名）；空则清除 */
+    /** @brief Status bar title prefix (e.g. Baiwen session name); empty clears it */
     void SetStatusTitlePrefix(const char* prefix);
 
     /**
-     * @brief 从 resources mmap 取资源指针
-     * @return true 找到
+     * @brief Get a resource pointer from the resources mmap
+     * @return true if found
      */
     bool TryGetResource(const char* name, const uint8_t** mem, size_t* size) const;
 
@@ -62,23 +62,23 @@ public:
     void ShowNotification(const char* notification, int duration_ms = 3000) override;
 
     /**
-     * @brief 显示低电关机顶部提示，等待物理刷新并保留三秒；失败返回 false
-     * @param low_voltage true 显示低电压提示，false 显示电量耗尽提示
+     * @brief Show the low-battery shutdown top hint, wait for physical refresh and keep it for three seconds; returns false on failure
+     * @param low_voltage true shows the low-voltage hint, false shows the battery-depleted hint
      */
     bool ShowLowBatteryShutdownNotice(bool low_voltage);
     void SetChatMessage(const char* role, const char* content) override;
     void SetEmotion(const char* emotion) override;
     void UpdateStatusBar(bool update_all = false) override;
 
-    /** @brief 绑定当前页状态栏控件 */
+    /** @brief Bind the current page status bar widgets */
     void BindStatusBar(lv_obj_t* status_label, lv_obj_t* notification_label,
                        lv_obj_t* network_label, lv_obj_t* battery_label,
                        lv_obj_t* battery_pct_label, lv_obj_t* mute_label);
-    /** @brief 获取当前绑定的状态栏标签，供临时面板关闭时恢复绑定 */
+    /** @brief Get the currently bound status bar label, for restoring the binding when a temporary panel closes */
     EpdStatusBar GetBoundStatusBar() const;
 
     /**
-     * @brief 兼容 397 BindStatusWidgets 参数序
+     * @brief Compatible with the 397 BindStatusWidgets parameter order
      * @note network, mute, battery, status, notification, low_battery_popup[, battery_pct]
      */
     void BindStatusWidgets(lv_obj_t* network, lv_obj_t* mute, lv_obj_t* battery, lv_obj_t* status,
@@ -87,51 +87,51 @@ public:
         BindStatusBar(status, notification, network, battery, battery_pct, mute);
     }
 
-    /** @brief 下一帧强制 GC16（仅打标，不同步 lv_refr_now，避免阅读首帧嵌套全刷打满 CPU） */
+    /** @brief Force GC16 on the next frame (flag only, no synchronous lv_refr_now, to avoid nested full refresh on the first reading frame saturating CPU) */
     void RequestFullOnNextCommit();
 
-    /** @brief 下一帧强制 GC16 全刷（对齐 397 RequestNextFullRefresh） */
+    /** @brief Force GC16 full refresh on the next frame (matches 397 RequestNextFullRefresh) */
     void RequestNextFullRefresh() {
         RequestFullOnNextCommit();
         FullRefresh();
     }
 
-    /** @brief 进待机：只攒 FB 不上墨，随后 Park 全刷清理并推白显示画面。 */
+    /** @brief Enter standby: only accumulate FB without inking, then Park does a full-refresh clean and push-white to show the screen. */
     void BeginStandbyEnterPaint();
 
-    /** @brief 按配置保存叠图底图；在待机页面改变方向和内容之前调用。 */
+    /** @brief Save the overlay base image per config; call before the standby page changes orientation and content. */
     void PrepareWallpaperOverlay();
 
-    /** @brief 待机定格：冻结 LVGL 绘制及 flush，先全刷白屏再推白上屏，成功返回 true。 */
+    /** @brief Standby freeze: freeze LVGL drawing and flush, full refresh to white then push-white to screen; returns true on success. */
     bool ParkEpdForStandby();
 
-    /** @brief 退出待机：解冻；下一帧先全刷白屏，再推白恢复界面。 */
+    /** @brief Exit standby: unfreeze; the next frame does a full refresh to white first, then push-white to restore the UI. */
     void WakeEpdFromStandby();
 
-    /** @brief 下一帧实际落墨后再恢复前光（配合退出待机） */
+    /** @brief Restore the front light after the next frame is actually inked (used with standby exit) */
     void RequestRestoreFrontlightAfterCommit();
 
-    /** @brief 待机期间暂停 touch_feed（对齐 397，避免刷屏误报触摸） */
+    /** @brief Pause touch_feed during standby (matches 397, avoids false touches from refresh) */
     void PauseStandbyBackgroundWork();
 
-    /** @brief 退出待机恢复 touch_feed */
+    /** @brief Resume touch_feed on standby exit */
     void ResumeStandbyBackgroundWork();
 
     /**
-     * @brief 显示关机叠图或全屏壁纸，完成物理刷新后冻结提交
-     * @return 画面刷新成功返回 true，失败时调用方不得断电
-     * @note 可在非 LVGL 任务调用（持内部锁）
-     * @note 叠图失败时保留原界面；全屏模式按 NVS、内置图、默认图、关机文案依次回退
+     * @brief Show the shutdown overlay or full-screen wallpaper, freeze submits after the physical refresh completes
+     * @return true if the screen refresh succeeded; on failure the caller must not cut power
+     * @note Can be called from non-LVGL tasks (holds internal lock)
+     * @note On overlay failure keep the original UI; full-screen mode falls back through NVS, built-in image, default image, shutdown text in order
      */
     bool ShowPoweredOffScreen();
 
-    /** @brief 关机前 Deep Sleep（S31：刷图后由 PWR_KEY 硬断，暂无独立 deep sleep） */
+    /** @brief Deep Sleep before shutdown (S31: hard cut via PWR_KEY after drawing, no separate deep sleep yet) */
     void SleepEpdForPowerOff() {}
 
-    /** @brief 触摸复位后踢 indev（S31 无 esp_lv_adapter 路径） */
+    /** @brief Kick the indev after touch reset (S31 has no esp_lv_adapter path) */
     void KickTouchInput() {}
 
-    /** @brief 冻结或恢复 LVGL 绘制及 LVGL→EPD flush */
+    /** @brief Freeze or resume LVGL drawing and LVGL->EPD flush */
     void FreezeFlush(bool on);
 
 protected:
@@ -139,14 +139,14 @@ protected:
     void Unlock() override;
 
 private:
-    std::atomic<bool> system_ready_pending_{false}; // 板级就绪通知，由 Tick 完成启动收尾
-    bool powering_off_ = false; // UI 锁保护：关机保存期间停止接受新输入
-    bool aging_resume_pending_ = false; // 优先恢复尚未结束的老化测试
-    bool boot_resume_pending_ = false; // SD 就绪后替换启动占位屏
+    std::atomic<bool> system_ready_pending_{false}; // Board ready notification; Tick completes the startup wrap-up
+    bool powering_off_ = false; // UI lock protection: stop accepting new input during shutdown save
+    bool aging_resume_pending_ = false; // Prefer resuming an unfinished burn-in test
+    bool boot_resume_pending_ = false; // Replace the boot placeholder screen once SD is ready
 
-    /** @brief 写 status 文案（含前缀）并缓存，供通知结束后恢复 */
+    /** @brief Write status text (with prefix) and cache it, for restoring after a notification ends */
     void ApplyStatusTextLocked(const char* status);
-    /** @brief 换页重绑后立刻灌缓存（电量%/图标/静音/时钟），避免先空再刷 */
+    /** @brief Fill from cache right after rebinding on page switch (battery%/icon/mute/clock), avoiding empty-then-refresh */
     void RestoreStatusWidgetsLocked();
 
     bool lvgl_ready_ = false;
@@ -158,7 +158,7 @@ private:
     lv_obj_t* mute_label_ = nullptr;
     char status_title_prefix_[32] = {};
     char status_body_cache_[64] = {};
-    char battery_pct_cache_[8] = {}; // 如「100%」；与 397 一致跨页保留
+    char battery_pct_cache_[8] = {}; // E.g. "100%"; persists across pages, same as 397
     int battery_level_cache_ = -1;
     const char* battery_icon_ = nullptr;
     const char* network_icon_ = nullptr;

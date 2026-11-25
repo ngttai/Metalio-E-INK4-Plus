@@ -50,13 +50,13 @@ constexpr uint8_t kImgGray = 4;
 constexpr uint8_t kCtrlPara = 0x1E;
 
 constexpr size_t kMaxChapters = 4096;
-constexpr size_t kMaxChunk = 49152;  // 正文块 raw 硬上限；对齐 480×720 A2I1 ImagePayload
-constexpr size_t kMaxCoverPayload = 2 * 1024 * 1024;  // 独立封面；允许 JPEG/PNG，解压后进 PSRAM
+constexpr size_t kMaxChunk = 49152;  // Hard limit on body block raw size; aligned with 480x720 A2I1 ImagePayload
+constexpr size_t kMaxCoverPayload = 2 * 1024 * 1024;  // Standalone cover; JPEG/PNG allowed, decompressed into PSRAM
 constexpr size_t kMaxTitle = 256;
-constexpr size_t kMaxCompSize = kMaxChunk;  // comp_size 硬上限，防坏文件大分配
+constexpr size_t kMaxCompSize = kMaxChunk;  // Hard limit on comp_size, preventing large allocations from bad files
 constexpr size_t kMaxMetaStr = 1024;
 constexpr const char* kImgHrefPrefix = "ebook:blk:";
-constexpr uint16_t kFlagPageImages = 0x0010;  // Header flags bit4：整页转图全屏阅读
+constexpr uint16_t kFlagPageImages = 0x0010;  // Header flags bit4: whole-page image full-screen reading
 
 uint16_t RdU16(const uint8_t* p) {
     return static_cast<uint16_t>(p[0] | (static_cast<uint16_t>(p[1]) << 8));
@@ -87,8 +87,8 @@ bool ReadU16Str(FILE* fp, std::string& out, size_t max_len = kMaxMetaStr) {
     return ReadExact(fp, out.data(), n);
 }
 
-// 从 Metadata.extra JSON 取 book_id（约定键）；非完整 JSON 解析，避免依赖。
-// 仅接受 [0-9A-Za-z_-]，最长 64；缺失/非法 → 空串。
+// Get book_id from Metadata.extra JSON (agreed key); not a full JSON parse, to avoid dependencies.
+// Only [0-9A-Za-z_-] accepted, max 64; missing/invalid -> empty string.
 std::string ExtractBookIdFromExtra(const std::string& extra) {
     constexpr size_t kMaxBookId = 64;
     const char* key = "\"book_id\"";
@@ -582,7 +582,7 @@ bool EbookDocument::ImagePayloadToBytes(const uint8_t* raw, size_t raw_len,
         return true;
     }
     if (fmt == kImgGray) {
-        // 简易包装：魔数 "EBGR" + w/h/stride + 像素，供 image_util 识别
+        // Simple wrapper: magic "EBGR" + w/h/stride + pixels, recognized by image_util
         out.resize(8 + data_len);
         out[0] = 'E';
         out[1] = 'B';
@@ -670,7 +670,7 @@ bool EbookDocument::ChapterLikelyHasContent(int chapter_index) const {
     }
     const ChapterRec& c = chapters_[static_cast<size_t>(chapter_index)];
     if ((c.flags & 0x01) != 0) {
-        return true;  // 索引标记含图
+        return true;  // Index marks that it contains images
     }
     if (c.uncompressed_total == 0) {
         return false;
@@ -746,7 +746,7 @@ bool EbookDocument::LoadCoverBytes(std::vector<uint8_t>& out) {
     if (!IsOpen() || cover_offset_ == 0 || cover_size_ == 0) {
         return false;
     }
-    // 封面不走翻页解压缓冲：独立预算，避免与 chunk_max 混淆
+    // Cover does not use the page-turn decompression buffer: separate budget, to avoid confusion with chunk_max
     if (cover_size_ < kImagePayloadHeader || cover_size_ > kMaxCoverPayload) {
         ESP_LOGW(TAG, "cover size out of range %u (max %u)", static_cast<unsigned>(cover_size_),
                  static_cast<unsigned>(kMaxCoverPayload));

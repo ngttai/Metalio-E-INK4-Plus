@@ -41,21 +41,21 @@ UiState& Cloud_State() {
 lv_timer_t* s_status_clear_timer = nullptr;
 static lv_timer_t* s_storage_error_timer = nullptr;
 DownloadGate s_dl_gate{};
-DownloadGate s_sync_gate{};  // 进页/手动拉列表刷新
-int64_t s_last_user_sync_us = 0;  // 上次手动刷新；0=尚未点过
+DownloadGate s_sync_gate{};  // Refresh on page entry / manual list fetch
+int64_t s_last_user_sync_us = 0;  // Last manual refresh; 0 = never clicked
 std::atomic<bool> s_thumb_busy{false};
-std::atomic<bool> s_thumb_abort{false};  // 下载开始时置位，封面 Read 循环退出
-std::atomic<bool> s_dl_owns_http{false};  // 下载/批量独占 HTTP，禁止旁路 CreateHttp
-std::atomic<bool> s_cloud_fetch_alive{false};  // 拉取任务仍在（含已 Invalidate 的僵尸）
+std::atomic<bool> s_thumb_abort{false};  // Set when download starts; cover Read loop exits
+std::atomic<bool> s_dl_owns_http{false};  // Download/batch owns HTTP exclusively; bypass CreateHttp is forbidden
+std::atomic<bool> s_cloud_fetch_alive{false};  // Fetch task still alive (including Invalidated zombies)
 TaskHandle_t s_net_prep_task = nullptr;
-std::atomic<uint32_t> s_net_prep_attach_gen{0};  // 页挂接的 op_gen；复用等网时刷新
+std::atomic<uint32_t> s_net_prep_attach_gen{0};  // op_gen attached to the page; refreshed when reusing network wait
 TaskHandle_t s_thumb_task = nullptr;
 std::atomic<bool> s_wallpaper_preview_busy{false};
 TaskHandle_t s_wallpaper_preview_task = nullptr;
 TaskHandle_t s_delete_task = nullptr;
 std::atomic<int64_t> s_dl_prog_last_ui_us{0};
 TaskHandle_t s_dl_task = nullptr;
-QueueHandle_t s_dl_q = nullptr;  // CloudDownloadWork*；nullptr=毒丸退出
+QueueHandle_t s_dl_q = nullptr;  // CloudDownloadWork*; nullptr = poison pill to exit
 ScreenPaintCoalesce s_cloud_paint{};
 ScreenPaintCoalesce s_cloud_check_paint{};
 
@@ -69,7 +69,7 @@ void DetachCloudNetPrep(const char* why) {
              why != nullptr ? why : "?", static_cast<void*>(s_net_prep_task));
 }
 
-// HTTP 取消交给清理任务，LVGL 锁内仅置取消标记。
+// HTTP cancellation is left to the cleanup task; under the LVGL lock only the cancel flag is set.
 void AbortCloudGatesOffLvgl() {
     Application::GetInstance().Schedule([]() {
         s_dl_gate.AbortBoundHttp();
@@ -85,7 +85,7 @@ void InvalidateSession() {
              static_cast<void*>(s_net_prep_task), st.data.waiting_net ? 1 : 0, st.data.loading ? 1 : 0,
              st.xfer.download_busy ? 1 : 0, static_cast<unsigned>(st.xfer.op_generation),
              static_cast<unsigned>(st.xfer.op_generation + 1));
-    // 停传输业务；等网任务可复用（勿杀句柄）
+    // Stop transfer work; network-wait task can be reused (don't kill the handle)
     DetachCloudNetPrep("InvalidateSession");
     NetworkScreen::CloseTransfer();
     CloudRadioAbandon();
@@ -111,7 +111,7 @@ void InvalidateSession() {
     st.xfer.download_key.clear();
     st.xfer.dl_cancel_pending = false;
     st.xfer.dl_cancel_key.clear();
-    // 封面/预览任务靠 epoch 自停并清 busy；勿在此空句柄（否则可叠任务）
+    // Cover/preview tasks stop themselves via epoch and clear busy; don't null the handle here (otherwise tasks may stack)
     st.preview.idx = -1;
     st.preview.open = false;
     st.data.loading = false;
@@ -173,9 +173,9 @@ void RequestStopTransfer(const char* why) {
     ESP_LOGI(TAG, "stop transfer/sync (%s) net_prep_task=%p waiting_net=%d",
              why != nullptr ? why : "?", static_cast<void*>(s_net_prep_task),
              Cloud_State().data.waiting_net ? 1 : 0);
-    // 页业务停干净；底层 EnsureNetworkReady/扫网可继续
+    // Page work fully stopped; underlying EnsureNetworkReady/network scan may continue
     DetachCloudNetPrep(why != nullptr ? why : "stop");
-    // LVGL 锁内只置位；关闭连接由清理任务执行。
+    // Under the LVGL lock only set the flag; the cleanup task closes the connection.
     s_dl_gate.RequestCancel();
     s_sync_gate.RequestCancel();
     AbortCloudGatesOffLvgl();
@@ -230,7 +230,7 @@ bool Cloud_OnVkKey(const char* key) {
         ScreenNavigateBack();
         return true;
     }
-    // 等网/拉列表中仍可翻页看已有数据；离页再 StopTransfer
+    // While waiting for network/fetching the list, pages can still be turned to view existing data; StopTransfer on leaving the page
     if (st.dialogs.dialog_mask != nullptr || st.dialogs.action_mask != nullptr) {
         return true;
     }
@@ -278,7 +278,7 @@ bool Cloud_OnVkKey(const char* key) {
 
 bool CloudPageRepeatStep(int page_delta) {
     auto& st = Cloud_State();
-    // 翻页看已有列表，不依赖 SyncBusy；等网中空列表 PageCount=1 自然不动
+    // Page through the existing list without depending on SyncBusy; while waiting for network an empty list has PageCount=1 so nothing moves
     if (page_delta == 0 || st.preview.open || st.dialogs.dialog_mask != nullptr ||
         st.dialogs.action_mask != nullptr) {
         return false;
@@ -389,7 +389,7 @@ lv_obj_t* CloudScreen::Create() {
     st.data.batch_save_ids.clear();
     st.data.thumbs.clear();
     st.data.cover_cache.clear();
-    // InvalidateSession 已 bump epoch；勿清 busy/句柄，孤儿任务靠 epoch 自停
+    // InvalidateSession already bumped epoch; don't clear busy/handles, orphan tasks stop themselves via epoch
     ++st.data.thumb_epoch;
     st.data.error.clear();
     st.data.status_text[0] = '\0';
@@ -443,7 +443,7 @@ lv_obj_t* CloudScreen::Create() {
     st.preview.raster = nullptr;
     st.preview.idx = -1;
     st.preview.open = false;
-    // 勿清 preview busy：孤儿靠 epoch 自停
+    // Don't clear preview busy: orphans stop themselves via epoch
     ++st.preview.epoch;
     st.dialogs.storage_error_mask = nullptr;
     st.dialogs.dialog_mask = nullptr;
@@ -475,7 +475,7 @@ lv_obj_t* CloudScreen::Create() {
     lv_obj_add_event_cb(scr, Cloud_OnScreenDeleted, LV_EVENT_DELETE, nullptr);
 
     EpdStatusBar status = ScreenCreateStatusBar(scr);
-    // 顶栏保持时钟（勿改成「传输」）
+    // Top bar keeps the clock (don't change to "Transfer")
     if (auto* disp = Board::GetInstance().GetDisplay()) {
         disp->SetIdleStatusMode(IdleStatusMode::kClock);
     }

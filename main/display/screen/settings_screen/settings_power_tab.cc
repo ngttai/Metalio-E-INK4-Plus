@@ -12,15 +12,15 @@ namespace {
 
 constexpr lv_coord_t kCompactOptionH = UiSy(44);
 constexpr lv_coord_t kRowGap = UiSx(8);
-constexpr lv_coord_t kPagePadRow = UiSy(8); // 本页行距略紧于全局 kSettingsOptionGap
+constexpr lv_coord_t kPagePadRow = UiSy(8); // Row spacing on this page is slightly tighter than the global kSettingsOptionGap
 
 struct MhzOption {
-    int mhz; // CPU 频率，单位 MHz
-    const char* title; // 选项显示文本
+    int mhz; // CPU frequency, in MHz
+    const char* title; // Option display text
 };
 
 struct SecOption {
-    int sec; // 时长，单位秒；0 表示永不
+    int sec; // Duration in seconds; 0 means never
 };
 
 constexpr MhzOption kMhzOptions[] = {
@@ -34,7 +34,7 @@ constexpr SecOption kNetGraceOptions[] = {
     {30},
     {60},
     {120},
-    {0}, // 永不因空闲断网
+    {0}, // Never disconnect due to idle
 };
 constexpr int kNetGraceCount = sizeof(kNetGraceOptions) / sizeof(kNetGraceOptions[0]);
 

@@ -2,21 +2,21 @@
 
 #include "lvgl.h"
 
-/** @brief WorkBuddy应用，扫码授权后长按屏幕或BOOT录音，短点左右区域或实体键翻页。 */
+/** @brief WorkBuddy app: after QR authorization, long-press the screen or BOOT to record; short-tap left/right zones or hardware keys to page. */
 class WorkBuddyScreen {
 public:
     /**
-     * @brief 创建整页对话界面并绑定500毫秒长按录音、短点分区翻页与实体按键。
-     * @return 新建的 LVGL 屏幕，由统一页面导航管理生命周期。
+     * @brief Create the full-page conversation UI, binding 500 ms long-press recording, zoned short-tap paging and hardware keys.
+     * @return Newly created LVGL screen; lifetime managed by unified page navigation.
      */
     static lv_obj_t* Create();
 
     /**
-     * @brief 读取倾听波形状态，供显示驱动避免时钟覆盖录音提示。
-     * @return 波形可见时为true；允许跨任务调用。
+     * @brief Read the listening waveform state so the display driver avoids the clock covering the recording hint.
+     * @return true when the waveform is visible; callable across tasks.
      */
     static bool IsPttWaveVisible();
 
-    /** @brief 待机时停止录音和请求，唤醒后恢复页面交互；须在 LVGL 线程调用 */
+    /** @brief Stop recording and requests on standby, resume page interaction after wake; must be called on the LVGL thread */
     static void SetStandby(bool standby);
 };

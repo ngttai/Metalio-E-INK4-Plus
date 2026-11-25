@@ -31,21 +31,21 @@ LV_FONT_DECLARE(font_misans_regular_160_2);
 
 static constexpr const char* TAG = "SettingsTestAging";
 static constexpr const char* kScreenId = "settings_test_aging";
-static constexpr uint32_t kAudioClipMs = 2500; // 工厂音频约 2.25 秒，预留播放完成时间
-static constexpr uint32_t kAudioGapMs = 5000; // 播放完成后等待时间
+static constexpr uint32_t kAudioClipMs = 2500; // Factory audio is about 2.25 seconds; reserve time for playback to finish
+static constexpr uint32_t kAudioGapMs = 5000; // Wait time after playback finishes
 static constexpr uint32_t kAudioReplayAfterMs = kAudioClipMs + kAudioGapMs;
-static constexpr uint32_t kVibeOnMs = 500; // 马达单次震动时间
-static constexpr uint32_t kVibeOffMs = 10000; // 马达相邻震动的间隔
+static constexpr uint32_t kVibeOnMs = 500; // Single motor vibration duration
+static constexpr uint32_t kVibeOffMs = 10000; // Interval between consecutive motor vibrations
 static constexpr lv_coord_t kPad = UiSx(12);
-static constexpr int64_t kRestartIntervalUs = 5LL * 60 * 1000000; // 每轮老化持续五分钟
+static constexpr int64_t kRestartIntervalUs = 5LL * 60 * 1000000; // Each aging round lasts five minutes
 
 static lv_obj_t* s_scr = nullptr;
 static lv_obj_t* s_counter_lbl = nullptr;
-static uint32_t s_counter = 0; // 当前开机周期的音频播放轮次
+static uint32_t s_counter = 0; // Audio playback round in the current boot cycle
 static esp_timer_handle_t s_audio_loop_timer = nullptr;
 static esp_timer_handle_t s_vibe_loop_timer = nullptr;
 
-static std::atomic<bool> s_active{false}; // 页面会话有效，退出保存期间继续驱动取消流程
+static std::atomic<bool> s_active{false}; // Page session valid; keep driving the cancel flow while saving on exit
 static std::atomic<uint32_t> s_session{0};
 static std::atomic<bool> s_play_pending{false};
 static std::atomic<bool> s_vibe_on{false};
@@ -53,12 +53,12 @@ static std::atomic<bool> s_vibe_on{false};
 static bool s_holding_testing_state = false;
 static bool s_holding_standby_inhibit = false;
 static DeviceState s_saved_device_state = kDeviceStateIdle;
-static std::atomic<int32_t> s_restart_count{-1}; // -1 未运行，0 首次运行，正数为已重启次数
-static std::atomic<int32_t> s_saved_restart_count{-1}; // 已成功提交的 NVS 状态
-static std::atomic<bool> s_save_pending{false}; // 存储任务至多一个在途写入
+static std::atomic<int32_t> s_restart_count{-1}; // -1 not running, 0 first run, positive is the number of reboots
+static std::atomic<int32_t> s_saved_restart_count{-1}; // Successfully committed NVS state
+static std::atomic<bool> s_save_pending{false}; // At most one in-flight write in the storage task
 static std::atomic<bool> s_reboot_pending{false};
 static std::atomic<bool> s_save_failed{false};
-static lv_timer_t* s_control_timer = nullptr; // 页面退出后保留到取消状态落盘完成
+static lv_timer_t* s_control_timer = nullptr; // Kept after the page exits until the cancel state is persisted
 static int64_t s_restart_at = 0;
 static int64_t s_save_retry_at = 0;
 static bool s_exit_pending = false;
@@ -66,14 +66,14 @@ static bool s_exit_to_home = false;
 static bool s_exit_navigation_queued = false;
 static bool s_save_error_shown = false;
 
-// 与书库、清单标题一致，内置字体不可用时回退 UI 字体。
+// Same as the library and list titles; falls back to the UI font when the built-in font is unavailable.
 static const lv_font_t* AgingTitleFont() {
     const lv_font_t* f = fontpack_lv_font_get(30, 2);
     return f != nullptr ? f : fontpack_lv_font_ui();
 }
 
 static void ClearStatusBindings() {
-    // 全屏无顶栏：必须摘掉上一页控件指针，否则 1Hz UpdateStatusBar 写已释放对象搞坏 LVGL
+    // Full screen without top bar: must detach the previous page widget pointers, otherwise the 1Hz UpdateStatusBar writes freed objects and corrupts LVGL
     if (auto* disp = LVAdapterDisplay::Instance()) {
         disp->BindStatusWidgets(nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
     }
@@ -121,7 +121,7 @@ static void UpdateCounterLabel() {
     char buf[48];
     FormatWrappedCounter(buf, sizeof(buf), s_counter);
     lv_label_set_text(s_counter_lbl, buf);
-    // 大字累加用全刷，避免局刷残影叠字
+    // Large-text accumulation uses full refresh, to avoid partial-refresh ghosting overlapping text
     if (auto* disp = LVAdapterDisplay::Instance()) {
         disp->RequestNextFullRefresh();
     }
@@ -198,7 +198,7 @@ static void OnVibeLoopEspTimer(void* arg) {
     if (!s_active.load(std::memory_order_acquire) || s_session.load(std::memory_order_acquire) != session) {
         return;
     }
-    // 当前相位结束 → 切到另一相位
+    // Current phase ended -> switch to the other phase
     ApplyVibePhase(!s_vibe_on.load(std::memory_order_acquire), session);
 }
 
@@ -292,7 +292,7 @@ static void ArmNextAudioPlay(uint32_t session) {
 
 static void PlayFactoryAudioOnTask(uint32_t session) {
     struct Guard {
-        uint32_t session; // 播放请求所属会话
+        uint32_t session; // Session owning the playback request
         ~Guard() {
             if (s_session.load(std::memory_order_acquire) == session) {
                 s_play_pending.store(false, std::memory_order_release);
@@ -321,7 +321,7 @@ static void PlayFactoryAudioOnTask(uint32_t session) {
     }
     ESP_LOGD(TAG, "audio play; after SD read wait ~%lums clip + %lums gap",
              static_cast<unsigned long>(kAudioClipMs), static_cast<unsigned long>(kAudioGapMs));
-    // SD 读取结果回收后，再等待播放完成及间隔，避免积压多轮解码。
+    // After the SD read result is reclaimed, wait for playback to finish plus the interval, to avoid a backlog of decode rounds.
 }
 
 static void SchedulePlay(uint32_t session) {
@@ -342,7 +342,7 @@ static void AsyncArmAudioLoop(void* p) {
     if (!s_active.load(std::memory_order_acquire) || s_session.load(std::memory_order_acquire) != session) {
         return;
     }
-    // 仅启动首轮；后续由 SD 结果回收和音频间隔定时器串行调度
+    // Only start the first round; later rounds are scheduled serially by SD result reclaim and the audio interval timer
     SchedulePlay(session);
 }
 
@@ -458,7 +458,7 @@ static void RequestAgingExit(bool home = false) {
     s_restart_count.store(-1);
     s_save_retry_at = 0;
     s_session.fetch_add(1, std::memory_order_acq_rel);
-    // 立即停止老化负载，但继续保留页面，直到取消状态提交成功。
+    // Stop the aging load immediately, but keep the page until the cancel state is committed successfully.
     TearDownRuntime();
     PollAgingControl(nullptr);
 }
@@ -580,7 +580,7 @@ lv_obj_t* SettingsTestAgingScreen::Create() {
         .on_key = OnAgingKey, .on_key_long_press = OnAgingLongKey});
 
     s_active.store(true, std::memory_order_release);
-    // 震 0.5s → 停 10s 循环；退页 TearDown 停表并关马达
+    // Vibrate 0.5s -> pause 10s loop; leaving the page TearDown stops the timer and turns off the motor
     ApplyVibePhase(true, session);
     AcquireStandbyInhibit();
     EnterAudioTestingState();

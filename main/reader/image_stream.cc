@@ -2,7 +2,7 @@
 #include "image_geometry.h"
 #include "image_util.h"
 
-// xtensa-g++：本文件在 -Os 下可能 ICE（cfgcleanup try_forward_edges）
+// xtensa-g++: this file may hit an ICE under -Os (cfgcleanup try_forward_edges)
 #pragma GCC optimize("O1")
 
 #include <algorithm>
@@ -39,21 +39,21 @@ namespace {
 
 constexpr const char* TAG = "ImgStream";
 constexpr size_t kChunkIo = 8 * 1024;
-constexpr size_t kMaxPngOutput = 1024 * 1024; // 缩放后 L8 最大字节数
+constexpr size_t kMaxPngOutput = 1024 * 1024; // Max L8 bytes after scaling
 struct PngWorkspace {
-    uint8_t io[kChunkIo]; // 压缩输入块
-    uint8_t palette[256 * 4]; // RGBA 调色板
-    alignas(16) uint8_t inflate[64 * 1024]; // zlib 状态及 32 KiB 窗口的固定内存池
-    size_t used = 0; // zlib 内存池游标
+    uint8_t io[kChunkIo]; // Compressed input chunk
+    uint8_t palette[256 * 4]; // RGBA palette
+    alignas(16) uint8_t inflate[64 * 1024]; // Fixed memory pool for zlib state and the 32 KiB window
+    size_t used = 0; // zlib memory pool cursor
 };
-constexpr size_t kPngWorkspaceBytes = sizeof(PngWorkspace); // 固定解压工作区，像素行另按实际宽度分配
+constexpr size_t kPngWorkspaceBytes = sizeof(PngWorkspace); // Fixed decompression workspace; pixel rows allocated separately by actual width
 StaticSemaphore_t s_png_mutex_storage;
 SemaphoreHandle_t PngMutex() {
     static SemaphoreHandle_t mutex = xSemaphoreCreateMutexStatic(&s_png_mutex_storage);
     return mutex;
 }
 struct PngLock {
-    SemaphoreHandle_t mutex; // 当前请求独占的工作区锁
+    SemaphoreHandle_t mutex; // Workspace lock held exclusively by the current request
     ~PngLock() { xSemaphoreGive(mutex); }
 };
 voidpf PngZalloc(voidpf opaque, uInt count, uInt size) {
@@ -68,7 +68,7 @@ voidpf PngZalloc(voidpf opaque, uInt count, uInt size) {
     return ptr;
 }
 void PngZfree(voidpf, voidpf) {
-    // 单次 inflate 生命周期结束后整体释放固定工作区。
+    // Release the whole fixed workspace after a single inflate lifetime ends.
 }
 
 uint8_t* AllocPs(size_t n) {
@@ -137,12 +137,12 @@ bool AbortRequested(const std::atomic<bool>* abort) {
 
 struct JpegCtx {
     ZipReader* zip = nullptr;
-    FILE* file = nullptr; // 大文件直接从 SD 读取
+    FILE* file = nullptr; // Large files are read directly from SD
     RasterImage* out = nullptr;
     const std::atomic<bool>* abort = nullptr;
-    ImageDecodeCancelled cancelled = nullptr; // 文件调用方取消条件
-    void* user = nullptr; // 取消条件上下文
-    ImageDecodeError* error = nullptr; // 文件调用方错误输出
+    ImageDecodeCancelled cancelled = nullptr; // File caller cancel condition
+    void* user = nullptr; // Cancel condition context
+    ImageDecodeError* error = nullptr; // File caller error output
     int src_w = 0;
     int src_h = 0;
     int scale = 0;
@@ -230,8 +230,8 @@ UINT JpegOutFunc(JDEC* jd, void* bitmap, JRECT* rect) {
 
 bool DecodeJpegInput(JpegCtx& ctx, int max_w, int max_h, RasterImage& out) {
     constexpr size_t kPool = 32768;
-    constexpr size_t kMemoryReserve = 2 * 1024 * 1024; // 文件解码保留的 PSRAM
-    constexpr size_t kOutputLimit = 8 * 1024 * 1024; // 文件解码的工作区与结果上限
+    constexpr size_t kMemoryReserve = 2 * 1024 * 1024; // PSRAM reserved for file decoding
+    constexpr size_t kOutputLimit = 8 * 1024 * 1024; // Workspace and result limits for file decoding
     if (ctx.file && heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) < kMemoryReserve + kPool) {
         if (ctx.error) *ctx.error = ImageDecodeError::kNoMemory;
         return false;
@@ -265,7 +265,7 @@ bool DecodeJpegInput(JpegCtx& ctx, int max_w, int max_h, RasterImage& out) {
     ctx.src_w = static_cast<int>(jdec.width);
     ctx.src_h = static_cast<int>(jdec.height);
 
-    // 先算目标拟合框，再选仍能盖住该框的最大 tjpgd scale（避免 1/8 解得比槽位还小）
+    // Compute the target fit box first, then choose the largest tjpgd scale that still covers it (so 1/8 does not decode smaller than the slot)
     int fit_w = 0;
     int fit_h = 0;
     if (max_w == 0 && max_h == 0) { max_w = ctx.src_w; max_h = ctx.src_h; }
@@ -363,12 +363,12 @@ struct PngStream {
     uint32_t width = 0;
     uint32_t height = 0;
     uint8_t color_type = 0;
-    uint8_t bit_depth = 8; // 原始通道位深
-    const std::atomic<bool>* abort = nullptr; // ZIP 调用方取消标志
-    ImageDecodeCancelled cancelled = nullptr; // 文件或内存调用方取消条件
-    void* cancel_context = nullptr; // 取消条件状态
-    PngWorkspace* work = nullptr; // 借用独占的固定工作区
-    bool z_end = false; // 已完整校验 zlib 流尾
+    uint8_t bit_depth = 8; // Original channel bit depth
+    const std::atomic<bool>* abort = nullptr; // ZIP caller cancel flag
+    ImageDecodeCancelled cancelled = nullptr; // File or memory caller cancel condition
+    void* cancel_context = nullptr; // Cancel condition state
+    PngWorkspace* work = nullptr; // Borrowed exclusive fixed workspace
+    bool z_end = false; // zlib stream tail fully validated
     int bpp = 0;
     int row_bytes = 0;
 
@@ -376,12 +376,12 @@ struct PngStream {
     bool z_init = false;
     uint8_t* prev = nullptr;
     uint8_t* cur = nullptr;
-    uint8_t* pal = nullptr; // 索引色 PLTE，每项 RGBA
-    int pal_n = 0; // 调色板有效项数
-    uint16_t transparent[3] = {}; // tRNS 透明色键，按灰度或 RGB 通道保存
-    bool has_transparent = false; // 是否存在灰度或 RGB 透明色键
-    std::vector<uint8_t>* alpha = nullptr; // 叠加模式的透明度输出
-    ImageDecodeError* error = nullptr; // 调用方接收的失败原因
+    uint8_t* pal = nullptr; // Indexed-color PLTE, each entry RGBA
+    int pal_n = 0; // Number of valid palette entries
+    uint16_t transparent[3] = {}; // tRNS transparent color key, stored per grayscale or RGB channel
+    bool has_transparent = false; // Whether a grayscale or RGB transparent color key exists
+    std::vector<uint8_t>* alpha = nullptr; // Alpha output for overlay mode
+    ImageDecodeError* error = nullptr; // Failure reason received by the caller
     uint32_t row_index = 0;
     size_t row_fill = 0;
 };
@@ -452,7 +452,7 @@ bool PngCancelled(const PngStream& s) {
 }
 
 bool SamplePngRowToL8(const PngStream& s, const uint8_t* row_data, int src_y, RasterImage& out) {
-    // 最近邻只选定一条源行，避免高度增加时反复覆盖同一目标行。
+    // Nearest-neighbor selects only one source row, avoiding repeatedly overwriting the same target row when height increases.
     const int dy = static_cast<int>((int64_t(src_y) * out.height + s.height - 1) / s.height);
     if (dy >= out.height || int64_t(dy) * s.height / out.height != src_y) return true;
     const int step = s.bit_depth / 8;
@@ -573,9 +573,9 @@ bool ZipPngSkip(void* ctx, size_t n) {
 }
 
 struct PngMem {
-    const uint8_t* p = nullptr; // PNG 输入数据
-    size_t n = 0; // 输入数据总字节数
-    size_t off = 0; // 当前读取偏移
+    const uint8_t* p = nullptr; // PNG input data
+    size_t n = 0; // Total input data bytes
+    size_t off = 0; // Current read offset
 };
 
 bool MemPngRead(void* ctx, uint8_t* dst, size_t n) {
@@ -600,9 +600,9 @@ bool MemPngSkip(void* ctx, size_t n) {
 }
 
 struct PngFile {
-    FILE* file; // 当前输入文件
-    ImageDecodeCancelled cancelled; // 调用方取消条件
-    void* context; // 调用方状态
+    FILE* file; // Current input file
+    ImageDecodeCancelled cancelled; // Caller cancel condition
+    void* context; // Caller state
 };
 bool FilePngRead(void* context, uint8_t* dst, size_t n) {
     auto* input = static_cast<PngFile*>(context);
@@ -619,7 +619,7 @@ bool FilePngSkip(void* context, size_t n) {
     return true;
 }
 
-// 按行解压并缩放，仅保留当前行和上一行，避免分配完整 RGBA 图像。
+// Decompress and scale row by row, keeping only the current and previous rows, avoiding allocating a full RGBA image.
 bool DecodePngRows(PngReadFn read, PngSkipFn skip, void* ctx, int max_w, int max_h, RasterImage& out,
                    const std::atomic<bool>* abort, ImageDecodeCancelled cancelled = nullptr,
                    void* cancel_context = nullptr, std::vector<uint8_t>* alpha = nullptr,

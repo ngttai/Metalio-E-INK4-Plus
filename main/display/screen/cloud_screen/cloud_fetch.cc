@@ -25,7 +25,7 @@ void AsyncFetchDone(void* p) {
     auto& st = Cloud_State();
     if (!OpStillValid(msg->op_gen)) {
         delete msg;
-        // 僵尸拉取结束：若当前页仍要列表则重开（勿在 Reset 清 cancel 后与下载叠跑）
+        // Zombie fetch finished: if the current page still needs the list, restart (don't run alongside download after Reset clears cancel)
         if (ScreenAlive() && !st.data.fetch_done && !st.xfer.download_busy && !SyncBusy() &&
             !s_cloud_fetch_alive.load(std::memory_order_acquire)) {
             ScheduleNetPrepAndFetch();
@@ -44,7 +44,7 @@ void AsyncFetchDone(void* p) {
         st.data.page = 0;
         RebuildFiltered();
         ESP_LOGI(TAG, "sync done ok n=%u", static_cast<unsigned>(st.data.items.size()));
-        // 先全量拉预览图再出列表，翻页不再走封面 HTTP
+        // Fetch all preview images before showing the list, so page turns no longer use cover HTTP
         st.data.covers_loading = !st.data.items.empty();
         SetStatusTip(st.data.items.empty() ? "" : Lang::Strings::CLOUD_LOAD_COVER, false);
     } else {
@@ -132,7 +132,7 @@ void ScheduleCloudFetch() {
     if (st.data.loading || st.xfer.download_busy || st.data.waiting_net) {
         return;
     }
-    // 勿 Reset 清 cancel 叠跑僵尸：旧 worker 未退出则只 Abort，等其 Async 结束再重开
+    // Don't Reset-clear cancel and run alongside a zombie: if old worker hasn't exited, only Abort, and restart after its Async ends
     if (s_cloud_fetch_alive.load(std::memory_order_acquire)) {
         ESP_LOGW(TAG, "ScheduleCloudFetch: stale fetch alive, cancel+abort defer");
         s_sync_gate.RequestCancel();
@@ -144,7 +144,7 @@ void ScheduleCloudFetch() {
     st.data.error.clear();
     st.data.fetch_done = false;
     SetStatusTip(Lang::Strings::CLOUD_REFRESHING, false);
-    // 已有列表时保留内容，仅标题旁提示；空列表仍走 Render 占位
+    // Keep content if a list exists, show hint next to title only; empty list still uses Render placeholder
     if (st.data.items.empty()) {
         RenderListPage();
     } else {
@@ -207,7 +207,7 @@ void NetPrepTask(void* /*arg*/) {
     auto* msg = new NetPrepDoneMsg{};
     bool ok = false;
     {
-        // 硬占网：离页后仍可把 Ensure 跑完；结果是否上屏看 attach_gen
+        // Hard network claim: Ensure can finish even after leaving the page; whether results are shown depends on attach_gen
         PowerNeedHold hold_net(PowerNeed::OtaDownload);
         for (;;) {
             const uint32_t gen_before = s_net_prep_attach_gen.load();
@@ -215,7 +215,7 @@ void NetPrepTask(void* /*arg*/) {
             if (ok) {
                 break;
             }
-            // 超时后若 Schedule 已换挂接（再进页刷新了 attach_gen），再等一轮
+            // After timeout, if Schedule has re-attached (re-entering the page refreshed attach_gen), wait another round
             if (s_net_prep_attach_gen.load() == gen_before) {
                 break;
             }
@@ -272,7 +272,7 @@ void ScheduleNetPrepAndFetch() {
         ApplyStatusTipUi();
     }
 
-    // 已有 cloud_net：挂接当前 op_gen + 刷新 Board 等网 deadline，勿再造任务
+    // cloud_net already exists: attach current op_gen + refresh Board network-wait deadline; don't create another task
     if (s_net_prep_task != nullptr) {
         s_net_prep_attach_gen.store(st.xfer.op_generation);
         Board::GetInstance().RefreshNetworkWaitDeadline(30000);

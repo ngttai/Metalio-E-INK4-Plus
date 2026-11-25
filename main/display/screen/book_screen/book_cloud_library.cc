@@ -48,7 +48,7 @@ std::string CloudBookTask::LocalPath() const {
     if (!path.empty() && path.back() != '/') {
         path.push_back('/');
     }
-    // 优先用接口 name（如「三国志.ebook」）；去掉路径分隔，避免穿越目录
+    // Prefer the API name (e.g. "Romance of the Three Kingdoms.ebook"); strip path separators to avoid directory traversal
     std::string file = name;
     if (!file.empty()) {
         const size_t slash = file.find_last_of("/\\");
@@ -60,7 +60,7 @@ std::string CloudBookTask::LocalPath() const {
         file = book_id.empty() ? "book" : book_id;
         file.append(FileExtension());
     } else if (DetectFormatByPath(file.c_str()) == BookFormat::kUnknown) {
-        // name 无已知扩展名时补上，保证书库扫描能识别
+        // Append a known extension when name has none, so the library scan can recognize it
         file.append(FileExtension());
     }
     if (!SdIsValidFileName(file.c_str())) return {};
@@ -108,7 +108,7 @@ bool DownloadCloudBook(const CloudBookTask& task, std::string& err_out,
     }
 
     const std::string final_path = save_path != nullptr ? save_path : task.LocalPath();
-    // 必须落在书库目录下，防止异常 name 写出目录外
+    // Must land under the library directory, preventing an abnormal name from writing outside it
     const std::string books_prefix = std::string(SD_PATH_BOOKS) + "/";
     if (final_path.rfind(books_prefix, 0) != 0 && final_path != SD_PATH_BOOKS) {
         err_out = Lang::Strings::BOOK_PATH_INVALID;
@@ -134,7 +134,7 @@ bool DownloadCloudBook(const CloudBookTask& task, std::string& err_out,
     ESP_LOGI(TAG, "saved cloud book -> %s", final_path.c_str());
 
     DeleteBookCoverSidecar(final_path.c_str());
-    // 旁路封面复用列表磁盘缓存；无缓存时分块下载，再失败则抽取书内封面。
+    // Sidecar cover reuses the list disk cache; without cache, download in chunks, and if that fails extract the in-book cover.
     const BookFormat fmt = DetectFormatByPath(final_path.c_str());
     if (fmt == BookFormat::kEbook || fmt == BookFormat::kEpub) {
         bool sidecar_ok = false;
@@ -168,7 +168,7 @@ bool DownloadCloudBook(const CloudBookTask& task, std::string& err_out,
             }
         }
     }
-    // 磁盘书库已变；读侧 Ensure/首页 Load 前勿复用旧缓存
+    // The on-disk library has changed; do not reuse the old cache before read-side Ensure/home Load
     InvalidateBookLibraryCache();
     return true;
 }

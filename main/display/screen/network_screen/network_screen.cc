@@ -156,7 +156,7 @@ const lv_font_t* Network_UiFont() {
     return f;
 }
 
-// 键盘用系统字库 30@2，失败回退 UI 默认字
+// Keyboard uses system font 30@2, falling back to the UI default font on failure
 
 bool Network_IsPasswordPageOpen() {
     return Network_State().ui.pwd_page != nullptr && !lv_obj_has_flag(Network_State().ui.pwd_page, LV_OBJ_FLAG_HIDDEN);
@@ -208,12 +208,12 @@ lv_coord_t Network_UiLineH() {
     return font != nullptr ? static_cast<lv_coord_t>(font->line_height) : 28;
 }
 
-// 附近列表按单行高度估条数，尽量填满刷新按钮上方后再换页。
+// Nearby list estimates entry count by single-row height, filling the space above the Refresh button before paging.
 lv_coord_t Network_NearbyRowHEstimate() {
     return Network_UiLineH() + kRowPadVer * 2 + 1;
 }
 
-// 已保存行含操作按钮，按按钮高度估，避免一页挤爆。
+// Saved rows include action buttons; estimate by button height to avoid overfilling a page.
 lv_coord_t Network_SavedRowHEstimate() {
     return std::max(Network_NearbyRowHEstimate(), kSavedActionBtnH + kRowPadVer * 2 + 1);
 }
@@ -231,7 +231,7 @@ int Network_ComputeListPageSize(lv_coord_t row_h) {
     if (h <= 0) {
         h = lv_obj_get_height(Network_State().ui.list);
     }
-    // 行高略放大，吸收字高/底边框取整误差，避免末行压到刷新按钮
+    // Row height slightly enlarged to absorb text height/bottom border rounding errors, so the last row doesn't cover the Refresh button
     const lv_coord_t fit_h = std::max<lv_coord_t>(1, row_h + 2);
     const int n = static_cast<int>(h / fit_h);
     return std::max(1, n);
@@ -242,7 +242,7 @@ void Network_RefreshPageSizes() {
     Network_State().saved_page_size = Network_ComputeListPageSize(Network_SavedRowHEstimate());
 }
 
-// 名称可折两行：行高随内容，上下对称内边距避免贴分割线，同时保证单/两行垂直居中。
+// Name can wrap to two lines: row height follows content, symmetric vertical padding avoids touching the divider, while keeping single/two lines vertically centered.
 void Network_StyleWifiNameRow(lv_obj_t* row, lv_obj_t* name) {
     const lv_coord_t line_h = Network_UiLineH();
     lv_obj_set_style_pad_hor(row, kRowPadHor, 0);
@@ -326,7 +326,7 @@ lv_obj_t* NetworkScreen::Create() {
     Network_State().nearby_page_size = kPageSizeFallback;
     Network_State().saved_page_size = kPageSizeFallback;
     Network_State().ui = {};
-    // 挡 AppIdle（不跑保网断网）；待机计时仍走（Evaluate 先判待机再判 SoftKeepNet）
+    // Block AppIdle (no keep-network disconnect); standby timer still runs (Evaluate checks standby before SoftKeepNet)
     Network_AcquireUiKeepNet();
 
     lv_obj_t* scr = lv_obj_create(nullptr);
@@ -378,7 +378,7 @@ lv_obj_t* NetworkScreen::Create() {
     lv_obj_set_flex_grow(Network_State().ui.list, 1);
     lv_obj_set_flex_flow(Network_State().ui.list, LV_FLEX_FLOW_COLUMN);
 
-    // 底栏纵向：刷新/清空居中在上，页码居中在下
+    // Bottom bar vertical: Refresh/Clear centered on top, page number centered below
     lv_obj_t* foot = lv_obj_create(body);
     Network_Strip(foot);
     lv_obj_set_width(foot, LV_PCT(100));
@@ -401,7 +401,7 @@ lv_obj_t* NetworkScreen::Create() {
     lv_obj_add_flag(Network_State().ui.clear_btn, LV_OBJ_FLAG_HIDDEN);
 
     Network_State().ui.page_lbl = lv_label_create(foot);
-    // 先占位再量列表高：空字符串会让底栏偏矮，多算出一条压住刷新按钮
+    // Set placeholder first, then measure list height: an empty string makes the bottom bar too short, yielding one extra row that covers the Refresh button
     lv_label_set_text(Network_State().ui.page_lbl, "1 / 1");
     lv_obj_set_width(Network_State().ui.page_lbl, LV_PCT(100));
     lv_obj_set_style_text_align(Network_State().ui.page_lbl, LV_TEXT_ALIGN_CENTER, 0);
@@ -415,7 +415,7 @@ lv_obj_t* NetworkScreen::Create() {
     ScreenSetIsHome(false);
     VkKey_AttachScreen(scr, kScreenId, VkKeyScreenDesc{NetworkScreen::Create, NetworkScreen::OnVkKey});
 
-    // 进入后自动扫一次
+    // Auto-scan once on entry
     Network_ScheduleScan();
     return scr;
 }
@@ -480,11 +480,11 @@ bool NetworkScreen::OnVkKey(const char* key_name) {
     if (key_name == nullptr || !Network_ScreenAlive()) {
         return false;
     }
-    // 盖板键在 touch_feed 任务回调，禁止同步 lv_obj_clean / delete（会与 LVGL 线程抢 event 链崩溃）
+    // Cover key callbacks run in the touch_feed task; synchronous lv_obj_clean / delete is forbidden (it contends with the LVGL thread for the event chain and crashes)
     if (Network_State().ui.status_overlay != nullptr) {
         if (std::strcmp(key_name, "vk_prev") == 0 || std::strcmp(key_name, "vk_home") == 0) {
             if (Network_State().restart_timer != nullptr) {
-                return true;  // 倒计时重启中禁止退出
+                return true;  // Exit forbidden during reboot countdown
             }
             ScreenLvAsync([](void*) {
                 if (Network_ScreenAlive()) {
@@ -504,7 +504,7 @@ bool NetworkScreen::OnVkKey(const char* key_name) {
             });
             return true;
         }
-        return true;  // 密码页吞掉翻页键
+        return true;  // Password page swallows page-turn keys
     }
     if (Network_State().transfer_mode) {
         return std::strcmp(key_name, "vk_next") == 0;
@@ -521,7 +521,7 @@ bool NetworkScreen::OnVkKey(const char* key_name) {
             Network_PostRebuildList();
             return true;
         }
-        return false;  // 首页交给默认返回
+        return false;  // Home page uses the default back handling
     }
     if (std::strcmp(key_name, "vk_next") == 0) {
         if (Network_State().tab == Tab::kNearby) {

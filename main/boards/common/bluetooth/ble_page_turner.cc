@@ -33,35 +33,35 @@ std::mutex s_mutex;
 Snapshot s_status;
 ble_addr_t s_addresses[kMaxDevices];
 struct Profile {
-    ble_addr_t address{}; // 保存的 BLE 身份地址
-    SavedDevice device; // 型号及翻页按键绑定
+    ble_addr_t address{}; // Saved BLE identity address
+    SavedDevice device; // Model and page-turn key bindings
 };
 std::vector<Profile> s_profiles;
 uint32_t s_saved_revision = UINT32_MAX;
 bool s_initialized = false;
 bool s_boot_pending = false;
 int64_t s_boot_not_before = 0;
-bool s_profiles_loaded = false; // 由 s_mutex 保护，配置只加载一次
+bool s_profiles_loaded = false; // Protected by s_mutex, config loaded only once
 std::atomic<CommandHandler> s_handler{nullptr};
 std::atomic<bool> s_started{false};
 std::atomic<bool> s_synced{false};
-std::atomic<bool> s_host_running{false}; // 主机任务已建立，允许在未同步或重置后停止
+std::atomic<bool> s_host_running{false}; // Host task established, allows stopping when not synced or after reset
 ble_npl_event s_control;
-uint8_t s_pressed_key = 0; // 过滤同一协议按压中的重复非零报告
+uint8_t s_pressed_key = 0; // Filters repeated non-zero reports within the same protocol press
 HbtrGestureButtons::Decoder s_hbtr_gesture_buttons;
 enum class Request {
-    kBind, // 保存学习得到的按键绑定
-    kAutoScan, // 自动连接扫描
-    kAutoConnect, // 自动寻找过程中连接候选设备
-    kEnable, // 开启自动连接
-    kSuspend, // 待机暂停，保留开关
-    kPersist, // 保存开关
-    kNone, // 无待处理请求
-    kScan, // 扫描设备
-    kRefreshScan, // 保留结果的后台扫描
-    kConnect, // 连接所选设备
-    kConnectSaved, // 连接保存的身份地址
-    kForget, // 清除保存记录及配对密钥
+    kBind, // Save learned key bindings
+    kAutoScan, // Auto-connect scan
+    kAutoConnect, // Connect to a candidate device during auto search
+    kEnable, // Enable auto-connect
+    kSuspend, // Paused for standby, switch kept
+    kPersist, // Save switch
+    kNone, // No pending request
+    kScan, // Scan devices
+    kRefreshScan, // Background scan keeping results
+    kConnect, // Connect to the selected device
+    kConnectSaved, // Connect to the saved identity address
+    kForget, // Clear saved record and pairing keys
 };
 Request s_request = Request::kNone;
 int s_index = -1;
@@ -76,12 +76,12 @@ Model s_model = Model::kFree2;
 uint16_t s_connection = BLE_HS_CONN_HANDLE_NONE;
 uint16_t s_service_start = 0, s_service_end = 0;
 struct Report {
-    uint16_t value = 0; // 通知值句柄
-    uint16_t end = 0; // 特征描述符范围末尾
-    uint16_t cccd = 0; // 客户端通知配置句柄
-    uint16_t reference = 0; // Report Reference 描述符句柄
-    uint8_t id = 0; // HID 报告编号，用于订阅日志
-    bool buttons = false; // 已验证按键协议的输入报告
+    uint16_t value = 0; // Notify value handle
+    uint16_t end = 0; // End of characteristic descriptor range
+    uint16_t cccd = 0; // Client characteristic configuration handle
+    uint16_t reference = 0; // Report Reference descriptor handle
+    uint8_t id = 0; // HID report ID, used for subscription logs
+    bool buttons = false; // Input report with a verified key protocol
 };
 Report s_reports[8];
 int s_report_count = 0, s_subscribing = 0;
@@ -95,13 +95,13 @@ bool s_pairing_reference = false;
 std::atomic<bool> s_stopping{false};
 std::atomic<bool> s_host_stopped{false};
 std::atomic<bool> s_suspended{false};
-bool s_release_pending = false; // 由 s_mutex 保护，完整释放前禁止重新启动
-bool s_release_queued = false; // 由 s_mutex 保护，复用现有后台回收任务
-bool s_scan_pending = false; // 释放期间重新进入设备管理，完成后再扫描
-int64_t s_release_retry = 0; // 初始化未完成或释放失败时延后重试
+bool s_release_pending = false; // Protected by s_mutex, restart forbidden until fully released
+bool s_release_queued = false; // Protected by s_mutex, reuses the existing background reclaim task
+bool s_scan_pending = false; // Re-enter device management during release, scan after completion
+int64_t s_release_retry = 0; // Retry later when init is incomplete or release failed
 bool s_auto_scan = false;
-bool s_manual_discovery = false; // 由 s_mutex 保护，设备管理持有扫描
-bool s_stop_scan_requested = false; // 由 BLE 任务取消扫描，不覆盖连接等请求
+bool s_manual_discovery = false; // Protected by s_mutex, device management holds the scan
+bool s_stop_scan_requested = false; // Scan canceled by the BLE task, does not override requests such as connect
 bool s_scan_seen[kMaxDevices] = {};
 bool s_enabled_dirty = false;
 std::mutex s_persist_mutex;
@@ -179,7 +179,7 @@ void CancelInput() {
     if (auto handler = s_handler.load()) handler(Action::kPrevious, KeyPhase::kCancel);
 }
 
-// 调用方持有 s_mutex，保证解码、取消及输入分发不会交错。
+// Caller holds s_mutex, ensuring decode, cancel and input dispatch do not interleave.
 void InputLocked(uint8_t key) {
     if (s_release_pending) return;
     if (key == s_pressed_key) return;
@@ -210,7 +210,7 @@ void FormatAddress(char* text, const ble_addr_t& address) {
     std::snprintf(text, 18, "%02X:%02X:%02X:%02X:%02X:%02X", a[5], a[4], a[3], a[2], a[1], a[0]);
 }
 
-// 固定字节布局避免持久化结构体填充；写入成功后再发布配置变化。
+// Fixed byte layout avoids persisted struct padding; publish config change only after a successful write.
 bool SaveProfiles() {
     std::vector<uint8_t> bytes(1 + s_profiles.size() * 10);
     bytes[0] = 5;
@@ -249,7 +249,7 @@ void LoadProfiles() {
     if (length < offset || (length - offset) % stride) return;
     size_t count = (length - offset) / stride;
     if (legacy) {
-        constexpr size_t kLegacySlots = 3; // 旧格式固定槽位，仅用于迁移
+        constexpr size_t kLegacySlots = 3; // Fixed slots of the old format, only for migration
         if (count != kLegacySlots || bytes[1] > kLegacySlots) return;
         count = bytes[1];
     }
@@ -440,7 +440,7 @@ int Descriptor(uint16_t connection, const ble_gatt_error* error, uint16_t,
 int Characteristic(uint16_t connection, const ble_gatt_error* error, const ble_gatt_chr* chr, void*) {
     if (connection != s_connection) return 0;
     if (!error->status) {
-        // 以相邻特征声明为边界，避免订阅到下一个 HID Report 的 CCCD。
+        // Bounded by the adjacent characteristic declaration, to avoid subscribing to the next HID Report's CCCD.
         if (s_report_count && !s_reports[s_report_count - 1].end) {
             s_reports[s_report_count - 1].end = chr->def_handle - 1;
         }
@@ -810,10 +810,10 @@ int GapEvent(ble_gap_event* event, void*) {
                 s_active_button_report = index;
                 ESP_LOGI(TAG, "Button input selected: report=%u handle=%u", s_reports[index].id, report.attr_handle);
             }
-            // 同一连接固定使用首个有效按键通道，避免其他报告的零值干扰去重。
+            // A connection always uses the first valid key channel, so zero values from other reports do not disturb dedup.
             if (index == s_active_button_report) {
                 InputLocked(key);
-                // 单字节方向指令没有松开通知，立即结束内部按压状态以保留连续同向短按。
+                // Single-byte direction commands have no release notify; end the internal press state immediately to preserve consecutive same-direction short presses.
                 if ((s_model == Model::kFree2 && s_reports[index].id == Free2Buttons::kClickReportId) ||
                     (s_model == Model::kSmart1E && s_reports[index].id == Smart1EButtons::kClickReportId)) InputLocked(0);
             }
@@ -829,7 +829,7 @@ void Synced() {
     if (!rc) rc = ble_hs_id_infer_auto(0, &s_own_address);
     if (rc) { Fail(rc); return; }
     s_synced = true;
-    // 导入本模块此前已建立的配对，使升级前的设备也可在管理页重连或忘记。
+    // Import pairings previously created by this module, so devices from before the upgrade can also be reconnected or forgotten in the management page.
     ble_addr_t peers[CONFIG_BT_NIMBLE_MAX_BONDS];
     int count = 0;
     if (!ble_store_util_bonded_peers(peers, &count, CONFIG_BT_NIMBLE_MAX_BONDS)) {

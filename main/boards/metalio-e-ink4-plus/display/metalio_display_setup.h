@@ -3,12 +3,12 @@
 #include "display.h"
 
 /**
- * @brief 创建 EPDiy LVGL 显示并画出欢迎页
- * @return Display*（LvAdapterEpdiy），由 Board 持有
+ * @brief Create the EPDiy LVGL display and draw the welcome page
+ * @return Display* (LvAdapterEpdiy), owned by Board
  */
 Display* MetalioDisplay_Create(void);
 
 /**
- * @brief 标记系统准备完成并刷新顶部状态（无 Display 时为 no-op）
+ * @brief Mark the system as ready and refresh the top status bar (no-op without a Display)
  */
 void MetalioDisplay_SetSystemReady(Display* display);

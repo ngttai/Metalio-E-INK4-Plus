@@ -2,11 +2,11 @@
 
 #include "assistant_screen_priv.h"
 
-/** @brief 仅重分页尾部（流式跟刷） */
+/** @brief Repaginate only the tail (streaming follow) */
 int Assistant_RebuildPagesTail();
 int Assistant_RebuildYunxinTextTail();
 void Assistant_ResetYunxinPagination();
-/** @brief 将当前页索引钳到合法范围 */
+/** @brief Clamp the current page index to the valid range */
 void Assistant_ClampPageIndex();
-/** @brief 按内容区几何全量重分页 */
+/** @brief Fully repaginate by content area geometry */
 void Assistant_RebuildPages();

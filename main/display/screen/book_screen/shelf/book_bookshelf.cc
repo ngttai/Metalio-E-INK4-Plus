@@ -215,7 +215,7 @@ lv_obj_t* CreateBookshelfScreen() {
     EpdStatusBar status = ScreenCreateStatusBar(scr);
     st.reader.status_label = status.status_label;
     if (status.status_label) {
-        // 标题改在内容区「我的书架」行；状态栏留给多选计数
+        // Title moved to the "My bookshelf" row in the content area; status bar is left for the multi-select count
         lv_label_set_text(status.status_label, "");
     }
     if (status.notification_label) {
@@ -249,7 +249,7 @@ lv_obj_t* CreateBookshelfScreen() {
     Book_DisableScroll(body);
     lv_obj_clear_flag(body, LV_OBJ_FLAG_CLICKABLE);
 
-    // 标题行：左「我的书架」/当前文件夹，右封面|列表切换
+    // Title row: left "My bookshelf"/current folder, right cover|list toggle
     lv_obj_t* header = lv_obj_create(body);
     lv_obj_remove_style_all(header);
     lv_obj_set_size(header, Book_ContentWidth(), kShelfHeaderH);
@@ -261,7 +261,7 @@ lv_obj_t* CreateBookshelfScreen() {
     lv_obj_clear_flag(header, LV_OBJ_FLAG_CLICKABLE);
 
     lv_obj_t* title_lbl = lv_label_create(header);
-    const lv_font_t* title_font = fontpack_lv_font_get(30, 4); // 加粗
+    const lv_font_t* title_font = fontpack_lv_font_get(30, 4); // Bold
     if (title_font == nullptr) {
         title_font = Book_ListFont();
     }
@@ -303,7 +303,7 @@ lv_obj_t* CreateBookshelfScreen() {
     };
     st.shelf.shelf_view_cover_btn = make_view_btn(Lang::Strings::BOOK_VIEW_COVER, OnShelfViewCoverClicked);
     st.shelf.shelf_view_list_btn = make_view_btn(Lang::Strings::BOOK_VIEW_LIST, OnShelfViewListClicked);
-    // 中间竖线
+    // Middle vertical line
     lv_obj_t* sep = lv_obj_create(toggle);
     lv_obj_remove_style_all(sep);
     lv_obj_set_size(sep, 1, 20);
@@ -324,7 +324,7 @@ lv_obj_t* CreateBookshelfScreen() {
     Book_DisableScroll(list_body);
     st.shelf.list_body = list_body;
 
-    // 底栏槽：页码与多选共用，不改书籍区高度
+    // Bottom bar slot: shared by page number and multi-select, does not change book area height
     lv_obj_t* foot = lv_obj_create(scr);
     lv_obj_remove_style_all(foot);
     lv_obj_set_size(foot, LV_HOR_RES, kFooterH);
@@ -407,7 +407,7 @@ lv_obj_t* CreateBookshelfScreen() {
     make_multi_dot(st.shelf.multi_bar);
     make_multi_action(st.shelf.multi_bar, Lang::Strings::COMMON_REMOVE, OnShelfMultiRemove);
 
-    // 标题行以下可用高度：封面 3×3 / 列表行数共用
+    // Usable height below the title row: shared by cover 3x3 / list row count
     st.shelf.shelf_content_h = body_h - kListPad * 2 - kShelfHeaderH - kShelfHeaderGap;
     if (st.shelf.shelf_content_h < 72) {
         st.shelf.shelf_content_h = 72;
@@ -443,7 +443,7 @@ lv_obj_t* CreateBookshelfScreen() {
         return scr;
     }
 
-    // 当前目录按页加载，不依赖递归书库快照。
+    // Current directory loaded per page, independent of a recursive library snapshot.
     ReloadShelfDirListing();
     RenderBookshelfPage();
 

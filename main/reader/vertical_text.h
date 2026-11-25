@@ -12,12 +12,12 @@ static inline bool ReaderEnglishLetter(uint32_t cp) {
 }
 
 struct ReaderEnglishBreak {
-    size_t prefix = 0; // 当前行保留的源字节数，不含显示用连字符
-    bool move_word = false; // 当前行已有内容，整个单词移至下一行
-    bool hyphen = false; // 分词处追加显示用连字符
+    size_t prefix = 0; // Source bytes kept in the current line, excluding the display hyphen
+    bool move_word = false; // Current line already has content; move the whole word to the next line
+    bool hyphen = false; // Append a display hyphen at the word break
 };
 
-// ponytail: 按剩余字母数量拆词，不引入音节词典；单词超过整行时允许分段。
+// ponytail: split words by remaining letter count without a syllable dictionary; words longer than a full line may be segmented.
 template <typename GlyphWidth>
 static ReaderEnglishBreak ReaderPlanEnglishBreak(std::string_view word, int available,
                                                 size_t source_capacity, bool empty_line,
@@ -81,17 +81,17 @@ inline bool VerticalCanBreak(uint32_t before, uint32_t after) {
         !(before == after && (before == 0x2014 || before == 0x2026));
 }
 
-// 按每处实际空白累计收紧容量，保留 1px 净空及标题加粗的 1px 余量。
+// Accumulate tightening capacity per actual whitespace gap, keeping 1px clearance and 1px margin for title bolding.
 struct TextSpacingState {
-    int capacity = 0; // 当前行可安全收紧的总像素数
-    int tail_blank = 0; // 末字符为小标点时可收回的尾部空白
-    int advance = 0; // 上一有墨迹字形至当前字符的累计步进
-    int right = 0; // 上一有墨迹字形的右边界，不含边界像素
-    int gaps = 0; // 上一有墨迹字形之后的间隔数
-    int slots = 0; // 可用于两端对齐的间隔数
-    bool ink = false; // 已遇到非空字形
-    bool seen = false; // 已遇到字符
-    bool known = true; // 当前行的字形边界均已知
+    int capacity = 0; // Total pixels the current line can safely tighten
+    int tail_blank = 0; // Trailing whitespace reclaimable when the last character is small punctuation
+    int advance = 0; // Accumulated advance from the previous inked glyph to the current character
+    int right = 0; // Right edge of the previous inked glyph, excluding the edge pixel
+    int gaps = 0; // Number of gaps after the previous inked glyph
+    int slots = 0; // Number of gaps usable for justification
+    bool ink = false; // A non-empty glyph has been seen
+    bool seen = false; // A character has been seen
+    bool known = true; // All glyph bounds of the current line are known
 
     void Observe(int glyph_advance, int offset, int box_width, bool glyph_known,
                  int gap_limit, bool expand, int trailing_blank = 0) {
@@ -121,14 +121,14 @@ inline bool CanFitTrailingPunctuation(uint32_t cp, int width, int available,
         width > available && width - available <= spacing.capacity + spacing.tail_blank;
 }
 
-// 仅记录最后一个合法断点；源偏移与 UTF-8 长度分开保存，兼容 GBK TXT。
-// ponytail: 不可分字符超过整行或整列容量时按容量换行或换列，避免越界或无限回退。
+// Record only the last valid break point; source offset and UTF-8 length are stored separately for GBK TXT compatibility.
+// ponytail: when an unbreakable character exceeds the line or column capacity, wrap at capacity to avoid overflow or endless backtracking.
 struct VerticalBreakState {
-    size_t glyphs = 0; // 当前行或列的码点数，不含段首缩进
-    uint32_t previous = 0; // 前一码点，零表示行首或列首
-    uint32_t offset = 0; // 合法断点的源偏移
-    size_t text_size = 0; // 合法断点前的 UTF-8 字节数
-    bool valid = false; // 当前行或列存在合法断点
+    size_t glyphs = 0; // Code points in the current line or column, excluding the paragraph indent
+    uint32_t previous = 0; // Previous code point; zero means start of line or column
+    uint32_t offset = 0; // Source offset of the valid break point
+    size_t text_size = 0; // UTF-8 bytes before the valid break point
+    bool valid = false; // The current line or column has a valid break point
 
     void Observe(uint32_t cp, uint32_t source_offset, size_t bytes, bool english_words = false) {
         if (previous && VerticalCanBreak(previous, cp) &&

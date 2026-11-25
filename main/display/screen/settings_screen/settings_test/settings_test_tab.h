@@ -2,5 +2,5 @@
 
 #include <lvgl.h>
 
-/** @brief 构建设置中的测试入口页。 */
+/** @brief Build the test entry page in settings. */
 void SettingsTestTab_Build(lv_obj_t* page);

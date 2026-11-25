@@ -38,9 +38,9 @@
 #include <esp_timer.h>
 
 namespace {
-std::optional<PowerNeedHold> s_network_hold; // 仅由 LVGL 生命周期持有，独立于语音通道
-std::atomic<bool> s_standby{false}; // 阻止待机期间的迟到语音启动和 UI 更新
-bool s_resume_load_pending = false; // 唤醒时新建的助手页在目标帧显示后完成前台业务启动
+std::optional<PowerNeedHold> s_network_hold; // Held only by the LVGL lifecycle, independent of the voice channel
+std::atomic<bool> s_standby{false}; // Blocks late voice start and UI updates during standby
+bool s_resume_load_pending = false; // On wake, the newly created assistant page completes foreground startup after the target frame is shown
 }
 
 AssistantUiState& Assistant_State() {
@@ -54,10 +54,10 @@ bool Assistant_OnVkKey(const char* key) {
     }
     if (AssistantPhoto_ClosePreview()) return true;
 
-    // vk_home：直接出栈（阅读进百问回阅读）；不翻页、不清栈回首页
+    // vk_home: pop directly (reader into Baiwen returns to reader); no page turn, no clearing the stack back to home
     if (std::strcmp(key, "vk_home") == 0) {
         ESP_LOGD(TAG, "vk_home -> navigate back");
-        // 导航可能等待或取消；页面资源统一在实际卸载时清理。
+        // Navigation may wait or be canceled; page resources are cleaned up together at actual unload.
         VkPageRepeatStop();
         ScreenNavigateBack();
         return true;
@@ -68,7 +68,7 @@ bool Assistant_OnVkKey(const char* key) {
             return true;
         }
         ESP_LOGD(TAG, "vk_prev on first page -> navigate back");
-        return false; // 默认策略 ScreenNavigateBack
+        return false; // Default policy ScreenNavigateBack
     }
 
     if (!Assistant_State().layout.has_a2ui_content || Assistant_State().layout.pages.empty()) {
@@ -93,7 +93,7 @@ void Assistant_OnAssistantLifecycle(lv_event_t* e) {
         const bool hold_through = BootKey_IsHeld();
         if (auto* disp = LVAdapterDisplay::Instance()) {
             disp->SetStatusTitlePrefix(nullptr);
-            // 顶栏：联网提示走 SetStatus；聆听/说话文案过滤；Idle 后刷时钟
+            // Top bar: network prompts go through SetStatus; listening/speaking text is filtered; refresh the clock after Idle
             disp->SetIdleStatusMode(IdleStatusMode::kClock);
             disp->UpdateStatusBar(true);
         }
@@ -129,7 +129,7 @@ void Assistant_OnAssistantLifecycle(lv_event_t* e) {
         Assistant_StopPttWaveAnim();
         ScreenPaintCoalesceReset(&Assistant_State().stream.page_paint);
         a2ui_set_host(nullptr);
-        // 保留 Assistant_State().layout.flow/Assistant_State().layout.pages；须先毁引用像素的控件，再 a2ui_image_clear（与 Assistant_ClearSession 同序）
+        // Keep Assistant_State().layout.flow/Assistant_State().layout.pages; destroy widgets referencing pixels first, then a2ui_image_clear (same order as Assistant_ClearSession)
         a2ui_image_abort_loads();
         if (Assistant_State().chrome.content != nullptr && lv_obj_is_valid(Assistant_State().chrome.content)) {
             lv_obj_clean(Assistant_State().chrome.content);
@@ -175,19 +175,19 @@ void Assistant_OpenAssistantAsync(void* /*arg*/) {
 }
 
 bool Assistant_OnBootPressDown() {
-    // 开听只走 LongPress / hold-through；按下不听，避免短按先闪「聆听中」
+    // Listening starts only via LongPress / hold-through; pressing does not listen, so a short press does not flash "Listening"
     ESP_LOGD(TAG, "boot press-down ignored for listen (click/long own the semantics)");
     return true;
 }
 
 bool Assistant_OnBootPressUp() {
-    // BootKey 已清 IsHeld；屏触仍按住时不能停听，否则多源 PTT 会互相打断
+    // BootKey has cleared IsHeld; must not stop listening while touch is still held, otherwise multi-source PTT would interrupt itself
     Assistant_StopListeningIfNoPttHeld("boot press-up");
     return true;
 }
 
 bool Assistant_OnBootLongPress() {
-    // 仅开听；打断说话由 StartListening(Speaking) 内部处理，不走 AbortSpeakingToIdle
+    // Only start listening; interrupting speech is handled inside StartListening(Speaking), not via AbortSpeakingToIdle
     ESP_LOGD(TAG, "boot long-press (500ms) -> StartListening (PTT arm, not click-Assistant_abort)");
     ScreenLvAsync([](void*) {
         if (!AssistantScreen::IsActive() || !BootKey_IsHeld()) return;
@@ -199,7 +199,7 @@ bool Assistant_OnBootLongPress() {
 }
 
 bool Assistant_OnBootClick() {
-    // 仅短按打断 → 待命；进待机改走电源键。长按回合已在 BootKey 层屏蔽。
+    // Only a short press interrupts -> idle; entering standby uses the power key. Long-press rounds are already masked in the BootKey layer.
     if (BootKey_DidLongPress()) {
         ESP_LOGD(TAG, "boot short ignored: long-press already armed listen");
         return true;
@@ -217,7 +217,7 @@ bool Assistant_OnVkKeyLongPress(const char* key) {
     if (key == nullptr) {
         return false;
     }
-    // vk_home 长按不消费 → VkKey 默认一键回系统首页（不再作 PTT）
+    // vk_home long press not consumed -> VkKey default one-key return to the system home (no longer PTT)
     if (!AssistantScreen::IsActive()) {
         return false;
     }
@@ -236,7 +236,7 @@ bool Assistant_OnVkKeyPressUp(const char* key) {
 }
 
 bool AssistantScreen::IsActive() {
-    // 主事件循环 / SetStatus 会跨线程调用；勿 lv_obj_is_valid / lv_screen_active
+    // Called across threads by the main event loop / SetStatus; do not use lv_obj_is_valid / lv_screen_active
     return Assistant_State().active.load(std::memory_order_acquire) && !s_standby.load();
 }
 
@@ -311,7 +311,7 @@ lv_obj_t* AssistantScreen::Create() {
     lv_obj_set_style_text_color(scr, lv_color_black(), 0);
     Assistant_DisableScroll(scr);
 
-    // 顶栏与其它 App 共用 ScreenCreateStatusBar（25@2），勿用会话 30px 字
+    // The top bar shares ScreenCreateStatusBar (25@2) with other apps; do not use the session 30px font
     EpdStatusBar status = ScreenCreateStatusBar(scr);
     const lv_coord_t header_h = status.height;
     const lv_coord_t body_h = LV_VER_RES - header_h - kFooterH - kPageIndicatorH;
@@ -345,7 +345,7 @@ lv_obj_t* AssistantScreen::Create() {
     lv_obj_clear_flag(content, LV_OBJ_FLAG_CLICKABLE);
     Assistant_DisableScroll(content);
 
-    // 空会话页由 LVGL 控件绘制，状态栏保持在最上层。
+    // The empty session page is drawn with LVGL widgets; the status bar stays on top.
     lv_obj_t* idle_hint = lv_obj_create(scr);
     lv_obj_remove_style_all(idle_hint);
     lv_obj_set_size(idle_hint, LV_HOR_RES, LV_VER_RES);
@@ -355,7 +355,7 @@ lv_obj_t* AssistantScreen::Create() {
     lv_obj_move_foreground(status.bar);
     lv_obj_move_foreground(status.overlay);
 
-    // 录音波形叠在状态栏条带居中：高度约半栏偏矮、竖条更密；不改状态栏尺寸；按住说话时盖住时钟
+    // Recording waveform overlays the status bar strip centered: height about half the bar or less, denser bars; status bar size unchanged; covers the clock while push-to-talk is held
     Assistant_State().ptt.ptt_wave_max_h = header_h / 2;
     if (Assistant_State().ptt.ptt_wave_max_h < kPttWaveMinBarH) {
         Assistant_State().ptt.ptt_wave_max_h = kPttWaveMinBarH;
@@ -364,7 +364,7 @@ lv_obj_t* AssistantScreen::Create() {
     lv_obj_align(ptt_wave, LV_ALIGN_TOP_MID, 0, (header_h - Assistant_State().ptt.ptt_wave_max_h) / 2);
     lv_obj_add_flag(ptt_wave, LV_OBJ_FLAG_HIDDEN);
 
-    // 正文透明层只翻页，覆盖欢迎页但不覆盖顶栏或底栏。
+    // Transparent body layer only turns pages; covers the welcome page but not the top or bottom bar.
     auto* page_hit = lv_obj_create(scr);
     lv_obj_remove_style_all(page_hit);
     lv_obj_set_size(page_hit, LV_HOR_RES, body_h);
@@ -386,7 +386,7 @@ lv_obj_t* AssistantScreen::Create() {
     Assistant_DisableScroll(bar);
     const bool baiwen = chat_cloud::ActiveProvider() == chat_cloud::Provider::Baiwen;
     const bool camera_available = baiwen && Board::GetInstance().GetCamera() != nullptr;
-    // 百问固定预留拍照入口，检测完成只显示图标，不移动录音区域。
+    // Baiwen always reserves the camera entry; after detection only the icon is shown, the recording area does not move.
     const lv_coord_t camera_w = baiwen ? kFooterActionW : 0;
     lv_obj_t* touch_ptt_hit = Assistant_CreateTouchPttHitLayer(bar);
     lv_obj_set_pos(touch_ptt_hit, camera_w + UiSx(4), 0);
@@ -602,8 +602,8 @@ bool AssistantScreen::EndPhotoListening(uint32_t turn) {
 
 bool AssistantScreen::UploadPhotoQuestion(uint32_t turn, bool ready) {
     struct Result {
-        uint32_t turn; // 提问轮次。
-        bool ready; // WebSocket 会话是否就绪。
+        uint32_t turn; // Question round.
+        bool ready; // Whether the WebSocket session is ready.
     };
     auto* result = new (std::nothrow) Result{turn, ready};
     if (!result) {
@@ -622,9 +622,9 @@ bool AssistantScreen::UploadPhotoQuestion(uint32_t turn, bool ready) {
 
 void AssistantScreen::PhotoQuestionError(const std::string& image_id, bool reupload, bool disabled) {
     struct Error {
-        std::string image_id; // 失败问题关联的图片编号，仅用于匹配，不写入日志。
-        bool reupload; // 是否需要重新上传原图。
-        bool disabled; // 服务端是否未开启识图。
+        std::string image_id; // Image ID associated with the failed question, used only for matching, not written to logs.
+        bool reupload; // Whether the original image needs re-uploading.
+        bool disabled; // Whether the server has image recognition disabled.
     };
     Error* error = nullptr;
     try { error = new Error{image_id, reupload, disabled}; }

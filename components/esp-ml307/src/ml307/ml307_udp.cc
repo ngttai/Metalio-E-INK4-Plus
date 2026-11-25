@@ -69,7 +69,7 @@ bool Ml307Udp::Connect(const std::string& host, int port) {
     // Clear bits
     xEventGroupClearBits(event_group_handle_, ML307_UDP_CONNECTED | ML307_UDP_DISCONNECTED | ML307_UDP_ERROR);
 
-    // 检查这个 id 是否已经连接
+    // Check whether this id is already connected
     std::string command = "AT+MIPSTATE=" + std::to_string(udp_id_);
     at_uart_->SendCommand(command);
     auto bits = xEventGroupWaitBits(event_group_handle_, ML307_UDP_INITIALIZED, pdTRUE, pdFALSE, pdMS_TO_TICKS(UDP_CONNECT_TIMEOUT_MS));
@@ -78,16 +78,16 @@ bool Ml307Udp::Connect(const std::string& host, int port) {
         return false;
     }
 
-    // 断开之前的连接
+    // Disconnect the previous connection
     if (instance_active_) {
         command = "AT+MIPCLOSE=" + std::to_string(udp_id_);
         if (at_uart_->SendCommand(command)) {
-            // 等待断开完成
+            // Wait for disconnect to complete
             xEventGroupWaitBits(event_group_handle_, ML307_UDP_DISCONNECTED, pdTRUE, pdFALSE, pdMS_TO_TICKS(UDP_CONNECT_TIMEOUT_MS));
         }
     }
 
-    // 使用 HEX 编码
+    // Use HEX encoding
     command = "AT+MIPCFG=\"encoding\"," + std::to_string(udp_id_) + ",1,1";
     if (!at_uart_->SendCommand(command)) {
         ESP_LOGE(TAG, "Failed to set HEX encoding");
@@ -99,7 +99,7 @@ bool Ml307Udp::Connect(const std::string& host, int port) {
         return false;
     }
 
-    // 打开 UDP 连接
+    // Open UDP connection
     command = "AT+MIPOPEN=" + std::to_string(udp_id_) + ",\"UDP\",\"" + host + "\"," + std::to_string(port) + ",,0";
     if (!at_uart_->SendCommand(command)) {
         last_error_ = at_uart_->GetCmeErrorCode();
@@ -107,7 +107,7 @@ bool Ml307Udp::Connect(const std::string& host, int port) {
         return false;
     }
 
-    // 等待连接完成
+    // Wait for connection to complete
     bits = xEventGroupWaitBits(event_group_handle_, ML307_UDP_CONNECTED | ML307_UDP_ERROR, pdTRUE, pdFALSE, UDP_CONNECT_TIMEOUT_MS / portTICK_PERIOD_MS);
     if (bits & ML307_UDP_ERROR) {
 
@@ -139,10 +139,10 @@ int Ml307Udp::Send(const std::string& data) {
         return -1;
     }
 
-    // 在循环外预先分配command
+    // Preallocate command outside the loop
     std::string command = "AT+MIPSEND=" + std::to_string(udp_id_) + "," + std::to_string(data.size()) + ",";
     
-    // 直接在command字符串上进行十六进制编码
+    // Hex-encode directly into the command string
     at_uart_->EncodeHexAppend(command, data.data(), data.size());
     command += "\r\n";
     

@@ -2,24 +2,24 @@
 
 /**
  * @file assistant_chat_store.h
- * @brief 启动周期内可选的 SD A2UI JSON 会话日志
+ * @brief Optional per-boot SD A2UI JSON session log
  *
- * 架构
+ * Architecture
  * ----
- * - 职责：仅存储（目录 / 开机清空 / 序号文件 / FIFO）。解析与 LVGL 仍在
- *   assistant_screen.cc — 本模块不碰 UI。
- * - 路径：`SD_PATH_CHAT_LOG`（`/sdcard/metalio/e-ink/temp/bwchat/messages`）。
- *   无 SD → 禁用（纯 RAM 会话，与原先行为一致）。
- *   有 SD → 开机清空，再追加每条已接受的下行 JSON。
- * - 布局：每轮一文件 `mNNNNN.json`（原始 UTF-8 A2UI 对象）。序号即回放顺序。
- *   不跨开机持久化。
- * - 预算（日常聊天，非无限归档）：
- *     单文件 ≤ 24KB，≤ 40 个文件，合计 ≤ 192KB。
- *   超限先删最旧再写（不碎片保留）。
- * - 失败策略：不拖垮开机或聊天 UI。
+ * - Responsibility: storage only (directory / clear on boot / sequence files / FIFO). Parsing and LVGL stay in
+ *   assistant_screen.cc; this module does not touch the UI.
+ * - Path: `SD_PATH_CHAT_LOG` (`/sdcard/metalio/e-ink/temp/bwchat/messages`).
+ *   No SD -> disabled (RAM-only session, same as the previous behavior).
+ *   With SD -> clear on boot, then append each accepted downlink JSON.
+ * - Layout: one file per round `mNNNNN.json` (raw UTF-8 A2UI object). Sequence number is the replay order.
+ *   Not persisted across boots.
+ * - Budget (everyday chat, not an unlimited archive):
+ *     per file <= 24KB, <= 40 files, total <= 192KB.
+ *   When over the limit, delete the oldest first and then write (no partial retention).
+ * - Failure policy: never break boot or the chat UI.
  *
- * 线程：互斥保护。典型调用方：Application::Start（init）、
- * AssistantScreen::AddMessage / Create（已在 LVGL 任务；载荷较小）。
+ * Threading: mutex protected. Typical callers: Application::Start (init),
+ * AssistantScreen::AddMessage / Create (already on the LVGL task; payloads are small).
  */
 
 #include <stddef.h>
@@ -35,35 +35,35 @@ extern "C" {
 #define ASSISTANT_CHAT_STORE_BASE_PATH SD_PATH_CHAT_LOG
 
 /**
- * @brief 若 SD 已挂载：确保目录、清空上一次开机残留并标记就绪
- * @note 无 SD 时返回 ESP_ERR_NOT_FOUND，缓存保持禁用。幂等；不致命。
+ * @brief If SD is mounted: ensure the directory, clear leftovers from the previous boot and mark ready
+ * @note Returns ESP_ERR_NOT_FOUND without SD; the cache stays disabled. Idempotent; non-fatal.
  */
 esp_err_t assistant_chat_store_init(void);
 
 /**
- * @brief 存储是否已就绪（有 SD 且 init 成功）
+ * @brief Whether storage is ready (SD present and init succeeded)
  */
 bool assistant_chat_store_is_ready(void);
 
 /**
- * @brief 尽力追加一条 A2UI JSON 对象（NUL 结尾或显式长度）
- * @note 超大记录跳过。预算溢出 → 删最旧再写。
+ * @brief Best-effort append of one A2UI JSON object (NUL-terminated or explicit length)
+ * @note Oversized records are skipped. Budget overflow -> delete the oldest then write.
  */
 esp_err_t assistant_chat_store_append(const char *json, size_t len);
 
 /**
- * @brief 删除全部记录（deleteSurface / 显式清空）。未就绪则为空操作。
+ * @brief Delete all records (deleteSurface / explicit clear). No-op if not ready.
  */
 esp_err_t assistant_chat_store_wipe(void);
 
 /**
- * @brief 按序号遍历记录。回调内不得重入本模块。
- * @note json 为 NUL 结尾，仅在回调期间有效。
- *       零记录仍返回 ESP_OK；未启用返回 ESP_ERR_INVALID_STATE。
+ * @brief Iterate records in sequence order. The callback must not re-enter this module.
+ * @note json is NUL-terminated and valid only during the callback.
+ *       Returns ESP_OK even with zero records; returns ESP_ERR_INVALID_STATE if not enabled.
  */
 typedef bool (*assistant_chat_store_visit_fn)(const char *json, size_t len, void *ctx);
 
-/** @brief 按序遍历当日会话记录 */
+/** @brief Iterate today's session records in order */
 esp_err_t assistant_chat_store_for_each(assistant_chat_store_visit_fn fn, void *ctx);
 
 #ifdef __cplusplus

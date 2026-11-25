@@ -36,7 +36,7 @@ void UvcStillCamera::ReleaseJpeg() {
 }
 
 void UvcStillCamera::ReleaseHardware() {
-    // StopSession(=ParkSession) 内部已：关流 → MUX=flash → 等 disconnect → 卸 UVC → ALL_FREE
+    // StopSession(=ParkSession) already does internally: close stream -> MUX=flash -> wait disconnect -> uninstall UVC -> ALL_FREE
     if (UsbUvcStill::IsSessionActive()) {
         UsbUvcStill::StopSession();
         mux_held_ = false;
@@ -73,7 +73,7 @@ bool UvcStillCamera::Capture() {
         return false;
     }
 
-    // 与自动测试一致：先 OTG 供电，再拉低 P0.0 切摄像头
+    // Same as the auto test: OTG power first, then pull P0.0 low to switch to the camera
     if (cx25601n_is_ready()) {
         const esp_err_t otg = cx25601n_enable_otg(true);
         if (otg != ESP_OK) {
@@ -113,7 +113,7 @@ bool UvcStillCamera::Capture() {
     }
 
     ESP_LOGI(TAG, "Captured JPEG %u bytes", (unsigned)jpeg_.len);
-    // JPEG 已在内存：立刻按安全时序释放 USB，避免 Explain/HTTP 结束后再切 MUX 触发 hub abort
+    // JPEG is in memory: release USB immediately in safe order, avoiding a hub abort from switching MUX after Explain/HTTP finishes
     ReleaseHardware();
     return true;
 }
@@ -148,7 +148,7 @@ std::string UvcStillCamera::Explain(const std::string& question) {
         throw std::runtime_error("No photo captured");
     }
 
-    // Capture 成功路径已释放 USB；此处幂等兜底，保证 HTTP 全程不持有 UVC 会话
+    // The Capture success path already released USB; idempotent fallback here, ensuring no UVC session is held during HTTP
     ReleaseHardware();
 
     auto network = Board::GetInstance().GetNetwork();

@@ -24,28 +24,28 @@ enum class ContentKind : uint8_t {
 };
 
 struct BookInfo {
-    std::string path;       // 绝对路径，如 /sdcard/metalio/e-ink/books/foo.epub
-    std::string title;      // 显示名（文件名或 OPF 标题）
+    std::string path;       // Absolute path, e.g. /sdcard/metalio/e-ink/books/foo.epub
+    std::string title;      // Display name (file name or OPF title)
     std::string author;
     BookFormat format = BookFormat::kUnknown;
     size_t file_size = 0;
-    int64_t mtime = 0;      // 文件修改时间（秒），书库列表按最新优先排序
+    int64_t mtime = 0;      // File modification time (seconds); library list sorts newest first
 };
 
-// 章节/正文中的一段内容：纯文本或图片（EPUB 内路径 / 外部文件路径）
+// A piece of content in a chapter/body: plain text or image (path inside EPUB / external file path)
 struct ContentBlock {
     ContentKind kind = ContentKind::kText;
     std::string text;       // kText
-    std::string image_href; // kImage：相对 EPUB 根或绝对文件路径
-    int image_width = 0, image_height = 0; // kImage：已知原图尺寸，未知为 0
-    bool chapter_title = false; // 章名段：分页后加粗居中；可含「第N章」换行接章节名
-    bool continuation = false; // 同一段正文的后续片段
-    bool continues = false; // 此片段之后同一段正文还有内容
+    std::string image_href; // kImage: path relative to the EPUB root or absolute file path
+    int image_width = 0, image_height = 0; // kImage: known source image size, 0 if unknown
+    bool chapter_title = false; // Chapter title paragraph: bold and centered after pagination; may contain "Chapter N" then a line break and the chapter name
+    bool continuation = false; // Subsequent fragment of the same body paragraph
+    bool continues = false; // The same body paragraph continues after this fragment
 };
 
-using ContentBlockSink = std::function<bool(ContentBlock&&)>; // 同步消费正文，返回 false 停止读取
+using ContentBlockSink = std::function<bool(ContentBlock&&)>; // Consume body text synchronously; return false to stop reading
 
-// 一页上的一个绘制单元
+// One drawing unit on a page
 struct PageItem {
     uint32_t source_block = UINT32_MAX;
     uint32_t source_begin = 0, source_end = 0;
@@ -54,15 +54,15 @@ struct PageItem {
     std::string image_href;
     lv_coord_t image_w = 0;
     lv_coord_t image_h = 0;
-    // 段首行：渲染侧 pad_left 两字宽（不依赖源文空格/U+3000 字形）
+    // First line of a paragraph: renderer pads left by two glyph widths (independent of source spaces/U+3000 glyphs)
     bool para_indent = false;
-    // 段前加间距（段首行，含不缩进的章名）；渲染侧非页首时插入垂直 spacer
+    // Add spacing before the paragraph (first line, including non-indented chapter titles); renderer inserts a vertical spacer when not at page top
     bool para_gap_before = false;
-    // 章名行：加粗居中；「第N章」与章节名可分行；误识别也不丢句
+    // Chapter title line: bold and centered; "Chapter N" and the chapter name may be split into lines; misdetection does not drop text
     bool chapter_title = false;
-    bool justify = false; // 容量折行的正文续行或续列，两端对齐；段末和章名不拉伸
-    bool hyphenated = false; // 行末包含排版添加的连字符，不属于源正文
-    bool centered = false; // 居中显示正文占位文字，不使用章名样式
+    bool justify = false; // Wrapped body continuation line or column, justified; paragraph ends and chapter titles are not stretched
+    bool hyphenated = false; // Line ends with a hyphen added by layout, not part of the source text
+    bool centered = false; // Center the body placeholder text without chapter title style
 };
 
 struct Page {
@@ -70,20 +70,20 @@ struct Page {
 };
 
 struct TextStyle {
-    bool inline_images = true; // 显示书籍内图片，关闭时在源位置显示插图占位文字
-    int line_gap = -1; // 行间首选留白像素，负数沿用相对行距
-    int letter_gap = 0; // 每字额外步进像素
-    int indent_chars = 2; // 首行缩进字数
-    int underline_offset = 0; // 装饰线相对默认位置的像素偏移
-    int aa_strength = 1; // 抗锯齿强度：0 弱、1 中、2 强
+    bool inline_images = true; // Show images inside the book; when off, show image placeholder text at the source position
+    int line_gap = -1; // Preferred inter-line gap in pixels; negative keeps relative line spacing
+    int letter_gap = 0; // Extra advance per glyph in pixels
+    int indent_chars = 2; // First-line indent in characters
+    int underline_offset = 0; // Pixel offset of the decoration line relative to its default position
+    int aa_strength = 1; // Anti-aliasing strength: 0 weak, 1 medium, 2 strong
 };
 
-// 阅读排版默认值（与 BookReaderPrefs 标准档一致；经 BookSession::SetLineSpacing 注入）
-constexpr int kReaderLineSpacingPercentDefault = 10; // 标准行疏密，按字体行框比例计算
-constexpr lv_coord_t kReaderParaGapDefault = 56; // 普通段落在行距之外增加的默认段距，单位像素
-constexpr lv_coord_t kReaderChapterTitleAfterGap = 10; // 章名与后文额外间距
-constexpr int kReaderUnderlineGap = 2; // 字形与横排下划线或竖排装饰线之间的净空像素数
-constexpr int kReaderUnderlineThickness = 2; // 横排下划线的像素线宽
+// Reader layout defaults (match the BookReaderPrefs standard tier; injected via BookSession::SetLineSpacing)
+constexpr int kReaderLineSpacingPercentDefault = 10; // Standard line density, computed from the font line box ratio
+constexpr lv_coord_t kReaderParaGapDefault = 56; // Default paragraph spacing added beyond line spacing for normal paragraphs, in pixels
+constexpr lv_coord_t kReaderChapterTitleAfterGap = 10; // Extra spacing between a chapter title and the following text
+constexpr int kReaderUnderlineGap = 2; // Clearance in pixels between glyphs and the horizontal underline or vertical decoration line
+constexpr int kReaderUnderlineThickness = 2; // Line width in pixels of the horizontal underline
 
 inline int ReaderGlyphInkBottom(const lv_font_t* font, const lv_font_glyph_dsc_t& glyph) {
     return static_cast<int>(font->line_height) - static_cast<int>(font->base_line) - glyph.ofs_y - 1;
@@ -94,9 +94,9 @@ inline int ReaderUnderlineTop(int ink_bottom) {
 }
 
 struct TextLineLayout {
-    lv_coord_t extent = 0; // 完整阅读视口沿换行方向的长度
-    lv_coord_t line_height = 0; // 包含下划线的字形行框
-    int count = 0; // 同一视口最多容纳的行或列数
+    lv_coord_t extent = 0; // Length of the full reader viewport along the line-wrapping direction
+    lv_coord_t line_height = 0; // Glyph line box including the underline
+    int count = 0; // Maximum number of lines or columns in one viewport
     lv_coord_t CellHeight(int row) const {
         if (count <= 0 || row < 0 || row >= count) return 0;
         return static_cast<lv_coord_t>((static_cast<int64_t>(row + 1) * extent) / count -
@@ -105,14 +105,14 @@ struct TextLineLayout {
     lv_coord_t TextOffset(int row) const { return std::max<lv_coord_t>(0, (CellHeight(row) - line_height) / 2); }
 };
 
-/** @brief 按字体行框、相对疏密及完整视口生成均分余量的行布局。 */
+/** @brief Build a line layout that distributes leftover space evenly from the font line box, relative density and full viewport. */
 inline TextLineLayout MakeTextLineLayout(const lv_font_t* font, lv_coord_t extent,
                                          int spacing_percent, bool vertical = false, int line_gap = -1) {
     TextLineLayout layout;
     layout.extent = std::max<lv_coord_t>(0, extent);
     const int line_h = font && font->line_height > 0 ? font->line_height : 24;
-    // 行内始终预留装饰空间，开关下划线不改变文字位置和分页。
-    // 竖排额外预留 1px 线宽及标题向右加粗的 1px。
+    // Always reserve decoration space in the line so toggling the underline does not change text position or pagination.
+    // Vertical text additionally reserves 1px line width plus 1px for the title's rightward bolding.
     const int frame = line_h + (vertical ? kReaderUnderlineGap + 2 : kReaderUnderlineGap + kReaderUnderlineThickness);
     layout.line_height = static_cast<lv_coord_t>(frame);
     const int gap = line_gap >= 0 ? line_gap : static_cast<int>(
@@ -122,27 +122,27 @@ inline TextLineLayout MakeTextLineLayout(const lv_font_t* font, lv_coord_t exten
     return layout;
 }
 
-/** @brief 段落在普通行距之外增加的间距，章名后附加章后距。 */
+/** @brief Paragraph spacing added beyond normal line spacing; chapter titles add the after-chapter spacing. */
 inline lv_coord_t ReaderParagraphGap(lv_coord_t para_gap, bool previous_title) {
     return static_cast<lv_coord_t>(std::max<lv_coord_t>(0, para_gap) +
         (previous_title ? kReaderChapterTitleAfterGap : 0));
 }
 
 enum class ImageDecodeError : uint8_t {
-    kNone = 0, // 解码成功
-    kInvalidData = 1, // 数据损坏或不完整
-    kUnsupported = 2, // 格式、编码或尺寸不支持
-    kNoMemory = 3, // 内存分配失败或超出解码预算
-    kFileIo = 4, // 文件打开或读取失败
-    kCancelled = 5, // 调用方取消
-    kInvalidArgument = 6, // 解码参数无效
-    kFailed = 7, // 解码器未细分的失败
+    kNone = 0, // Decode succeeded
+    kInvalidData = 1, // Data corrupted or incomplete
+    kUnsupported = 2, // Format, encoding or size not supported
+    kNoMemory = 3, // Memory allocation failed or decode budget exceeded
+    kFileIo = 4, // File open or read failed
+    kCancelled = 5, // Cancelled by caller
+    kInvalidArgument = 6, // Invalid decode parameters
+    kFailed = 7, // Decoder failure without a specific category
 };
 
-// 解码后的封面/插图（L8，适合 I1 墨水屏）
+// Decoded cover/image (L8, suitable for I1 e-ink)
 struct RasterImage {
     lv_image_dsc_t dsc{};
-    std::vector<uint8_t> pixels;  // 拥有像素；dsc.data 指向此处
+    std::vector<uint8_t> pixels;  // Owns the pixels; dsc.data points here
     uint16_t width = 0;
     uint16_t height = 0;
 

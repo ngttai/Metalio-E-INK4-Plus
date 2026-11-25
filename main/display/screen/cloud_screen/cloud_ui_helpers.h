@@ -9,67 +9,67 @@
 #include "cloud_screen/push/push_resources_library.h"
 #include "reader/http_download_file.h"
 
-/** @brief 云页标题字体 */
+/** @brief Cloud page title font */
 const lv_font_t* Cloud_UiFont();
-/** @brief 云页列表项字体 */
+/** @brief Cloud page list item font */
 const lv_font_t* Cloud_ItemFont();
-/** @brief 云页内容宽度 */
+/** @brief Cloud page content width */
 lv_coord_t Cloud_ContentWidth();
-/** @brief 禁用滚动 */
+/** @brief Disable scrolling */
 void Cloud_DisableScroll(lv_obj_t* obj);
-/** @brief 测量文本宽度 */
+/** @brief Measure text width */
 lv_coord_t Cloud_MeasureTextWidth(const lv_font_t* font, const char* text);
-/** @brief 单行省略书名/文件名，避免 WRAP 顶掉底部按钮 */
+/** @brief Single-line ellipsis for book/file name, so WRAP doesn't push out the bottom buttons */
 std::string EllipsizeText(const std::string& text, const lv_font_t* font, lv_coord_t max_w);
-/** @brief 按像素逐字排满最多两行（末行可省略）。 绕开 LVGL 在 LONG_WRAP 时「非行首英文整词不拆」导致的首行留白。 */
+/** @brief Fill up to two lines character by character by pixels (last line may be ellipsized). Works around LVGL LONG_WRAP "not splitting English words not at line start", which leaves the first line blank. */
 std::string Cloud_LayoutTitleTwoLines(const char* text, const lv_font_t* font, lv_coord_t max_w);
-/** @brief 云页居中提示 */
+/** @brief Cloud page centered hint */
 void Cloud_ShowMessage(lv_obj_t* parent, const char* msg);
-/** @brief 取消状态提示清除定时器 */
+/** @brief Cancel the status hint clear timer */
 void CancelStatusClearTimer();
-/** @brief 把状态提示应用到 UI */
+/** @brief Apply status hint to UI */
 void ApplyStatusTipUi();
-/** @brief 设置状态提示文案 */
+/** @brief Set status hint text */
 void SetStatusTip(const char* text, bool auto_clear);
-/** @brief 按全部待收重建列表 */
+/** @brief Rebuild list from all inbox items */
 void RebuildFiltered();
-/** @brief 刷新分区标题 */
+/** @brief Refresh section title */
 void RefreshSectionTitle();
-/** @brief 刷新 APP 推送框内的类型筛选 */
+/** @brief Refresh type filter inside APP push frame */
 void RefreshFilterUi();
-/** @brief Tab 按钮样式 */
+/** @brief Tab button style */
 void StyleTabBtn(lv_obj_t* btn, lv_obj_t* lbl, bool on);
-/** @brief 刷新 Tab 选中态 */
+/** @brief Refresh Tab selected state */
 void RefreshTabUi();
-/** @brief 同步多选集合容量 */
+/** @brief Sync multi-select set capacity */
 void SyncSelectedSize();
-/** @brief 已选数量 */
+/** @brief Selected count */
 int SelectedCount();
-/** @brief 项是否已选 */
+/** @brief Whether item is selected */
 bool ItemSelected(int idx);
-/** @brief 切换项选中 */
+/** @brief Toggle item selection */
 void ToggleItemSelected(int idx);
-/** @brief 刷新底栏模式 */
+/** @brief Refresh bottom bar mode */
 void RefreshFooterMode();
-/** @brief 退出多选（扩展参数） */
+/** @brief Exit multi-select (extended parameters) */
 void ExitMultiModeEx(bool rebuild, bool clear_status);
-/** @brief 退出多选 */
+/** @brief Exit multi-select */
 void ExitMultiMode(bool rebuild);
-/** @brief 进入多选 */
+/** @brief Enter multi-select */
 void EnterMultiModeSelect(int idx);
-/** @brief 填充预览元信息 */
+/** @brief Fill preview metadata */
 void FillPreviewMeta(const reader::CloudPushResource* item);
-/** @brief 云页 UI 是否仍存活 */
+/** @brief Whether cloud page UI is still alive */
 bool ScreenAlive();
-/** @brief 当前操作代数是否仍有效 */
+/** @brief Whether the current operation generation is still valid */
 bool OpStillValid(uint32_t op_gen);
-/** @brief 同步是否忙碌 */
+/** @brief Whether sync is busy */
 bool SyncBusy();
-/** @brief 分块下载封面到共享临时文件 */
+/** @brief Download cover in chunks to a shared temp file */
 std::shared_ptr<reader::HttpTempFile> Cloud_DownloadCover(const char* url, reader::HttpCacheApp app = reader::HttpCacheApp::Transfer);
-/** @brief 列表总页数 */
+/** @brief Total list page count */
 int PageCount();
-/** @brief 钳制页码 */
+/** @brief Clamp page number */
 void ClampPage();
-/** @brief 设置页脚文案 */
+/** @brief Set footer text */
 void SetPageFooterText(const char* text);
