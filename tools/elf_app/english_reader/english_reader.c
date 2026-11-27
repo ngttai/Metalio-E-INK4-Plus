@@ -1,5 +1,8 @@
 #include "app_util.h"
 #include "content.h"
+// Vietnamese UI shows the Vietnamese meaning column; other languages keep the Chinese one.
+static int Vi(void){return app->language&&app->language[0]=='v';}
+static const char* Meaning(const Word* w){return Vi()?w->vi:w->zh;}
 static unsigned mode, chapter, page, toc, word_page, quiz, attempts, correct;
 static int answered;
 static void* heading;
@@ -24,10 +27,10 @@ static void Show(void) {
         app->set_text(content,text);ResetText();Number(word_page+1);Add(" / ");Number(WORD_COUNT);
         Add(zh?"  选择序号查看释义":" | Choose a number for meaning");
     } else {
-        Add(zh?"选择对应的中文释义":"Choose the Chinese meaning");app->set_text(heading,text);ResetText();
+        Add(zh?"选择对应的中文释义":Vi()?"Choose the Vietnamese meaning":"Choose the Chinese meaning");app->set_text(heading,text);ResetText();
         const unsigned item=quiz*7%WORD_COUNT, answer=quiz%4;
         Add(words[item].en);Add("\n\n");
-        for(unsigned i=0;i<4;++i){Number(i+1);Add(". ");Add(words[(item+(i+4-answer)%4*17)%WORD_COUNT].zh);Add("\n\n");}
+        for(unsigned i=0;i<4;++i){Number(i+1);Add(". ");Add(Meaning(&words[(item+(i+4-answer)%4*17)%WORD_COUNT]));Add("\n\n");}
         app->set_text(content,text);ResetText();Add(zh?"答对 ":"Correct ");Number(correct);Add(" / ");Number(attempts);
     }
     app->set_text(footer,text);
@@ -46,13 +49,13 @@ static void Click(void* context) {
     if(key>3)return;
     if(mode==0) {if(toc+key>=CHAPTER_COUNT)return;chapter=toc+key;page=chapters[chapter].first;mode=1;app->set_text(result,"");Show();}
     else if(mode==1){page=chapters[chapter].first+(chapters[chapter].count-1)*key/3;Show();}
-    else if(mode==2){if(word_page+key>=WORD_COUNT)return;ResetText();Add(words[word_page+key].en);Add("  ");Add(words[word_page+key].zh);app->set_text(result,text);}
+    else if(mode==2){if(word_page+key>=WORD_COUNT)return;ResetText();Add(words[word_page+key].en);Add("  ");Add(Meaning(&words[word_page+key]));app->set_text(result,text);}
     else {
         if(answered)return;
         answered=1;++attempts;
         const int right=key==quiz%4;if(right)++correct;
         ResetText();Add(right?(zh?"回答正确":"Correct answer"):(zh?"正确释义：":"Correct meaning: "));
-        if(!right)Add(words[quiz*7%WORD_COUNT].zh);
+        if(!right)Add(Meaning(&words[quiz*7%WORD_COUNT]));
         app->set_text(result,text);Show();
     }
 }

@@ -36,20 +36,21 @@ for title, body in chapters:
 words = []
 seen = set()
 for line in (root/'words.tsv').read_text(encoding='utf-8').splitlines():
-    en, zh = line.split('\t')
+    en, zh, *rest = line.split('\t')
+    vi = rest[0] if rest else zh  # optional Vietnamese meaning column
     if en not in seen:
         seen.add(en)
-        words.append((en, zh))
+        words.append((en, zh, vi))
 assert len(words) > 150
 quote = lambda s: json.dumps(s, ensure_ascii=False)
 out = ['typedef struct {\n    const char* title; // 章节名称\n    unsigned first; // 首个阅读页索引\n    unsigned count; // 章节页数\n} Chapter;',
-       'typedef struct {\n    const char* en; // 英文词条\n    const char* zh; // 中文释义\n} Word;',
+       'typedef struct {\n    const char* en; // 英文词条\n    const char* zh; // 中文释义\n    const char* vi; // Vietnamese meaning\n} Word;',
        'static const char* const pages[] = {']
 out.extend(quote(page)+',' for page in pages)
 out.extend(['};', 'static const Chapter chapters[] = {'])
 out.extend('{'+quote(title)+f',{first},{count}'+'},' for title,first,count in index)
 out.extend(['};','static const Word words[] = {'])
-out.extend('{'+quote(en)+','+quote(zh)+'},' for en,zh in words)
+out.extend('{'+quote(en)+','+quote(zh)+','+quote(vi)+'},' for en,zh,vi in words)
 out.extend(['};',f'#define PAGE_COUNT {len(pages)}u',f'#define CHAPTER_COUNT {len(index)}u',f'#define WORD_COUNT {len(words)}u'])
 (root/'content.h').write_text('\n'.join(out)+'\n',encoding='utf-8')
 print(f'Book: {len(pages)} pages, {len(index)} sections, {len(words)} words; source SHA256 {hashlib.sha256((root/"book.txt").read_bytes()).hexdigest()}')

@@ -539,7 +539,7 @@ int app_main(int argc, char** argv) {
     width = api->width;
     height = api->height;
     if (width < 500 || height < width || width > 1024 || height > 1600) return XZ_APP_ERR_UNSUPPORTED;
-    zh = !api->language || api->language[0] != 'e';
+    zh = api->language && api->language[0] == 'z';  // zh-* only; en-US, vi-VN, ... use English
     uint8_t data[43];
     const int stored = api->storage_read(api->host_context, "records", data, sizeof(data));
     for (int i = 0; i < 4; ++i) records[i].recent = 255;

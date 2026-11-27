@@ -226,7 +226,7 @@ int app_main(int argc, char** argv) {
     if (api->record_get_caps(api->host_context, &caps) != XZ_APP_OK || !(caps.formats & XZ_APP_AUDIO_WAV_PCM)) return XZ_APP_ERR_UNSUPPORTED;
     caps.struct_size = sizeof(caps);
     if (api->audio_get_caps(api->host_context, &caps) != XZ_APP_OK || !(caps.formats & XZ_APP_AUDIO_WAV_PCM)) return XZ_APP_ERR_UNSUPPORTED;
-    zh = !api->language || api->language[0] != 'e';
+    zh = api->language && api->language[0] == 'z';  // zh-* only; en-US, vi-VN, ... use English
 
     const int pad = 24, gap = 16, width = api->width - pad * 2, inner = width - 48;
     const int btn_h = 76, main_w = (inner - gap) * 2 / 3, side_w = inner - gap - main_w;
