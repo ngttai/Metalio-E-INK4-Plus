@@ -151,6 +151,63 @@
         }
     }
 
+    static lv_coord_t Home_SlashTextWidth(const char *txt, const lv_font_t *font, lv_coord_t letter_space)
+    {
+        lv_point_t size;
+        lv_text_get_size(&size, txt, font, letter_space, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        return size.x;
+    }
+
+    // Widest single word of txt (words split on spaces).
+    static lv_coord_t Home_SlashWidestWord(const char *txt, const lv_font_t *font, lv_coord_t letter_space)
+    {
+        char word[64];
+        lv_coord_t widest = 0;
+        while (*txt != '\0')
+        {
+            while (*txt == ' ')
+                txt++;
+            size_t n = std::strcspn(txt, " ");
+            if (n == 0)
+                break;
+            const size_t len = n < sizeof(word) - 1 ? n : sizeof(word) - 1;
+            std::memcpy(word, txt, len);
+            word[len] = '\0';
+            const lv_coord_t w = Home_SlashTextWidth(word, font, letter_space);
+            if (w > widest)
+                widest = w;
+            txt += n;
+        }
+        return widest;
+    }
+
+    // Pick how the name fits beside the icon: one line at 30px, else two lines at 30px when every word fits,
+    // else 25px (one line or wrapped).
+    static void Home_FitSlashName(lv_obj_t *name)
+    {
+        if (name == nullptr)
+            return;
+        lv_obj_update_layout(name);
+        const lv_coord_t avail = lv_obj_get_content_width(name);
+        if (avail <= 0)
+            return;
+        const char *txt = lv_label_get_text(name);
+        const lv_coord_t ls = lv_obj_get_style_text_letter_space(name, LV_PART_MAIN);
+        const lv_font_t *big = lv_obj_get_style_text_font(name, LV_PART_MAIN);
+        if (Home_SlashTextWidth(txt, big, ls) <= avail)
+            return;
+        if (std::strchr(txt, ' ') != nullptr && Home_SlashWidestWord(txt, big, ls) <= avail)
+        {
+            lv_label_set_long_mode(name, LV_LABEL_LONG_WRAP);
+            return;
+        }
+        const lv_font_t *small = fontpack_lv_font_get(25, 2);
+        if (small != nullptr)
+            lv_obj_set_style_text_font(name, small, 0);
+        if (Home_SlashTextWidth(txt, small != nullptr ? small : big, ls) > avail)
+            lv_label_set_long_mode(name, LV_LABEL_LONG_WRAP);
+    }
+
     void Home_CreateSlashAppCell(lv_obj_t *row, const AppEntry &entry, int row_i, int col,
                             lv_coord_t row_h, lv_coord_t cell_w)
     {
@@ -209,8 +266,9 @@
             lv_obj_set_style_image_recolor_opa(icon, LV_OPA_COVER, 0);
             lv_obj_clear_flag(icon, LV_OBJ_FLAG_CLICKABLE);
         };
+        lv_obj_t *name = nullptr;
         auto make_name = [&]() {
-            lv_obj_t *name = lv_label_create(cell);
+            name = lv_label_create(cell);
             lv_label_set_text(name, Home_AppLabel(entry));
             lv_label_set_long_mode(name, LV_LABEL_LONG_CLIP);
             const lv_font_t *name_font = fontpack_lv_font_get(30, 2);
@@ -219,6 +277,9 @@
                 name_font = fontpack_lv_font_ui();
             }
             lv_obj_set_style_text_font(name, name_font, 0);
+            // Take only the space left beside the icon so long names (sideloaded apps) can't spill into the next card.
+            lv_obj_set_flex_grow(name, 1);
+            lv_obj_set_style_text_align(name, left ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_RIGHT, 0);
             lv_obj_add_event_cb(name, Home_OnAppNameDraw, LV_EVENT_DRAW_MAIN_END, nullptr);
             lv_obj_set_style_text_color(name, fg, 0);
             lv_obj_clear_flag(name, LV_OBJ_FLAG_CLICKABLE);
@@ -234,5 +295,6 @@
             make_name();
             make_icon();
         }
+        Home_FitSlashName(name);
     }
 
