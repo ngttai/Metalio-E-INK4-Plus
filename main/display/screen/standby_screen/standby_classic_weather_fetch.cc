@@ -2,6 +2,7 @@
 
 #include "standby_classic_priv.h"
 #include "standby_classic_weather_fetch.h"
+#include "standby_classic_weather_store.h"
 #include "screen_common.h"
 #include <cstdio>
 #include <cstring>
@@ -38,6 +39,95 @@ void StandbyClassic_PostWeatherUi() {
     }
 }
 
+// Weather comes from Open-Meteo (free, no key). Location comes from a geo-IP
+// lookup, because the vendor's private weather/location endpoints are not public.
+// The day's forecast (weather code + max temperature) is cached once per day.
+static constexpr const char* kGeoIpUrls[] = {
+    "https://ipwho.is/",
+    "https://ipapi.co/json/",  // fallback; rate-limits shared IPs (HTTP 429)
+};
+
+static bool HttpGetText(const std::string& url, std::string& body_out, std::string& err_out) {
+    body_out.clear();
+    auto network = Board::GetInstance().GetNetwork();
+    if (network == nullptr) {
+        err_out = Lang::Strings::STANDBY_NO_NETWORK;
+        return false;
+    }
+    auto http = network->CreateHttp(0);
+    if (http == nullptr) {
+        err_out = Lang::Strings::STANDBY_CONN_FAIL;
+        return false;
+    }
+    http->SetTimeout(kHttpTimeoutMs);
+    http->SetHeader("User-Agent", "esp32-eink-reader");
+    http->SetHeader("Accept", "application/json");
+    if (!http->Open("GET", url)) {
+        err_out = Lang::Strings::STANDBY_REQUEST_FAIL;
+        return false;
+    }
+    const int status = http->GetStatusCode();
+    body_out = http->ReadAll();
+    http->Close();
+    if (status < 200 || status >= 300) {
+        ESP_LOGW(TAG, "GET %s -> HTTP %d", url.c_str(), status);
+        err_out = Lang::Strings::STANDBY_REQUEST_FAIL;
+        return false;
+    }
+    return true;
+}
+
+static bool ParseLatLon(const std::string& body, double& lat, double& lon) {
+    cJSON* root = cJSON_Parse(body.c_str());
+    if (root == nullptr) return false;
+    const cJSON* la = cJSON_GetObjectItemCaseSensitive(root, "latitude");
+    const cJSON* lo = cJSON_GetObjectItemCaseSensitive(root, "longitude");
+    const bool ok = cJSON_IsNumber(la) && cJSON_IsNumber(lo) &&
+                    !(la->valuedouble == 0.0 && lo->valuedouble == 0.0);
+    if (ok) {
+        lat = la->valuedouble;
+        lon = lo->valuedouble;
+    }
+    cJSON_Delete(root);
+    return ok;
+}
+
+static bool LookupLocation(double& lat, double& lon, std::string& err_out) {
+    std::string body;
+    for (const char* url : kGeoIpUrls) {
+        if (HttpGetText(url, body, err_out) && ParseLatLon(body, lat, lon)) {
+            ESP_LOGI(TAG, "geo-ip ok via %s: %.2f,%.2f", url, lat, lon);
+            return true;
+        }
+        ESP_LOGW(TAG, "geo-ip failed via %s", url);
+    }
+    err_out = Lang::Strings::STANDBY_WEATHER_FAIL;
+    return false;
+}
+
+// WMO weather interpretation code (Open-Meteo) -> phenomenon code used by the icons.
+static const char* WmoToPhenomCode(int wmo) {
+    switch (wmo) {
+        case 0: return "00";                       // Clear
+        case 1: case 2: return "01";               // Mainly clear / partly cloudy
+        case 3: return "02";                       // Overcast
+        case 45: case 48: return "18";             // Fog / rime fog
+        case 51: case 53: case 61: return "07";    // Drizzle, slight rain
+        case 55: case 63: return "08";             // Dense drizzle, moderate rain
+        case 65: return "09";                      // Heavy rain
+        case 56: case 57: case 66: case 67: return "19";  // Freezing drizzle / rain
+        case 71: return "14";                      // Slight snow
+        case 73: return "15";                      // Moderate snow
+        case 75: return "16";                      // Heavy snow
+        case 77: case 85: case 86: return "13";    // Snow grains / snow showers
+        case 80: case 81: return "03";             // Rain showers
+        case 82: return "10";                      // Violent rain showers
+        case 95: return "04";                      // Thunderstorm
+        case 96: case 99: return "05";             // Thunderstorm with hail
+        default: return nullptr;
+    }
+}
+
 bool StandbyClassic_ParseWeatherJson(const std::string& body, WeatherSnap& out, std::string& err) {
     out = WeatherSnap{};
     cJSON* root = cJSON_Parse(body.c_str());
@@ -45,53 +135,31 @@ bool StandbyClassic_ParseWeatherJson(const std::string& body, WeatherSnap& out, 
         err = Lang::Strings::STANDBY_PARSE_FAIL;
         return false;
     }
-    cJSON* code = cJSON_GetObjectItemCaseSensitive(root, "code");
-    if (!cJSON_IsNumber(code) || code->valueint != 0) {
-        cJSON* msg = cJSON_GetObjectItemCaseSensitive(root, "msg");
-        err = (cJSON_IsString(msg) && msg->valuestring != nullptr) ? msg->valuestring
-                                                                   : Lang::Strings::STANDBY_WEATHER_FAIL;
-        cJSON_Delete(root);
-        return false;
-    }
-    cJSON* data = cJSON_GetObjectItemCaseSensitive(root, "data");
-    if (!cJSON_IsObject(data)) {
+    const cJSON* daily = cJSON_GetObjectItemCaseSensitive(root, "daily");
+    if (!cJSON_IsObject(daily)) {
         err = Lang::Strings::STANDBY_NO_DATA;
         cJSON_Delete(root);
         return false;
     }
+    const cJSON* codes = cJSON_GetObjectItemCaseSensitive(daily, "weather_code");
+    const cJSON* tmax = cJSON_GetObjectItemCaseSensitive(daily, "temperature_2m_max");
+    const cJSON* code = cJSON_IsArray(codes) ? cJSON_GetArrayItem(codes, 0) : nullptr;
+    const cJSON* temp = cJSON_IsArray(tmax) ? cJSON_GetArrayItem(tmax, 0) : nullptr;
 
-    cJSON* text = cJSON_GetObjectItemCaseSensitive(data, "text");
-    if (cJSON_IsString(text) && text->valuestring != nullptr) {
-        strlcpy(out.text, text->valuestring, sizeof(out.text));
-    }
-
-    cJSON* lunar = cJSON_GetObjectItemCaseSensitive(data, "lunar");
-    if (cJSON_IsString(lunar) && lunar->valuestring != nullptr) {
-        strlcpy(out.lunar, lunar->valuestring, sizeof(out.lunar));
-    }
-
-    cJSON* temp = cJSON_GetObjectItemCaseSensitive(data, "temp");
     if (cJSON_IsNumber(temp)) {
-        out.temp = temp->valueint;
+        const double t = temp->valuedouble;
+        out.temp = static_cast<int>(t < 0 ? t - 0.5 : t + 0.5);
         out.has_temp = true;
     }
-
-    char num_buf[8] = {};
-    const char* api_code = nullptr;
-    cJSON* phen = cJSON_GetObjectItemCaseSensitive(data, "phenomena");
-    if (phen == nullptr) {
-        phen = cJSON_GetObjectItemCaseSensitive(data, "phenomenon");
-    }
-    if (cJSON_IsString(phen) && phen->valuestring != nullptr) {
-        api_code = phen->valuestring;
-    } else if (cJSON_IsNumber(phen)) {
-        StandbyClassic_FormatPhenomCode(num_buf, sizeof(num_buf), phen->valueint);
-        api_code = num_buf;
-    }
-    if (StandbyClassic_CodeKnown(api_code)) {
-        strlcpy(out.icon_code, api_code, sizeof(out.icon_code));
-    } else if (const char* mapped = StandbyClassic_MapTextToCode(out.text)) {
-        strlcpy(out.icon_code, mapped, sizeof(out.icon_code));
+    if (cJSON_IsNumber(code)) {
+        if (const char* phen = WmoToPhenomCode(code->valueint)) {
+            strlcpy(out.icon_code, phen, sizeof(out.icon_code));
+            if (const WeatherPhenom* p = StandbyClassic_FindPhenomByCode(phen)) {
+                strlcpy(out.text, p->en_day, sizeof(out.text));
+            }
+        } else {
+            ESP_LOGW(TAG, "unknown WMO weather code %d", code->valueint);
+        }
     }
 
     out.valid = (out.text[0] != '\0') || out.has_temp;
@@ -105,36 +173,17 @@ bool StandbyClassic_ParseWeatherJson(const std::string& body, WeatherSnap& out, 
 
 bool StandbyClassic_HttpGetWeather(std::string& body_out, std::string& err_out) {
     body_out.clear();
-    auto network = Board::GetInstance().GetNetwork();
-    if (network == nullptr) {
-        err_out = Lang::Strings::STANDBY_NO_NETWORK;
+    double lat = 0;
+    double lon = 0;
+    if (!LookupLocation(lat, lon, err_out)) {
         return false;
     }
-    auto http = network->CreateHttp(0);
-    if (http == nullptr) {
-        err_out = Lang::Strings::STANDBY_CONN_FAIL;
-        return false;
-    }
-    const std::string url = api::WeatherLatestUrl();
-    if (url.empty()) {
-        err_out = "weather api not configured";
-        ESP_LOGI(TAG, "skip weather: cloud endpoints blank");
-        return false;
-    }
-    http->SetTimeout(kHttpTimeoutMs);
-    api::ApplyCommonHeaders(http);
-    if (!http->Open("GET", url)) {
-        err_out = Lang::Strings::STANDBY_REQUEST_FAIL;
-        return false;
-    }
-    const int status = http->GetStatusCode();
-    body_out = http->ReadAll();
-    http->Close();
-    if (status < 200 || status >= 300) {
-        err_out = Lang::Strings::STANDBY_REQUEST_FAIL;
-        return false;
-    }
-    return true;
+    char url[256];
+    std::snprintf(url, sizeof(url),
+                  "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f"
+                  "&daily=weather_code,temperature_2m_max&forecast_days=1&timezone=auto",
+                  lat, lon);
+    return HttpGetText(url, body_out, err_out);
 }
 
 void StandbyClassic_EnsureWeatherCachedLocked() {

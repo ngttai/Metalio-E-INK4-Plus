@@ -75,3 +75,6 @@ CONFIG_HTTPD_WS_SUPPORT=y
 
 # WorkBuddy 设备授权二维码
 CONFIG_LV_USE_QRCODE=y
+CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT=y
+# Accept chains whose top cert is cross-signed by a root no longer in the bundle (e.g. GTS Root R4 via GlobalSign), used by geo-IP services
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_CROSS_SIGNED_VERIFY=y

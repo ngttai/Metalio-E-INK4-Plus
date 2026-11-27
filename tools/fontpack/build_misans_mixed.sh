@@ -59,7 +59,13 @@ cp -f "$FINAL" "${ROOT}/fonts_misans_25_30.fontpack"
 ln -sf "fonts_misans_25_30.fontpack" "${ROOT}/fonts.fontpack"
 # 固件合并 / idf.py flash 默认读 main/assets/fonts/font.fontpack
 mkdir -p "${ROOT}/../../main/assets/fonts"
-cp -f "$FINAL" "${ROOT}/../../main/assets/fonts/font.fontpack"
+# 4/4 Latin + Vietnamese glyphs from Be Vietnam Pro (CJK / emoji / math stay MiSans etc.)
+BVP="${ROOT}/../ttf-fonts/BeVietnamPro"
+echo "==> 4/4 merge Be Vietnam Pro Latin/Vietnamese -> main/assets/fonts/font.fontpack"
+"$PY" merge_latin_into_fontpack.py \
+  --base "$FINAL" \
+  --variant-map "25:2=${BVP}/BeVietnamPro-Regular.ttf,30:2=${BVP}/BeVietnamPro-Regular.ttf,30:4=${BVP}/BeVietnamPro-SemiBold.ttf" \
+  -o "${ROOT}/../../main/assets/fonts/font.fontpack" --verify
 
 SZ=$(stat -c%s "$FINAL")
 echo "DONE ${FINAL} ($(numfmt --to=iec-i --suffix=B "$SZ" 2>/dev/null || echo "${SZ} bytes"))"

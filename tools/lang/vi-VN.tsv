@@ -1,0 +1,1313 @@
+STORE_PREVIOUS_PAGE	Trước
+STORE_NEXT_PAGE	Sau
+STORE_PAGE_RESULTS	Trang này không có ứng dụng chưa cài
+STORE_READING_INSTALLED	Đang đọc ứng dụng đã cài…
+STORE_FETCHING	Đang tải danh sách ứng dụng…
+STORE_FETCHING_DETAIL	Đang tải chi tiết ứng dụng…
+STORE_REFRESHED	Đã cập nhật danh sách ứng dụng
+STORE_OFFLINE_INSTALLED	Không kết nối được App Store. Ứng dụng đã cài vẫn dùng được.
+STORE_NO_INSTALLED	Chưa cài ứng dụng nào
+STORE_EMPTY	Không có ứng dụng
+STORE_QUEUED	Đang chờ
+STORE_CANCELLING	Đang huỷ
+STORE_CANCELLED	Đã huỷ cài đặt
+STORE_VERIFYING	Đang kiểm tra…
+STORE_INSTALLING	Đang cài đặt…
+STORE_REMOVING	Đang gỡ ứng dụng…
+STORE_INSTALLED_DONE	Đã cài ứng dụng
+STORE_UPDATED	Đã cập nhật ứng dụng
+STORE_REMOVED	Đã gỡ ứng dụng
+STORE_FILTER	Lọc
+STORE_ALL	Tất cả
+STORE_ALL_APPS	Tất cả ứng dụng
+STORE_DOWNLOADING	Đang tải
+STORE_UNINSTALLED	Chưa cài
+STORE_INSTALL_STATE	Cài đặt
+STORE_DETAILS	Chi tiết ứng dụng
+STORE_VERSION	Phiên bản
+STORE_SIZE	Dung lượng
+STORE_CATEGORY	Danh mục
+STORE_LANGUAGE	Ngôn ngữ
+STORE_LANGUAGE_ZH	Tiếng Trung giản thể
+STORE_LANGUAGE_EN	Tiếng Anh
+STORE_DESCRIPTION	Mô tả
+STORE_RELEASE_NOTES	Ghi chú phát hành
+STORE_PROVIDER	Nhà cung cấp
+STORE_LAST_UPDATED	Cập nhật lần cuối
+STORE_NOT_PROVIDED	Không có
+STORE_LOCATION	Lưu trữ
+STORE_CHECKING	Đang kiểm tra
+STORE_CANCEL	Huỷ
+STORE_NO_MATCH	Không có ứng dụng phù hợp
+STORE_TITLE	App Store
+STORE_INSTALLED	Đã cài
+STORE_INSTALL	Cài đặt
+STORE_UPDATE	Cập nhật
+STORE_CHECK_UPDATE	Kiểm tra cập nhật
+STORE_UPDATE_CONFIRM_FMT	Có phiên bản mới: %s\nCập nhật ứng dụng này?
+STORE_CONFIRM	Xác nhận
+STORE_RUN	Mở
+STORE_REMOVE	Gỡ cài đặt
+STORE_LOADING	Đang tải ứng dụng…
+STORE_BUSY	Đang xử lý. Vui lòng chờ…
+STORE_DOWNLOAD_BUSY	Đang tải xuống. Vui lòng thử lại sau.
+STORE_CURRENT	Đã là bản mới nhất
+STORE_REMOVE_CONFIRM	Gỡ ứng dụng này? Tệp cài đặt trên máy sẽ bị xoá. Bạn có thể cài lại từ Store.
+STORE_SD_ERROR	Thẻ SD không dùng được hoặc ghi lỗi. Kiểm tra thẻ và chế độ USB.
+STORE_FORBIDDEN	Không liên kết được thiết bị. Kiểm tra liên kết thiết bị.
+STORE_UNAVAILABLE	Phiên bản ứng dụng không còn. Hãy làm mới danh sách.
+STORE_CATALOG_EXPIRED	Danh sách ứng dụng đã cũ. Hãy làm mới danh sách.
+STORE_WITHDRAWN	Phiên bản này đã bị gỡ. Hãy làm mới danh sách.
+STORE_PACKAGE_CHANGED	Thông tin tải xuống đã thay đổi. Hãy cài lại.
+STORE_RANGE_ERROR	Tiến trình tải xuống không hợp lệ. Hãy cài lại.
+STORE_UNSUPPORTED	Thiết bị hoặc firmware không tương thích. Kiểm tra firmware.
+STORE_SERVICE_BUSY	Dịch vụ đang bận. Thử lại sau.
+STORE_NETWORK_ERROR	Không kết nối được App Store. Kiểm tra mạng.
+STORE_VERIFY_ERROR	Tệp ứng dụng kiểm tra lỗi. Hãy tải lại.
+STORE_MEMORY_ERROR	Không đủ bộ nhớ. Tắt bớt tính năng khác rồi thử lại.
+STORE_INCOMPATIBLE	Ứng dụng không tương thích với firmware này nên không chạy được. Cập nhật firmware rồi thử lại.
+STORE_RUN_ERROR	Không mở được ứng dụng. Kiểm tra độ tương thích của ứng dụng và firmware.
+STORE_INVALID	Danh mục ứng dụng không hợp lệ hoặc API không tương thích.
+STORE_LIMIT	Tối đa 32 ứng dụng. Hãy gỡ bớt ứng dụng không dùng.
+STORE_SERVER_ERROR	Địa chỉ Store không hợp lệ. Kiểm tra cài đặt dịch vụ.
+YUNXIN_BINDING_OPEN_AI	Mở NetEase AI và quét mã để liên kết thiết bị.
+YUNXIN_BINDING_CHECKING	Đang kiểm tra liên kết thiết bị. Vui lòng chờ...
+YUNXIN_BINDING_SCAN	Quét bằng mini program để liên kết thiết bị.\nTính năng dùng được sau khi liên kết xong.
+YUNXIN_BINDING_RETRY	Chưa xác nhận được liên kết. Đang thử lại...\nGiữ thiết bị kết nối Wi-Fi.
+BOOK_FONT_DECREASE	Chữ nhỏ hơn
+BOOK_FONT_INCREASE	Chữ to hơn
+BOOK_TURN_INTERVAL	Khoảng thời gian
+BOOK_DEFAULT	Mặc định
+BOOK_DECREASE	Giảm
+BOOK_INCREASE	Tăng
+BOOK_LETTER_GAP	Giãn chữ
+BOOK_INDENT	Thụt đầu dòng
+BOOK_AA_STRENGTH	Mức độ
+BOOK_AA_LOW	Thấp
+BOOK_AA_MEDIUM	Vừa
+BOOK_AA_HIGH	Cao
+BOOK_FOOTER_LAYOUT	Bố cục thông tin
+BOOK_FOOTER_BOTTOM	Tất cả ở dưới
+BOOK_UNDERLINE_POSITION	Vị trí gạch chân
+BOOK_UNDERLINE_UP	Lên 2px
+BOOK_UNDERLINE_CENTER	Đặt lại
+BOOK_UNDERLINE_DOWN	Xuống 2px
+BOOK_INDENT_ONE	1 ký tự
+BOOK_INDENT_TWO	2 ký tự
+BOOK_INDENT_THREE	3 ký tự
+SETTINGS_TEST_FRONTLIGHT_START	Chạm để bật
+DEVICE_ACTIVATE_FIRST	Hãy liên kết thiết bị trong ứng dụng CloudZao trước
+XIAOZHI_ACTIVATE_FIRST	Hãy liên kết thiết bị tại xiaozhi.me trước
+STORAGE_IO_ERROR	Lỗi đọc/ghi thẻ SD
+AUDIO_SERVICE_NOT_READY	Dịch vụ âm thanh chưa sẵn sàng. Thử lại sau giây lát.
+AUDIO_CALLBACK_UNAVAILABLE	Không ghi âm được. Hãy mở lại ứng dụng.
+AUDIO_RECORDING_BUSY	Bản ghi trước đang kết thúc. Thử lại sau giây lát.
+AUDIO_MIC_BUSY	Micro đang được dùng. Dừng bản ghi khác rồi thử lại.
+AUDIO_RECORDING_MEMORY	Không đủ bộ nhớ để ghi âm. Thử lại sau giây lát.
+AUDIO_PROCESSOR_FAILED	Khởi tạo ghi âm thất bại. Hãy mở lại ứng dụng.
+TTF_SIZE_FAILED_FMT	Không đặt được cỡ chữ %d
+TTF_SD_IO_FAILED	Đọc/ghi thẻ SD thất bại. Kiểm tra thẻ.
+TTF_NO_GLYPHS_FMT	Không có glyph ở cỡ %d
+TTF_WRITE_FAILED	Không ghi được font. Kiểm tra thẻ SD.
+TTF_VERIFY_FAILED	Font kiểm tra lỗi. Hãy chuyển đổi lại.
+TTF_TEMPLATE_INVALID	Font mẫu không hợp lệ. Hãy nhập lại.
+TTF_ENGINE_INIT_FAILED	Khởi tạo bộ xử lý font thất bại
+TTF_SOURCE_OPEN_FAILED	Không mở được font nguồn. Kiểm tra tệp.
+TTF_JOB_INVALID	Tác vụ chuyển đổi không hợp lệ. Hãy chuyển đổi lại.
+TTF_START_FAILED	Không bắt đầu chuyển đổi được. Thử lại sau giây lát.
+TTF_CANCELLED	Đã huỷ chuyển đổi
+TTF_GLYPH_MEMORY	Không đủ bộ nhớ cho glyph. Hãy giảm cỡ chữ.
+TTF_CANCELLED_OR_NO_SD	Đã huỷ chuyển đổi hoặc không có thẻ SD
+ASSISTANT_PHOTO_FAILED	Không chụp được. Kiểm tra camera rồi thử lại.
+ASSISTANT_PHOTO_BUSY	Đang chụp, ghi âm hoặc tải lên. Thử lại sau giây lát.
+ASSISTANT_PHOTO_CLOSE	Hãy đóng ảnh xem trước.
+ASSISTANT_PHOTO_UPLOADING	Đang tải ảnh lên…
+ASSISTANT_PHOTO_ANALYSIS_FAILED	Phân tích ảnh thất bại. Ảnh vẫn được giữ. Thử lại.
+ASSISTANT_PHOTO_DISABLED	Dịch vụ ảnh đang tắt. Ảnh vẫn được giữ.
+ASSISTANT_PHOTO_SENT	Đã gửi câu hỏi kèm ảnh.
+ASSISTANT_PHOTO_QUESTION_FAILED	Chưa gửi được câu hỏi. Ảnh vẫn được giữ. Thử lại.
+ASSISTANT_PHOTO_HISTORY_FAILED	Đã tải ảnh lên nhưng chưa thêm vào cuộc trò chuyện. Thử lại.
+ASSISTANT_PHOTO_UPLOAD_FAILED	Tải lên thất bại. Ảnh vẫn được giữ. Thử lại.
+ASSISTANT_RELEASE_SEND	Thả tay để gửi
+ASSISTANT_SEND	Gửi
+ASSISTANT_USER_PREFIX	Bạn: 
+ASSISTANT_CONNECTING_HOLD	Đang kết nối dịch vụ giọng nói. Tiếp tục giữ.
+BOOK_IMPORT_TTF	Nhập TTF
+BOOK_ORIENT_AUTO	Tự động
+BOOK_ORIENT_TITLE	Hướng màn hình
+BOOK_WRITING_HORIZONTAL	Ngang
+BOOK_WRITING_VERTICAL	Dọc
+BOOK_WRITING_TITLE	Bố cục chữ
+BOOK_INLINE_IMAGES	Hình minh hoạ
+BOOK_ILLUSTRATION	[Hình minh hoạ]
+BOOK_TEXT_DIRECTION	Hướng chữ
+BOOK_TEXT_LEFT_TO_RIGHT	Trái sang phải
+BOOK_TEXT_RIGHT_TO_LEFT	Phải sang trái
+BOOK_TURN_SLIDE	Trượt
+BOOK_TURN_PUSH	Quét
+BOOK_TURN_TITLE	Cài đặt lật trang
+BOOK_SHAKE_TURN	Lắc để lật trang
+BOOK_SHAKE_LEVEL	Độ nhạy
+BOOK_AUTO_TURN	Tự lật trang
+BOOK_PRESET_SMALL	Nhỏ
+BOOK_PRESET_LARGE	Lớn
+BOOK_PRESET_XLARGE	Rất lớn
+BOOK_MARGIN_TITLE	Lề
+BOOK_SPACING_TITLE	Giãn dòng
+BOOK_PARA_GAP_TITLE	Cách đoạn
+BOOK_BACKGROUND_GRID	Kẻ ô
+BOOK_BACKGROUND_DOTS	Chấm
+BOOK_BACKGROUND_TITLE	Nền
+BOOK_CUSTOM	Tuỳ chỉnh
+BOOK_FONT_LOADING	Đang tải font...
+BOOK_FONT_REOPEN	Tải font thất bại. Hãy mở lại thẻ Font.
+BOOK_FONT_IMPORT_EMPTY	Chưa có font. Hãy nhập font TTF.
+BOOK_BOOKMARKS	Dấu trang
+BOOK_LAYOUT_WAIT	Đang dàn trang. Thử lại sau giây lát.
+COMMON_MEMORY_RETRY	Không đủ bộ nhớ. Thử lại sau giây lát.
+BOOK_BOOKMARKS_EMPTY	Chưa có dấu trang
+BOOK_DURATION_HM_FMT	%u giờ %u phút
+BOOK_READING_PROGRESS	Tiến độ đọc
+BOOK_CHAPTER_PREV	Chương trước
+BOOK_CHAPTER_NEXT	Chương sau
+BOOK_PAGE_PREV	Trang trước
+BOOK_PAGE_NEXT	Trang sau
+BOOK_PAGE_FMT	Trang %d
+BOOK_COMIC_SETTING_SAVED	Đã lưu. Cài đặt này không áp dụng cho truyện tranh.
+BOOK_FONT_SELECT	Chọn font
+BOOK_READING_SETTINGS	Cài đặt đọc
+BOOK_SELECTED_ITEMS_FMT	Đã chọn %u
+BOOK_TAP_MENU_REQUIRED	Cần giữ ít nhất một vùng chạm gán cho Menu.
+TTF_FINISHING	Đang hoàn tất chuyển đổi. Thử lại sau giây lát.
+TTF_SOURCE	Font nguồn
+TTF_OUTPUT	Đầu ra
+TTF_SUCCESS	Đã chuyển đổi font và thêm vào danh sách font.
+TTF_CONVERTING	Đang chuyển đổi
+TTF_FAILED	Chuyển đổi thất bại
+TTF_EMPTY	Không tìm thấy font TTF/OTF\nHãy chép font vào metalio/e-ink/fonts_ttf trên thẻ SD
+TTF_SIZE_RANGE	Cỡ chữ (20–80px)
+TTF_OVERWRITE_HINT	Tệp .ef trùng tên sẽ bị thay thế. Rời trang này hoặc vào chế độ chờ sẽ huỷ chuyển đổi. Giữ thẻ SD trong máy.\nDùng trực tiếp sẽ làm lật trang chậm hơn.
+TTF_START	Chuyển đổi
+TTF_APPLY	Dùng trực tiếp
+TTF_APPLY_FAILED	Không tải được font. Kiểm tra tệp hoặc giảm cỡ chữ.
+TTF_OUTPUT_NAME_TOO_LONG	Tên đầu ra quá dài hoặc không hợp lệ. Rút ngắn tên tệp nguồn rồi thử lại.
+TTF_GENERATING	Đang tạo font
+TTF_PROGRESS_HINT	Font đã chuyển đổi sẽ hiện trong danh sách font. Rời trang này hoặc vào chế độ chờ sẽ huỷ chuyển đổi. Giữ thẻ SD trong máy.
+TTF_FAILED_FMT	Chuyển đổi thất bại: %.60s
+TTF_BACK_TO_LIST	Về danh sách nhập
+BOOK_VIEW_COVER	Bìa sách
+BOOK_VIEW_LIST	Danh sách
+BOOK_WEEK_READING	Tuần này
+BOOK_MINUTES_FMT	%.1f phút
+BOOK_WEEK_MON	T2
+BOOK_WEEK_TUE	T3
+BOOK_WEEK_WED	T4
+BOOK_WEEK_THU	T5
+BOOK_WEEK_FRI	T6
+BOOK_WEEK_SAT	T7
+BOOK_WEEK_SUN	CN
+BOOK_WEEK_DURATION	Tuần này
+BOOK_TOTAL_DURATION	Tổng thời gian đọc
+TRANSFER_SD_CAPACITY_FAILED	Không đọc được dung lượng thẻ SD
+TRANSFER_RECOVERY_FAILED	Không đọc được thư mục hoặc khôi phục tệp tải lên
+TRANSFER_DIRECTORY_MISSING	Không tìm thấy thư mục
+TRANSFER_DIRECTORY_FAILED	Không đọc được thư mục. Kiểm tra thẻ SD rồi làm mới.
+TRANSFER_DOWNLOAD_BUSY	Chờ tải lên xong rồi mới tải xuống.
+TRANSFER_READ_FAILED	Không đọc được tệp
+TRANSFER_SD_FULL	Thẻ SD đã đầy. Tệp gốc vẫn được giữ.
+TRANSFER_MEMORY	Không đủ bộ nhớ. Đã dừng tải lên; tệp gốc vẫn được giữ. Thử lại sau giây lát.
+STORAGE_RESTART_REQUIRED	Lỗi thẻ SD. Khởi động lại máy rồi thử lại.
+TRANSFER_WRITE_FAILED	Ghi thẻ SD thất bại. Tệp gốc vẫn được giữ. Kiểm tra thẻ rồi thử lại.
+TRANSFER_DISCONNECTED	Mất kết nối. Đã xoá tệp chưa hoàn tất; tệp gốc vẫn được giữ.
+TRANSFER_UPLOAD_BUSY	Đang có tệp tải lên. Thử lại sau giây lát.
+TRANSFER_INVALID_ID	Mã tải lên không hợp lệ
+TRANSFER_ALREADY_HANDLED	Tệp tải lên đã được xử lý. Làm mới thư mục để xem kết quả.
+TRANSFER_ENCODING_UNSUPPORTED	Kiểu mã hoá tải lên không được hỗ trợ. Làm mới trang rồi thử lại.
+TRANSFER_INVALID_FILE	Tên tệp, đường dẫn hoặc kích thước không hợp lệ
+TRANSFER_INVALID_SIZE	Kích thước tệp không hợp lệ
+TRANSFER_SD_CAPACITY_UNAVAILABLE	Không đọc được dung lượng thẻ SD
+TRANSFER_EXISTS_CHOOSE	Đã có mục cùng tên. Hãy chọn cách xử lý.
+TRANSFER_TARGET_CHECK_FAILED	Không kiểm tra được tệp đích
+TRANSFER_TEMP_FAILED	Không tạo được tệp tạm. Tệp gốc vẫn được giữ.
+TRANSFER_INCOMPLETE	Tải lên chưa hoàn tất. Tệp gốc vẫn được giữ.
+TRANSFER_CANCELLED	Đã huỷ tải lên. Tệp gốc vẫn được giữ.
+TRANSFER_TARGET_CHANGED	Mục đích đã thay đổi. Hãy tải lên lại.
+TRANSFER_TARGET_CHECK_PRESERVED	Không kiểm tra được tệp đích. Tệp gốc vẫn được giữ.
+TRANSFER_BACKUP_FAILED	Không sao lưu được tệp gốc. Đã huỷ thay thế.
+TRANSFER_COMMIT_FAILED	Lưu thất bại. Tệp gốc vẫn được giữ.
+TRANSFER_RESTORE_FAILED	Lưu thất bại. Bản sao lưu gốc vẫn được giữ. Khôi phục thẻ SD, làm mới rồi thử lại.
+TRANSFER_INVALID_STREAM	Dữ liệu nén hoặc độ dài không hợp lệ. Tệp gốc vẫn được giữ.
+TRANSFER_UPLOAD_MISSING	Không có tệp tải lên cho kết nối này
+TRANSFER_INVALID_COMMAND	Lệnh tải lên không hợp lệ
+TRANSFER_PATH_BUSY	Đường dẫn này đang được tải lên. Chờ tải xong.
+TRANSFER_CREATE_FAILED	Tạo thất bại
+TRANSFER_DELETE_ROOT_INVALID	Đường dẫn không hợp lệ hoặc không được xoá thư mục gốc
+TRANSFER_DIRECTORY_BUSY	Thư mục này đang có tệp tải lên. Chờ tải xong.
+TRANSFER_DELETE_PARTIAL	Một số mục không xoá được. Tệp có thể đang được dùng, đường dẫn quá dài hoặc thẻ SD bị lỗi. Mục đã xoá không khôi phục được. Làm mới để kiểm tra.
+TRANSFER_PATH_UNAVAILABLE	Đường dẫn quá dài hoặc thư mục không dùng được
+TRANSFER_EXISTS	Đã có mục cùng tên
+TRANSFER_ITEM_CHECK_FAILED	Không kiểm tra được mục đích
+TRANSFER_RENAME_FAILED	Đổi tên thất bại
+TRANSFER_MOVE_SELF	Không thể chuyển vào chính nó hoặc thư mục con
+TRANSFER_DEST_UNAVAILABLE	Đường dẫn quá dài hoặc nơi đến không dùng được
+TRANSFER_DEST_EXISTS	Nơi đến đã có mục cùng tên
+TRANSFER_MOVE_FAILED	Di chuyển thất bại
+TRANSFER_HOTSPOT_STOPPING	Đang tắt điểm phát
+TRANSFER_REQUEST_BUSY	Dịch vụ tệp đang bận. Thử lại sau giây lát.
+CLOUD_WIFI_PREPARING	Đang chuẩn bị truyền qua Wi-Fi...
+CLOUD_TAB_WIFI	Wi-Fi
+COMMON_RESTART	Khởi động lại
+NETWORK_SCANNING_SHORT	Đang quét
+NETWORK_SAVED_COUNT_FMT	Đã lưu (%d)
+NETWORK_UNSAVED_COUNT_FMT	Chưa lưu (%d)
+NETWORK_NO_SAVED_NEARBY	Không có mạng đã lưu ở gần
+NETWORK_NO_UNSAVED_NEARBY	Không có mạng chưa lưu ở gần
+NETWORK_TRANSFER_READY	Truyền qua Wi-Fi đã sẵn sàng
+NETWORK_TRANSFER_OPEN_HINT	Kết nối điện thoại hoặc máy tính vào cùng mạng Wi-Fi.\nQuét mã hoặc mở địa chỉ bên dưới bằng trình duyệt.
+NETWORK_TRANSFER_STOP_HINT	Đổi chế độ truyền hoặc rời trang này sẽ dừng truyền.
+NETWORK_BACK_TO_LIST	Về danh sách
+NETWORK_CURRENT_SSID_FMT	Mạng: %s
+QUICK_ENABLED	Bật
+QUICK_DISABLED	Tắt
+QUICK_SWITCHING	Đổi…
+QUICK_FAILED	Thử lại
+QUICK_CONNECTED	Đã nối
+QUICK_CONNECTING	Nối…
+QUICK_DISCONNECTED	Ngắt
+SETTINGS_DISPLAY_GRAY_HINT	Sau khi xoá, màn hiện 16 mức xám gốc: 00 là đen, 15 là trắng.
+SETTINGS_DISPLAY_BUSY	Màn hình đang bận. Thử lại sau giây lát.
+SETTINGS_TEST_DISPLAY	Kiểm tra màn hình
+SETTINGS_DISPLAY_START_HINT	Chạm 16 mức xám để bắt đầu.\nBên dưới sẽ hiện 16 dải từ đen đến trắng, đánh số 00–15.
+SETTINGS_DISPLAY_GRAY	16 mức xám
+SETTINGS_DISPLAY_DITHER	So sánh dither
+SETTINGS_DISPLAY_DITHER_HINT	So sánh dither: điểm đen và trắng mô phỏng các mức xám.
+SETTINGS_DISPLAY_RETEST_HINT	Chạm để lặp lại. NEXT kiểm tra lại; PREV quay lại.
+WB_STATUS_QUERYING	(Đang kiểm tra)
+WB_STATUS_FAILED	(Kiểm tra lỗi)
+WB_STATUS_ONLINE	(Trực tuyến)
+WB_STATUS_OFFLINE	(Ngoại tuyến)
+WB_STATUS_UNKNOWN	(Không rõ)
+WB_AUTH_CHECKING	Đang kiểm tra uỷ quyền WorkBuddy...
+WB_SYNC_MESSAGES	Đồng bộ tin nhắn
+WB_REFRESHING	Đang làm mới
+WB_AUTH_SAVED_CHECKING	Đã lưu uỷ quyền. Đang kiểm tra kết nối máy tính...
+WB_CONNECTED	Đã kết nối máy tính. Sẵn sàng sử dụng.
+WB_BOUND_OFFLINE	Đã liên kết thiết bị; máy tính đang ngoại tuyến.\nMở WorkBuddy trên máy tính bằng tài khoản đã liên kết, rồi chọn Đồng bộ tin nhắn trong menu.
+WB_BOUND_CONNECT_FAILED	Đã liên kết thiết bị. Không kết nối được máy tính:\n
+WB_RELINK_HINT	\n\nKhắc phục sự cố, rồi chọn Liên kết lại trong menu góc trên bên phải.
+WB_SYNC_RETRY_HINT	\n\nChọn Đồng bộ tin nhắn trong menu để thử lại. Không cần quét lại.
+WB_QR_GENERATING	Đang tạo mã uỷ quyền mới...
+WB_SCAN_FRIEND	Nhờ bạn của bạn quét và uỷ quyền bằng tài khoản của họ.
+WB_SCAN_AUTHORIZE	Quét bằng điện thoại để đăng nhập và uỷ quyền.
+WB_AUTH_INCOMPLETE	Uỷ quyền chưa xong. Làm mới mã rồi thử lại.
+WB_QR_EXPIRED	Mã đã hết hạn. Chạm Làm mới.
+WB_AUTH_RECONNECTING	Kết nối bị gián đoạn. Đang kiểm tra lại uỷ quyền...
+WB_AUTHORIZE_PHONE	Hoàn tất uỷ quyền Tencent WorkBuddy trên điện thoại.
+WB_WAIT_CLOSE	Đang chờ kết nối trước đóng lại...
+WB_WAIT_MEMORY	Không đủ bộ nhớ. Đang chờ tài nguyên...
+WB_RELINK_PREPARING	Đang chuẩn bị liên kết lại...
+WB_LINK_CHECKING	Đang kiểm tra liên kết thiết bị. Vui lòng chờ...
+WB_REPLY_INTERRUPTED	Đã nhận yêu cầu, nhưng việc lấy câu trả lời bị gián đoạn:\n
+WB_TASK_CONTINUES_HINT	\n\nTác vụ có thể vẫn đang chạy. Chọn Đồng bộ tin nhắn để kiểm tra. Tránh gửi lại cùng yêu cầu.
+WB_REPLY_TIMEOUT	Đã nhận yêu cầu nhưng chưa có trả lời trong ba phút. Tác vụ có thể vẫn đang chạy. Lát nữa chọn Đồng bộ tin nhắn để kiểm tra. Tránh gửi lại cùng yêu cầu.
+WB_RECORDING_CANCELLED	Đã huỷ ghi âm
+AUDIO_MODULE_INIT_FAILED	Khởi tạo mô-đun âm thanh thất bại. Kiểm tra kết nối rồi khởi động lại máy.
+AUDIO_MODULE_NOT_READY	Mô-đun âm thanh chưa sẵn sàng. Thử lại sau giây lát.
+WB_RECORDING_TASK_BUSY	Ghi âm đang bận. Thử lại sau giây lát.
+WB_SEND_UNCONFIRMED_HINT	\n\nChưa xác nhận đã gửi. Xem tin nhắn của trợ lý trước khi gửi lại yêu cầu.
+WB_RECOGNITION_INCOMPLETE_HINT	\n\nNhận dạng chưa xong. Yêu cầu chưa được gửi tới máy tính.
+WB_PREVIOUS_CLOSING	Kết nối trước đang đóng. Thử lại sau giây lát.
+WB_CONTEXT_MEMORY	Không đủ bộ nhớ cho yêu cầu. Thử lại sau giây lát.
+WB_TASK_MEMORY	Không đủ bộ nhớ cho giọng nói hoặc tin nhắn. Thử lại sau giây lát.
+WB_HOLD_TO_SPEAK_HINT	Tiếp tục giữ. Nói sau khi sóng âm hiện ra (ít nhất nửa giây).
+WB_RECORDING_FINISH_BUSY	Đang kết thúc ghi âm. Thử lại sau giây lát.
+WB_MINUTE_SUFFIX	 phút
+WB_SECOND_SUFFIX	 giây
+WB_CONFIRM_PHONE	Xác nhận liên kết thiết bị trên điện thoại.
+WB_QR_VALIDITY_PREFIX	Quét bằng điện thoại để liên kết trợ lý\nMã có hiệu lực trong 
+WB_QR_FAILED	Không tạo được mã. Chạm Làm mới để thử lại.
+WB_QR_DISPLAY_FAILED	Không hiển thị được mã
+WB_RELINK_WAIT	Đang chuẩn bị liên kết lại. Vui lòng chờ...
+WB_RECOGNIZING	Đang nhận dạng...
+WB_SYNCING	Đang đồng bộ tin nhắn...
+WB_SENDING	Đang gửi...
+WB_PROCESSING	Trợ lý đang xử lý...
+WB_NO_MESSAGES	Không có tin nhắn văn bản để đồng bộ
+WB_SYNCED	Đã đồng bộ tin nhắn
+WB_LAYOUT_FAILED	Không dàn được tin nhắn. Thử lại sau giây lát.
+WB_RELINK	Liên kết lại
+WB_RELINK_TITLE	Liên kết lại tài khoản trợ lý?
+WB_RELINK_WARNING	Liên kết hiện tại được giữ cho tới khi tài khoản mới được uỷ quyền. Tác vụ đã gửi có thể vẫn tiếp tục chạy.
+WB_RELINK_CANCEL	Giữ hiện tại
+WB_RELINK_CONTINUE	Tiếp tục
+WB_SCAN_LINK	Quét bằng điện thoại để liên kết thiết bị.
+WB_STOPPED_HINT	Đã dừng ghi âm hoặc chờ. Tác vụ đã gửi có thể vẫn chạy. Đồng bộ tin nhắn để kiểm tra.
+WB_STOPPED	Đã dừng ghi âm hoặc chờ. Bạn có thể tiếp tục trò chuyện.
+WB_WELCOME_READY	Sẵn sàng khi bạn cần. Hãy bắt đầu trò chuyện.
+WB_WELCOME_TASK	Hôm nay bạn muốn làm gì?
+WB_WELCOME_IDEAS	Kể cho tôi về ý tưởng hoặc kế hoạch của bạn.
+WB_HISTORY_MEMORY	Không đủ bộ nhớ cho lịch sử trò chuyện. Thử lại sau giây lát.
+WB_ME_PREFIX	Tôi: 
+WB_ASSISTANT_PREFIX	Trợ lý: 
+AUDIO_SERVICE_START_FAILED	Không khởi động được dịch vụ âm thanh. Thử lại sau giây lát.
+WB_STORAGE_TASK_BUSY	Tác vụ lưu trữ đang bận. Thử lại sau giây lát.
+WB_STORAGE_BUSY	Bộ nhớ thiết bị đang bận. Thử lại sau giây lát.
+WB_ENDPOINT_MISSING	Chưa cấu hình địa chỉ dịch vụ WorkBuddy.
+WB_NETWORK_SETTINGS_HINT	Không có mạng. Hãy kết nối trong Cài đặt trước.
+WB_CONNECTION_CREATE_FAILED	Không tạo được kết nối mạng. Thử lại sau giây lát.
+WB_SERVICE_TIMEOUT	Kết nối dịch vụ thất bại hoặc hết thời gian chờ. Thử lại sau giây lát.
+WB_RESPONSE_TIMEOUT	Dịch vụ phản hồi quá lâu. Thử lại sau giây lát.
+WB_RESPONSE_READ_FAILED	Không đọc được phản hồi của dịch vụ. Thử lại sau giây lát.
+WB_RESPONSE_TOO_LONG	Phản hồi của dịch vụ quá dài. Thử lại sau giây lát.
+WB_HTTP_ERROR_PREFIX	Dịch vụ không khả dụng (HTTP 
+WB_RESPONSE_INVALID	Phản hồi của dịch vụ không hợp lệ. Thử lại sau giây lát.
+WB_NO_REPLY	Dịch vụ không trả lời. Thử lại sau giây lát.
+WB_VOICE_ENDPOINT_MISSING	Chưa cấu hình địa chỉ dịch vụ giọng nói trực tiếp.
+WB_TOKEN_MISSING_SCAN	Thiếu thông tin uỷ quyền. Hãy quét lại để uỷ quyền.
+WB_VOICE_ENDPOINT_INVALID	Địa chỉ dịch vụ giọng nói trực tiếp không hợp lệ
+WB_RECORDING_BUFFER_MEMORY	Không đủ bộ nhớ đệm ghi âm. Thử lại sau giây lát.
+WB_TOKEN_NOT_SAVED	Thiết bị chưa lưu thông tin uỷ quyền
+WB_ONLINE_STATUS_INVALID	Dịch vụ không trả về trạng thái kết nối máy tính hợp lệ.
+WB_AUTH_STATUS_MISSING	Dịch vụ không trả về trạng thái uỷ quyền thiết bị.
+WB_SCAN_CANCELLED	Đã huỷ yêu cầu quét
+WB_RELINK_UNSUPPORTED	Không liên kết lại được. Hãy nhờ quản trị viên cập nhật dịch vụ.
+WB_QR_RESPONSE_INVALID	Dịch vụ trả về thông tin quét không hợp lệ.
+WB_AUTH_SAVE_FAILED	Không lưu được uỷ quyền thiết bị. Giải phóng bộ nhớ rồi thử lại.
+WB_SCAN_SESSION_INVALID	Phiên quét không hợp lệ. Hãy làm mới mã.
+WB_AUTH_STATUS_INVALID	Trạng thái uỷ quyền không hợp lệ. Hãy làm mới mã.
+WB_TOKEN_SAVE_FAILED	Đã uỷ quyền nhưng không lưu được thông tin. Mở lại ứng dụng rồi thử lại.
+WB_ENTER_QUESTION	Hãy nhập câu hỏi trước.
+WB_QUESTION_INVALID	Câu hỏi quá dài hoặc có ký tự không hợp lệ. Rút ngắn rồi thử lại.
+WB_AUTHORIZE_FIRST	Hãy quét để đăng nhập và uỷ quyền WorkBuddy trước.
+WB_TEXT_MEMORY	Không đủ bộ nhớ để gửi văn bản.
+WB_MESSAGE_INVALID	Định dạng tin nhắn không hợp lệ. Cập nhật dịch vụ rồi thử lại.
+WB_REQUEST_ID_INVALID	Mã yêu cầu của máy tính không hợp lệ. Không tự lấy được câu trả lời.
+WB_TOKEN_MISSING	Thiếu thông tin uỷ quyền. Hãy uỷ quyền lại.
+WB_AUTO_REPLY_UNAVAILABLE	Không có trả lời tự động. Cập nhật dịch vụ Java hoặc đồng bộ tin nhắn thủ công.
+WB_AUTO_REPLY_MISMATCH	Câu trả lời không khớp yêu cầu này. Lát nữa hãy đồng bộ tin nhắn thủ công.
+WB_VOICE_RESPONSE_FORMAT	Định dạng phản hồi giọng nói trực tiếp không hợp lệ
+WB_VOICE_RESPONSE_INVALID	Phản hồi giọng nói trực tiếp không hợp lệ
+WB_VOICE_SESSION_MISMATCH	Mã phiên giọng nói trực tiếp không khớp
+WB_VOICE_RECOGNITION_FAILED	Nhận dạng giọng nói thất bại. Hãy nói lại.
+WB_VOICE_TEXT_INVALID	Văn bản nhận dạng rỗng, quá dài hoặc sai thứ tự.
+WB_VOICE_VERSION	Giao thức giọng nói trực tiếp không tương thích. Cập nhật dịch vụ Java.
+WB_VOICE_BUFFER_FAILED	Không cấp được bộ đệm ghi âm trực tiếp
+WB_VOICE_NETWORK_HINT	Không có mạng. Kết nối lại trước khi nói.
+WB_VOICE_CONNECTION_CREATE	Không tạo được kết nối giọng nói trực tiếp
+WB_VOICE_TRANSFER_FAILED	Truyền giọng nói thất bại. Hãy nói lại.
+WB_VOICE_CONNECTION_FAILED	Kết nối giọng nói trực tiếp thất bại. Kiểm tra phiên bản dịch vụ Java, proxy WebSocket và uỷ quyền thiết bị.
+WB_VOICE_EARLY_END	Nhận dạng kết thúc sớm. Chưa gửi yêu cầu.
+WB_VOICE_DISCONNECTED	Mất kết nối giọng nói. Chưa gửi yêu cầu. Hãy nói lại.
+WB_VOICE_READY_TIMEOUT	Dịch vụ giọng nói chưa sẵn sàng kịp. Thử lại sau giây lát.
+WB_VOICE_FINAL_TIMEOUT	Hết thời gian chờ kết quả nhận dạng. Hãy nói lại.
+WB_VOICE_OVERFLOW	Bộ đệm âm thanh chờ gửi đã đầy. Kiểm tra mạng rồi thử lại.
+WB_VOICE_BUFFER_UNAVAILABLE	Bộ đệm ghi âm trực tiếp không dùng được. Hãy mở lại ứng dụng.
+WB_VOICE_PACKET_INVALID	Dữ liệu ghi âm không hợp lệ. Hãy mở lại ứng dụng.
+WB_VOICE_SEND_FAILED	Gửi âm thanh thất bại. Hãy nói lại.
+WB_AUDIO_CAPTURE_FAILED	Thu hoặc mã hoá âm thanh thất bại. Hãy nói lại.
+WB_VOICE_TOO_SHORT	Bản ghi ngắn hơn nửa giây. Hãy giữ và nói lâu hơn.
+WB_VOICE_INCOMPLETE	Số byte âm thanh đã gửi không khớp bản ghi. Hãy nói lại.
+WB_VOICE_FINISH_FAILED	Không gửi được xác nhận kết thúc giọng nói
+WB_VOICE_CANCELLED	Đã huỷ giọng nói. Chưa gửi yêu cầu.
+BOOK_BOOKMARK_LAYOUT_BUSY	Đang dàn trang. Lát nữa hãy thêm dấu trang.
+BOOK_BOOKMARK_ADD_MEMORY	Không đủ bộ nhớ để thêm dấu trang
+BOOK_BOOKMARK_LOCATE_FAILED	Không tìm được dấu trang. Kiểm tra xem sách có thay đổi không.
+ASSISTANT_AI_PREFIX	AI: 
+BOOK_BOOKMARK_IMAGE_SUFFIX	 (Trang ảnh hoặc trang chương)
+BOOK_BOOKMARK_IMAGE	Trang ảnh hoặc trang chương
+WIFI_DISABLED_RETRY	Wi-Fi đang tắt. Hãy bật rồi thử lại.
+AUDIO_INIT_FAILED	Khởi tạo âm thanh thất bại
+SETTINGS_TEST_CAMERA_DETECTED	Đã phát hiện
+SETTINGS_TEST_CAMERA_NOT_DETECTED	Không phát hiện
+SETTINGS_TEST_CAMERA_SHOT	Chụp
+SETTINGS_TEST_CAMERA_RESULT	Kết quả camera
+SETTINGS_TEST_CAPTURING	Đang chụp…
+SETTINGS_TEST_DETECTING	Đang dò…
+SETTINGS_TEST_TASK_CREATE_FAIL	Tạo tác vụ thất bại
+SETTINGS_TEST_CELL_EXT	4G·Ngoài
+SETTINGS_TEST_CELL_INT	4G·Trong
+SETTINGS_TEST_SCANNING	Đang quét…
+SETTINGS_TEST_WIFI_CLOSE	Đóng
+SETTINGS_TEST_WIFI_COUNT_FMT	%d mạng
+SETTINGS_TEST_WIFI_FOUND_FMT	Tìm thấy %d
+SETTINGS_TEST_WIFI_NEARBY	Wi-Fi gần đây
+SETTINGS_TEST_WIFI_NEXT	Sau
+SETTINGS_TEST_WIFI_NONE	Không có mạng
+SETTINGS_TEST_WIFI_PREV	Trước
+SETTINGS_TEST_WIFI_RESCAN	Quét lại
+SETTINGS_TEST_WIFI_SCANNING	Đang quét…
+SETTINGS_TEST_WIFI_SCAN_FAIL	Quét thất bại
+REGISTERING_NETWORK	Đang chờ mạng...
+SETTINGS_NET_BOARD_NO_AP	Board này không có chế độ cấu hình Wi-Fi
+SETTINGS_NET_CFUN0	Đang tắt sóng…\nAT+CFUN=0
+SETTINGS_NET_CFUN0_FAIL	AT+CFUN=0 thất bại
+SETTINGS_NET_CFUN1	Đang tìm mạng…\nAT+CFUN=1
+SETTINGS_NET_CFUN1_FAIL	Không khôi phục được 4G. Thử lại hoặc khởi động lại máy.
+SETTINGS_NET_CURRENT_FMT	Hiện tại: %s
+SETTINGS_NET_CUR_DASH	Hiện tại: --
+SETTINGS_NET_ECSIMCFG_FAIL	AT+ECSIMCFG thất bại
+SETTINGS_NET_MODE_4G	Di động
+SETTINGS_NET_MODE_FMT	Chế độ mạng: %s
+SETTINGS_NET_WIFI_STATUS_TITLE	Trạng thái Wi-Fi:
+SETTINGS_NET_WIFI_ENABLED	Đang bật
+SETTINGS_NET_MODE_WIFI	Wi-Fi
+SETTINGS_NET_NOT_4G	Không ở chế độ 4G, không chuyển được
+SETTINGS_NET_NO_4G	Không có mô-đun 4G
+SETTINGS_NET_REBOOT_HINT	Máy sẽ khởi động lại sau khi chuyển
+SETTINGS_NET_SIM_EXT	SIM ngoài
+SETTINGS_NET_SIM_INT	SIM trong
+SETTINGS_NET_SIM_TASK_FAIL	Không bắt đầu chuyển SIM được
+SETTINGS_NET_SIM_TITLE	SIM
+SETTINGS_NET_SWITCHED_FMT	Đã chuyển sang %s
+SETTINGS_NET_SWITCH_4G	Đang chuyển sang 4G…
+SETTINGS_NET_SWITCH_SIM_CFUN0_FMT	Đang chuyển sang %s…\nAT+CFUN=0
+SETTINGS_NET_SWITCH_SIM_FMT	Đang chuyển sang %s…\n%s
+SETTINGS_NET_SWITCH_WIFI	Đang chuyển sang Wi-Fi…
+SETTINGS_TEST_CELL_CANCELLED	Đã huỷ kiểm tra
+SETTINGS_TEST_CELL_CFUN0_FAIL	CFUN=0 thất bại
+SETTINGS_TEST_CELL_CFUN1_FAIL	CFUN=1 thất bại
+SETTINGS_TEST_CELL_LOSS_FMT	Mất gói %d/%d
+SETTINGS_TEST_CELL_MODEM_NOT_READY	Modem chưa sẵn sàng
+SETTINGS_TEST_CELL_MODEM_NO_RESP	Modem không phản hồi
+SETTINGS_TEST_CELL_NEED_4G	Hãy chuyển sang chế độ 4G
+SETTINGS_TEST_CELL_NO_RESOURCE	Hết tài nguyên
+SETTINGS_TEST_CELL_NO_SIM	Không phát hiện SIM
+SETTINGS_TEST_CELL_PING_CMD_FAIL	Lệnh PING thất bại
+SETTINGS_TEST_CELL_PING_FAIL	PING thất bại
+SETTINGS_TEST_CELL_PING_OK	PING thành công
+SETTINGS_TEST_CELL_PING_WAIT_TIMEOUT	Hết thời gian chờ PING
+SETTINGS_TEST_CELL_REG_REJECT	Đăng ký mạng bị từ chối
+SETTINGS_TEST_CELL_SEARCH_TIMEOUT	Hết thời gian tìm mạng
+SETTINGS_TEST_CELL_SIM_SWITCH_FAIL	Chuyển SIM thất bại
+SETTINGS_TEST_CELL_SLOT_FAIL	Chưa áp dụng khe SIM
+SETTINGS_TEST_CELL_TESTING	Đang kiểm tra…
+SETTINGS_TEST_CELL_TEST_FAIL	Kiểm tra thất bại
+SETTINGS_TEST_CELL_WAIT_RESOURCE	Đang chờ tài nguyên…
+SETTINGS_TEST_SIGNAL_BOARD_UNSUP	Board không hỗ trợ
+SETTINGS_TEST_SIGNAL_CELL_CSQ_FMT	4G CSQ %2d
+SETTINGS_TEST_SIGNAL_CELL_CSQ_UNKNOWN	4G CSQ không rõ
+SETTINGS_TEST_SIGNAL_CELL_UNAVAIL	4G không khả dụng
+SETTINGS_TEST_SIGNAL_ICCID_TITLE	ICCID:
+SETTINGS_TEST_SIGNAL_ICCID_UNKNOWN	--
+SETTINGS_TEST_SIGNAL_READING	Đang đọc…
+SETTINGS_TEST_SIGNAL_TITLE	Tín hiệu
+SETTINGS_TEST_SIGNAL_WIFI_DISCONNECTED	Wi-Fi mất kết nối
+SETTINGS_TEST_SIGNAL_WIFI_READ_FAIL	Đọc Wi-Fi thất bại
+SETTINGS_TEST_SIGNAL_WIFI_RSSI_FMT	Wi-Fi %d dBm
+SWITCH_TO_4G_NETWORK	Đang chuyển sang 4G...
+SWITCH_TO_WIFI_NETWORK	Đang chuyển sang Wi-Fi...
+SETTINGS_TAB_LOG	Nhật ký
+SETTINGS_LOG_TITLE	Nhật ký thiết bị
+SETTINGS_LOG_ON	Bật
+SETTINGS_LOG_OFF	Tắt
+SETTINGS_LOG_CURRENT_ON	Hiện tại: Bật
+SETTINGS_LOG_CURRENT_OFF	Hiện tại: Tắt
+SETTINGS_LOG_HINT	Khi bật, nhật ký được lưu vào thẻ SD: metalio/e-ink/logs/metalio_logs.txt
+SETTINGS_LOG_HINT_OFF	Tắt sẽ ngừng ghi. Việc ghi thẻ SD tạm dừng khi bật ổ đĩa USB
+SETTINGS_LOG_CLEAR	Xoá nhật ký
+SETTINGS_LOG_CLEARING	Đang xoá…
+SETTINGS_LOG_CLEAR_OK	Đã xoá nhật ký
+SETTINGS_LOG_CLEAR_FAIL	Xoá thất bại. Kiểm tra thẻ SD hoặc thử lại.
+SETTINGS_LOG_UPLOAD	Tải nhật ký lên
+SETTINGS_LOG_CONNECTING_NET	Đang kết nối mạng
+SETTINGS_LOG_UPLOAD_COUNT_FMT	Xong %u, còn %u
+SETTINGS_LOG_UPLOADING	Đang tải nhật ký lên
+SETTINGS_LOG_UPLOAD_OK	Đã tải nhật ký lên
+SETTINGS_LOG_UPLOAD_FAIL	Tải lên thất bại. Vui lòng thử lại
+SETTINGS_LOG_UPLOAD_NO_FILE	Không có nhật ký để tải lên
+SETTINGS_LOG_CANCELLING	Đang huỷ, vui lòng chờ
+SETTINGS_LOG_PREPARING	Đang chuẩn bị nhật ký
+SETTINGS_LOG_SD_UNAVAILABLE	Thẻ SD không dùng được. Tắt ổ đĩa USB rồi thử lại
+SETTINGS_LOG_NO_MEMORY	Không đủ bộ nhớ. Vui lòng thử lại sau
+HOME_APP_TASK	Việc làm
+HOME_APP_ASSISTANT	Hỏi AI
+HOME_APP_BOOK	Sách
+HOME_APP_WALLPAPER	Hình nền
+HOME_APP_CLOUD	Gửi tệp
+HOME_APP_SETTINGS	Cài đặt
+HOME_DATE_PLACEHOLDER	--/--
+HOME_DATE_FMT	%02d/%02d
+HOME_DATE_SLASH_PLACEHOLDER	----.-.--
+HOME_DATE_SLASH_FMT	%d.%d.%d
+HOME_WDAY_SUN	CN
+HOME_WDAY_MON	T2
+HOME_WDAY_TUE	T3
+HOME_WDAY_WED	T4
+HOME_WDAY_THU	T5
+HOME_WDAY_FRI	T6
+HOME_WDAY_SAT	T7
+BATTERY_NEED_CHARGE	Pin yếu, hãy sạc pin
+BATTERY_SHUTTING_DOWN	Pin rất yếu. Đang tắt máy.
+BATTERY_LOW_VOLTAGE_SHUTTING_DOWN	Điện áp pin rất thấp. Đang tắt máy.
+COMMON_UNKNOWN	Không rõ
+POWERED_OFF	Đã tắt máy
+SETTINGS_TAB_NETWORK	Mạng
+SETTINGS_TAB_THEME	Giao diện
+SETTINGS_TAB_LANGUAGE	Ngôn ngữ
+SETTINGS_TAB_HAPTIC	Rung
+SETTINGS_TAB_CHARGING	Sạc
+SETTINGS_CHARGING_CURRENT	Dòng sạc
+SETTINGS_CHARGING_HINT	Mặc định: 1A. Lựa chọn được lưu tự động.
+SETTINGS_CHARGING_FAILED	Không áp dụng được cài đặt. Thử lại.
+SETTINGS_TAB_POWER	Nguồn
+SETTINGS_SCREEN_BLACK_DEPTH_TITLE	Độ đậm màu đen
+SETTINGS_TEST_VCOM_QUERY	Truy vấn
+SETTINGS_TEST_BT_VERSION	Phiên bản BT
+SETTINGS_TEST_SD_CAP_FMT	Trống %.1fGB / Tổng %.1fGB
+SETTINGS_TEST_POWER_OFF	Tắt máy
+SETTINGS_SCREEN_BLACK_DEPTH_DEFAULT	Mặc định
+SETTINGS_SCREEN_BLACK_DEPTH_MEDIUM	Vừa
+SETTINGS_SCREEN_BLACK_DEPTH_STRONG	Đậm
+SETTINGS_SCREEN_BLACK_DEPTH_HINT	Tăng độ đậm màu đen có thể giảm tuổi thọ màn hình và làm nền đổi màu. Nên dùng Mặc định.
+SETTINGS_VCOM_UNKNOWN	Không rõ
+SETTINGS_VCOM_WRITE_OK	Đã lưu VCOM
+SETTINGS_VCOM_READ_OK	Đọc VCOM thành công
+SETTINGS_VCOM_WRITE_FAILED	Ghi VCOM thất bại; kiểm tra chip Bluetooth
+SETTINGS_VCOM_READ_FAILED	Đọc VCOM thất bại; kiểm tra chip Bluetooth
+SETTINGS_VCOM_INVALID	Giá trị bất thường: độ lớn VCOM phải trong 1.0–3.0V, bước 10mV
+SETTINGS_TEST_MARGIN	Căn chỉnh UI
+SETTINGS_SCREEN_MARGIN_TITLE	Dịch UI (-20~20px): áp dụng và lưu ngay.
+SETTINGS_SCREEN_MARGIN_SET_OK	Đã lưu cài đặt
+SETTINGS_SCREEN_MARGIN_RESET_OK	Đã khôi phục mặc định
+SETTINGS_SCREEN_MARGIN_SAVE_FAILED	Không lưu được. Thử lại.
+SETTINGS_SCREEN_MARGIN_SET_DEFAULT	Đặt làm mặc định
+SETTINGS_SCREEN_MARGIN_RESET	Khôi phục mặc định
+SETTINGS_SCREEN_MARGIN_VALUE_FMT	Giá trị hiện tại: %d
+SETTINGS_SCREEN_MARGIN_TOP	Lên
+SETTINGS_SCREEN_MARGIN_BOTTOM	Xuống
+SETTINGS_SCREEN_MARGIN_LEFT	Trái
+SETTINGS_SCREEN_MARGIN_RIGHT	Phải
+SETTINGS_SCREEN_REFRESH_TITLE	Chế độ làm mới
+SETTINGS_SCREEN_REFRESH_CLEAR	Nét
+SETTINGS_SCREEN_REFRESH_CLEAR_HINT	Chi tiết sắc nét hơn, ít bóng mờ hơn.
+SETTINGS_SCREEN_REFRESH_BALANCED_HINT	Cân bằng chất lượng và tốc độ; có thể tăng bóng mờ.
+SETTINGS_SCREEN_REFRESH_BALANCED	Cân bằng
+SETTINGS_SCREEN_REFRESH_FAST	Nhanh
+SETTINGS_SCREEN_REFRESH_FAST_HINT	Phản hồi nhanh hơn, vẫn giữ thang xám; có thể tăng bóng mờ.
+SETTINGS_TAB_FRONTLIGHT	Màn hình
+SETTINGS_TAB_CONVERSATION	Trò chuyện
+SETTINGS_TAB_STORAGE	Lưu trữ
+SETTINGS_TAB_BLUETOOTH	Bluetooth
+SETTINGS_PAGER	Bộ lật trang
+PAGER_SCANNING_SHORT	Đang quét thiết bị gần đây…
+PAGER_SAVING	Đang lưu…
+PAGER_AUTO	Tự kết nối bộ lật trang
+PAGER_ENABLED	Đang bật
+PAGER_AUTO_HINT	Tìm bộ lật trang gần đây khi khởi động và sau chế độ chờ. Tự tắt nếu không kết nối được.
+PAGER_AUTO_TIMEOUT	Không có kết nối khả dụng. Đã tắt tự kết nối.
+PAGER_CURRENT	Kết nối hiện tại
+PAGER_NO_CURRENT	Chưa kết nối bộ lật trang
+PAGER_NEARBY	Gần đây
+PAGER_AWAY	Không ở gần
+PAGER_CONNECTED_TAG	Đã kết nối
+PAGER_CONNECTING_TAG	Đang kết nối
+PAGER_FAILED_TAG	Thất bại
+PAGER_NOT_NEARBY	Thiết bị không ở gần. Làm mới rồi thử lại.
+PAGER_SAVED_FMT	Thiết bị đã lưu (%d)
+PAGER_UNSAVED_FMT	Gần đây, chưa lưu (%d)
+PAGER_NO_UNSAVED	Không có bộ lật trang mới ở gần
+PAGER_RESCAN	Làm mới
+PAGER_LEARNING_FMT	Đang thiết lập: %s
+SETTINGS_PAGER_MANAGE	Thiết bị
+SETTINGS_PAGER_CUSTOMIZE	Gán phím
+SETTINGS_PAGER_NO_SAVED	Chưa có thiết bị đã lưu. Kết nối một bộ lật trang gần đây để lưu.
+SETTINGS_PAGER_CONNECT	Kết nối
+SETTINGS_PAGER_FORGET	Quên thiết bị
+SETTINGS_PAGER_FORGET_HINT	Quên thiết bị này sẽ xoá thông tin ghép đôi và cách gán phím của nó.
+SETTINGS_PAGER_PREVIOUS	Trang trước
+SETTINGS_PAGER_NEXT	Trang sau
+SETTINGS_PAGER_NEED_CONNECTION	Hãy kết nối bộ lật trang trong mục Thiết bị trước.
+SETTINGS_PAGER_BINDING	%s%sPhím %c
+SETTINGS_PAGER_UNSET	Chưa đặt
+SETTINGS_PAGER_PAGE_HINT	Mặc định: A lùi trang, B sang trang.\nKhông bắt buộc phải học phím.
+SETTINGS_PAGER_PRESS	Bấm phím bạn muốn dùng.
+SETTINGS_PAGER_RELEARN	Học lại
+SETTINGS_PAGER_CLEAR	Xoá gán phím
+SETTINGS_PAGER_SAVE	Lưu
+SETTINGS_PAGER_SAVE_ERROR	Thao tác thất bại. Thử lại.
+SETTINGS_PAGER_LEARNED	Đã nhận: phím %c\nThao tác: %s%s
+SETTINGS_PAGER_REPLACE_HINT	\nViệc này thay cách gán lật trang khác của phím này.
+SETTINGS_PAGER_TIMEOUT	Không nhận được phím. Hãy học lại.
+SETTINGS_PAGER_DISCONNECT	Ngắt kết nối
+SETTINGS_PAGER_STARTING	Đang bật Bluetooth…
+SETTINGS_PAGER_EMPTY	Không tìm thấy bộ lật trang. Bật nó lên rồi quét lại.
+SETTINGS_TAB_TEST	Kiểm tra
+SETTINGS_TAB_ABOUT	Giới thiệu
+SETTINGS_THEME_TITLE	Giao diện màn chính
+SETTINGS_THEME_HINT	Áp dụng khi bạn về màn chính
+SETTINGS_THEME_PIXEL	Pixel Vision
+SETTINGS_THEME_CURRENT_PIXEL	Hiện tại: Pixel Vision
+HOME_PIXEL_TODAY	Hôm nay
+HOME_PIXEL_PENDING	Chưa xong
+HOME_PIXEL_DAY_NOTE	Một ngày tốt lành
+HOME_PIXEL_READ	Đọc
+HOME_PIXEL_NOTES	Ghi chú
+SETTINGS_THEME_WHITE	Trắng
+SETTINGS_THEME_GRAY	Xám chấm
+SETTINGS_THEME_BORDER	Viền đen
+SETTINGS_THEME_SLASH	Lưới gạch chéo
+SETTINGS_THEME_CURRENT_WHITE	Hiện tại: Trắng
+SETTINGS_THEME_CURRENT_GRAY	Hiện tại: Xám chấm
+SETTINGS_THEME_CURRENT_BORDER	Hiện tại: Viền đen
+SETTINGS_THEME_CURRENT_SLASH	Hiện tại: Lưới gạch chéo
+SETTINGS_LANG_TITLE	Ngôn ngữ
+SETTINGS_LANG_HINT	Có hiệu lực ngay
+SETTINGS_LANG_ZH_CN	简体中文
+SETTINGS_LANG_EN_US	English
+SETTINGS_LANG_CURRENT_ZH	Hiện tại: 简体中文
+SETTINGS_LANG_CURRENT_EN	Hiện tại: English
+SETTINGS_LANG_VI_VN	Tiếng Việt
+SETTINGS_LANG_CURRENT_VI	Hiện tại: Tiếng Việt
+SETTINGS_HAPTIC_TITLE	Rung khi bấm
+SETTINGS_HAPTIC_HINT	Nút trên UI và phím trên nắp
+SETTINGS_HAPTIC_ON	Bật
+SETTINGS_HAPTIC_OFF	Tắt
+SETTINGS_HAPTIC_CURRENT_ON	Hiện tại: Bật
+SETTINGS_HAPTIC_CURRENT_OFF	Hiện tại: Tắt
+SETTINGS_HAPTIC_INTENSITY_TITLE	Độ rung
+SETTINGS_HAPTIC_WEAK	Nhẹ
+SETTINGS_HAPTIC_MEDIUM	Vừa
+SETTINGS_HAPTIC_STRONG	Mạnh
+SETTINGS_HAPTIC_CURRENT_WEAK	Hiện tại: Nhẹ
+SETTINGS_HAPTIC_CURRENT_MEDIUM	Hiện tại: Vừa
+SETTINGS_HAPTIC_CURRENT_STRONG	Hiện tại: Mạnh
+SETTINGS_POWER_30_SEC	30 giây
+SETTINGS_POWER_60_SEC	60 giây
+SETTINGS_POWER_120_SEC	120 giây
+SETTINGS_POWER_OFF_NEVER	Không bao giờ
+SETTINGS_POWER_IDLE_MHZ_TITLE	CPU khi rảnh (mặc định 320 MHz)
+SETTINGS_POWER_IDLE_MHZ_HINT	Xung nhịp CPU khi rảnh
+SETTINGS_POWER_NET_GRACE_TITLE	Giữ mạng (mặc định 30 giây)
+SETTINGS_POWER_NET_GRACE_HINT	Thời gian giữ mạng sau lần dùng cuối; chế độ chờ sẽ ngắt mạng
+SETTINGS_POWER_STANDBY_TITLE	Ngủ nhẹ (mặc định 5 phút)
+SETTINGS_POWER_STANDBY_HINT	Vào ngủ nhẹ sau 5 phút không thao tác
+SETTINGS_POWER_OFF_TITLE	Tự tắt máy (mặc định 30 phút)
+SETTINGS_POWER_30_MIN	30 phút
+SETTINGS_POWER_1_HOUR	1 giờ
+SETTINGS_POWER_3_HOURS	3 giờ
+SETTINGS_POWER_24_HOURS	24 giờ
+SETTINGS_POWER_OFF_HINT	Tắt máy sau khi ở chế độ chờ đủ thời gian đã chọn
+SETTINGS_CONV_TITLE	Đọc thành tiếng
+SETTINGS_CONV_HINT	Hỏi AI có đọc câu trả lời thành tiếng không\nTắt = chỉ hiện chữ
+SETTINGS_CONV_TTS_ON	Bật TTS
+SETTINGS_CONV_TTS_OFF	Tắt TTS
+SETTINGS_CONV_CUR_ON	Hiện tại: Bật TTS
+SETTINGS_CONV_CUR_OFF	Hiện tại: Tắt TTS
+SETTINGS_CONV_CUR_DASH	Hiện tại: —
+SETTINGS_CONV_PARSE_FAIL	Không đọc được phản hồi
+SETTINGS_CONV_REQUEST_FAIL	Yêu cầu thất bại
+SETTINGS_CONV_MISSING_ENABLED	Thiếu trường enabled
+SETTINGS_CONV_NO_NETWORK	Không có mạng
+SETTINGS_CONV_CONN_FAIL	Kết nối thất bại
+SETTINGS_CONV_NET_NOT_READY	Mạng chưa sẵn sàng
+SETTINGS_CONV_ENABLING	Đang bật…
+SETTINGS_CONV_DISABLING	Đang tắt…
+SETTINGS_CONV_BUSY	Đang bận, vui lòng chờ
+SETTINGS_CONV_CONNECTING	Đang kết nối…
+SETTINGS_STORAGE_TITLE	Lưu trữ
+SETTINGS_STORAGE_PC_BUSY	SD: máy tính đang dùng
+SETTINGS_STORAGE_INSERTED	SD: đã lắp
+SETTINGS_STORAGE_MISSING	SD: không phát hiện
+SETTINGS_STORAGE_CAP_DASH	Dung lượng: —
+SETTINGS_STORAGE_CAP_EXPORT	Dung lượng: đang xuất; tắt để xem
+SETTINGS_STORAGE_CAP_FMT	Dung lượng: %.1fGB/%.1fGB
+SETTINGS_STORAGE_CAP_FAIL	Dung lượng: đọc thất bại
+SETTINGS_STORAGE_USB_OFF	Tắt ổ đĩa USB
+SETTINGS_STORAGE_USB_ON	Bật ổ đĩa USB
+SETTINGS_STORAGE_USB_DISABLED	Firmware này không bật ổ đĩa USB
+SETTINGS_STORAGE_USB_HINT_IDLE	Sau khi bật, máy tính sẽ thấy thiết bị như một ổ USB
+SETTINGS_STORAGE_USB_HINT_SWITCHING	Đang chuyển, vui lòng chờ…
+SETTINGS_STORAGE_USB_HINT_ENABLING	Đang bật ổ đĩa USB…
+SETTINGS_STORAGE_USB_HINT_DISABLING	Đang tắt ổ đĩa USB…
+SETTINGS_STORAGE_USB_HINT_HOST	Đã bật, hãy mở trên máy tính\nTháo ổ (eject) trước khi tắt
+SETTINGS_STORAGE_USB_HINT_LOCAL	Đã bật — máy tính chưa dùng; tắt để dùng lại USB debug
+SETTINGS_STORAGE_USB_HINT_ENABLE_FAIL	Bật thất bại — kiểm tra cáp USB rồi thử lại
+SETTINGS_STORAGE_USB_HINT_DISABLE_FAIL	Tắt thất bại — hãy tháo ổ trên máy tính trước
+SETTINGS_STORAGE_USB_HINT_NO_SD	Không phát hiện thẻ SD
+SETTINGS_STORAGE_USB_HINT_FORMAT	Thẻ SD cần định dạng (FAT32)
+SETTINGS_STORAGE_USB_HINT_HOST_BUSY	Thất bại — hãy tháo ổ trên máy tính trước
+BT_TITLE	Bluetooth
+BT_RESET_HINT	Chạm để đặt lại Bluetooth
+BT_VERSION_FMT	Phiên bản Bluetooth: %s
+BT_CHECK_VERSION	Chạm để làm mới
+BT_CHECKING_VERSION	Đang kiểm tra
+BT_MODE_TITLE	Chọn chế độ
+BT_NAME_TITLE	Tên Bluetooth
+BT_EDIT_NAME	Chạm để sửa tên
+BT_FW_TITLE	Firmware Bluetooth
+BT_RESET_TITLE	Đặt lại Bluetooth
+BT_RESET_DETAIL	Khôi phục chế độ hiện tại sau khi đặt lại
+BT_RESET_ACTION	Chạm để đặt lại chip Bluetooth
+BT_CURRENT_MODE	Chế độ hiện tại
+BT_CURRENT_MODE_FMT	Chế độ %u · %s
+BT_MODE1_DESC	Dùng micro và loa tích hợp
+BT_MODE2_DESC	Phát âm thanh qua loa hoặc tai nghe Bluetooth
+BT_MODE3_DESC	Nhận âm thanh phát từ điện thoại hoặc thiết bị khác
+BT_MODE5_DESC	Gửi phím bấm và giọng nói tới thiết bị đã kết nối
+BT_NAME_EDIT_HINT	Nhập tên mới, rồi chạm dấu tích để xem lại thay đổi.
+BT_NAME_CONFIRM_FMT	Đổi tên Bluetooth thành “%s”?\nMô-đun sẽ khởi động lại (~700 ms) và ngắt kết nối.
+BT_NAME_CONFIRM	Xác nhận đổi
+BT_NAME_RESTARTING	Đã gửi tên; Bluetooth đang khởi động lại
+BT_NAME_FAILED	Đổi tên thất bại; thử lại
+BT_NAME_INVALID	Dùng 1–63 byte, không có ký tự điều khiển
+BT_RESET_BTN	Đặt lại BT
+BT_MODE1	Âm thanh tại máy
+BT_MODE2	Bluetooth phát
+BT_MODE3	Bluetooth nhận
+BT_MODE5	Bàn phím & giọng nói Bluetooth
+BT_MODE5_SET	Chế độ 5: ghép đôi trên máy tính và chọn micro Bluetooth
+BT_SWITCH_MODE5	Đang chuyển sang chế độ 5...
+BT_HID_TITLE	Thử phím tắt HID
+BT_AUDIO_DEVICES	Quản lý thiết bị Bluetooth
+BT_HID_HINT	Ghép đôi HID trên máy tính, rồi thử trong một ô nhập chữ trống. Bấm nút để gửi một phím; giữ Alt để thử phím giữ.
+BT_HID_ENTER	Enter
+BT_HID_LEFT	Trái
+BT_HID_RIGHT	Phải
+BT_HID_RELEASE	Thả tất cả
+BT_HID_HOLD_ALT	Giữ Alt
+BT_HID_SPACE	Space
+BT_HID_TAB	Tab
+BT_HID_ESC	Esc
+BT_HID_BACKSPACE	Backspace
+BT_HID_DELETE	Delete
+BT_HID_UP	Lên
+BT_HID_DOWN	Xuống
+BT_HID_READY	Kiểm tra phím bấm trên máy tính
+BT_HID_WAITING	Đã gửi; đang chờ Bluetooth phản hồi
+BT_HID_SUBMITTED	Đã gửi yêu cầu phím; kiểm tra máy tính
+BT_HID_INVALID	Tham số phím tắt không hợp lệ
+BT_HID_DISCONNECTED	HID mất kết nối; hãy ghép đôi và kết nối trên máy tính
+BT_HID_SEND_FAILED	Không gửi được phím tắt; thử lại
+BT_HID_NEED_MODE5	Hãy chuyển sang chế độ 5 trước
+BT_SELECT_MODE	Chọn chế độ Bluetooth
+BT_MODE1_ACTIVE	Đang ở chế độ 1\n(AT+RX=2 / AT+MODE=1)
+BT_SCAN_BTN	Quét
+BT_MUSIC_BTN	Nhạc
+BT_CALL_BTN	Gọi
+BT_CONNECTING_FMT	Đang kết nối: %s...
+BT_MODE1_SET	Đã đặt chế độ 1
+BT_MODE2_SET	Đã đặt chế độ 2, sẵn sàng quét
+BT_MODE3_SET	Đã đặt chế độ 3
+BT_SCANNING	Đang quét...
+BT_FOUND_FMT	Tìm thấy: %s
+BT_SCAN_DONE_FMT	Quét xong, %d thiết bị
+BT_CONNECTING	Đang kết nối...
+BT_CONNECT_OK	Đã kết nối
+BT_CONNECT_TIMEOUT	Kết nối thất bại (hết thời gian)
+BT_CALL_MODE_SCO	Chế độ gọi (SCO bật)
+BT_MUSIC_MODE_SCO	Chế độ nhạc (SCO tắt)
+BT_SWITCH_MODE1	Đang chuyển sang chế độ 1...
+BT_SWITCH_MODE2	Đang chuyển sang chế độ 2...
+BT_SWITCH_MODE3	Đang chuyển sang chế độ 3...
+BT_UART_NOT_INIT	UART chưa khởi tạo
+BT_SWITCH_CALL	Đang chuyển sang chế độ gọi...
+BT_SWITCH_MUSIC	Đang chuyển sang chế độ nhạc...
+BT_PWR_RESET_OK	Đã đặt lại nguồn BT
+BT_PWR_RESETTING	Đang đặt lại, vui lòng chờ...
+BT_PWR_RESET_RECONNECT	Đặt lại xong, đang kết nối lại...
+BT_PWR_RESET_FAILED	Đặt lại thất bại, vui lòng thử lại
+BT_NEED_MODE2	Hãy chuyển sang chế độ 2 trước
+BT_SCAN_START	Bắt đầu quét...
+BT_NEED_CONNECT	Hãy kết nối thiết bị Bluetooth trước
+SETTINGS_FRONTLIGHT_TITLE	Đèn nền
+SETTINGS_FRONTLIGHT_HINT	Nhiệt độ màu và độ sáng 0–100
+SETTINGS_FRONTLIGHT_COOL	Lạnh
+SETTINGS_FRONTLIGHT_WARM	Ấm
+SETTINGS_FRONTLIGHT_BOTH	Lạnh + ấm
+SETTINGS_FRONTLIGHT_OFF	Tắt
+SETTINGS_FRONTLIGHT_CURRENT_COOL	Hiện tại: Lạnh
+SETTINGS_FRONTLIGHT_CURRENT_WARM	Hiện tại: Ấm
+SETTINGS_FRONTLIGHT_CURRENT_BOTH	Hiện tại: Lạnh + ấm
+SETTINGS_FRONTLIGHT_CURRENT_OFF	Hiện tại: Tắt
+SETTINGS_FRONTLIGHT_BRIGHTNESS_FMT	Độ sáng: %d
+SETTINGS_FRONTLIGHT_BRIGHTNESS_DEC	-
+SETTINGS_FRONTLIGHT_BRIGHTNESS_INC	+
+SETTINGS_ABOUT_MODEL	Mẫu thiết bị
+SETTINGS_ABOUT_CHIP	Chip
+SETTINGS_ABOUT_CORES	Số nhân CPU
+SETTINGS_ABOUT_CORES_FMT	%u nhân
+OTA_CHECK_FAILED	Kiểm tra thất bại. Kiểm tra mạng rồi thử lại.
+OTA_ALREADY_LATEST	Firmware đã là bản mới nhất
+SETTINGS_ABOUT_FW	Kiểm tra cập nhật
+SETTINGS_ABOUT_FW_VER_FMT	Firmware %s
+SETTINGS_ABOUT_BUILD	Thời gian build
+SETTINGS_ABOUT_MAC	MAC
+SETTINGS_ABOUT_FLASH	Flash
+SETTINGS_ABOUT_PSRAM	PSRAM
+SETTINGS_ABOUT_NONE	Không có
+SETTINGS_TEST_AUTO	Kiểm tra tự động
+SETTINGS_TEST_TOUCH	Kiểm tra cảm ứng
+SETTINGS_TEST_BATTERY	Kiểm tra pin
+SETTINGS_TEST_AGING	Kiểm tra lão hoá
+SETTINGS_TEST_SIGNAL_SKIP	Tín hiệu: lượt này chưa nối WiFi/4G
+SETTINGS_TEST_OK	OK
+SETTINGS_TEST_FAIL	Thất bại
+SETTINGS_TEST_SKIP	Bỏ qua
+SETTINGS_TEST_NOT_DETECTED	Không thấy
+SETTINGS_TEST_READ_FAIL	Đọc thất bại
+SETTINGS_TEST_SDCARD	Thẻ SD
+SETTINGS_TEST_SD_MOUNT_FAIL	Không có thẻ / mount lỗi
+SETTINGS_TEST_AUDIO_TITLE	Âm thanh
+SETTINGS_TEST_AUDIO_HOLD	Giữ để nói
+SETTINGS_TEST_AUDIO_RECORDING	Đang ghi âm…
+SETTINGS_TEST_AUDIO_CONFIRM	Micro và loa có ổn không?
+SETTINGS_TEST_YES	Có
+SETTINGS_TEST_NO	Không
+RECORD_PLAYING	Đang phát…
+SETTINGS_TEST_CAMERA	Camera
+SETTINGS_TEST_BACK	Quay lại
+SETTINGS_TEST_TOUCH_START	Chạm màn hình để bắt đầu
+SETTINGS_TEST_BATTERY_HINT	SOC: 3.30~4.30V; ≥4.30 giữ 30 giây→100%
+SETTINGS_TEST_BATTERY_GAUGE	Đo dung lượng pin
+SETTINGS_TEST_BATTERY_SOC_SMOOTH	SOC (làm mượt)
+SETTINGS_TEST_BATTERY_SOC_RAW	SOC (tức thời)
+SETTINGS_TEST_BATTERY_VOLT	Điện áp
+SETTINGS_TEST_BATTERY_VOLT_RANGE	Dao động điện áp
+SETTINGS_TEST_BATTERY_CURR	Dòng điện
+SETTINGS_TEST_BATTERY_GAUGE_STAT	Trạng thái đo
+SETTINGS_TEST_BATTERY_CHARGING	Đang sạc
+SETTINGS_TEST_BATTERY_DISCHARGING	Đang xả
+SETTINGS_TEST_BATTERY_IDLE_LOAD	Rảnh
+SETTINGS_TEST_BATTERY_VBUS	VBUS
+SETTINGS_TEST_BATTERY_CHIP_CHG	Chip sạc
+SETTINGS_TEST_BATTERY_CHG_EN	Cho phép sạc
+SETTINGS_TEST_BATTERY_ICHG	Dòng sạc
+SETTINGS_TEST_BATTERY_VREG	Điện áp sạc
+SETTINGS_TEST_BATTERY_MATCH	Độ khớp
+SETTINGS_TEST_BATTERY_CHG_NOT	Không sạc / đầy
+SETTINGS_TEST_BATTERY_CHG_CC	Nhỏ giọt/trước/CC
+SETTINGS_TEST_BATTERY_CHG_CV	Giảm dòng CV
+SETTINGS_TEST_BATTERY_CHG_TOPOFF	Sạc bù
+SETTINGS_TEST_BATTERY_EN_ON	Bật
+SETTINGS_TEST_BATTERY_EN_OFF	Tắt
+SETTINGS_TEST_BATTERY_VBUS_NONE	Không có nguồn vào
+SETTINGS_TEST_BATTERY_VBUS_SDP	USB SDP
+SETTINGS_TEST_BATTERY_VBUS_CDP	USB CDP
+SETTINGS_TEST_BATTERY_VBUS_DCP	USB DCP
+SETTINGS_TEST_BATTERY_VBUS_UNK_ADP	Bộ sạc không rõ
+SETTINGS_TEST_BATTERY_VBUS_NONSTD	Bộ sạc không chuẩn
+SETTINGS_TEST_BATTERY_VBUS_OTG	OTG
+SETTINGS_TEST_BATTERY_VBUS_ADP	Bộ sạc
+SETTINGS_TEST_BATTERY_VBUS_UNKNOWN_IN	Nguồn vào (không rõ)
+SETTINGS_TEST_BATTERY_MATCH_OK	Khớp
+SETTINGS_TEST_BATTERY_MATCH_DPDM	Khớp (tắt DPDM)
+SETTINGS_TEST_BATTERY_MISMATCH_CHIP	Chip sạc / đo không
+SETTINGS_TEST_BATTERY_MISMATCH_GAUGE	Đo sạc / chip không
+SETTINGS_TEST_BATTERY_MISMATCH_NO_CHG	Có nguồn, không sạc
+SETTINGS_TEST_BATTERY_MISMATCH_NO_IN	Không có nguồn mà vẫn sạc?
+SETTINGS_TEST_AGING_NO_WALLPAPER	Không có hình nền
+SETTINGS_TEST_AGING_SD_NOT_READY	Thẻ SD chưa mount.
+SETTINGS_TEST_AGING_SD_INIT_TIMEOUT	Khởi tạo SD quá lâu. Kiểm tra thẻ và chân tiếp xúc.
+SETTINGS_TEST_AGING_SD_MOUNT_FAILED	Mount SD thất bại. Kiểm tra hệ thống tệp.
+SETTINGS_TEST_AGING_SD_INIT_MEMORY	Không đủ bộ nhớ để khởi tạo SD. Hãy khởi động lại.
+SETTINGS_TEST_AGING_SD_INIT_FAILED	Khởi tạo SD thất bại. Kiểm tra thẻ.
+SETTINGS_TEST_AGING_SD_USB	Máy tính đang dùng thẻ SD. Tắt chế độ ổ USB.
+SETTINGS_TEST_AGING_SD_BUSY	Chưa truy cập được SD. Đang thử lại.
+SETTINGS_TEST_AGING_SD_DIR_MISSING	Thiếu thư mục hình nền. Kiểm tra thẻ SD.
+SETTINGS_TEST_AGING_SD_DIR_OPEN	Không mở được thư mục hình nền. Kiểm tra thẻ SD.
+SETTINGS_TEST_AGING_SD_DIR_READ	Không đọc được thư mục hình nền. Kiểm tra thẻ SD.
+SETTINGS_TEST_AGING_SD_FILE_STAT	Không đọc được thông tin tệp. Kiểm tra thẻ SD.
+SETTINGS_TEST_AGING_SD_FILE_READ	Không đọc được tệp hình nền. Kiểm tra thẻ SD.
+SETTINGS_TEST_AGING_SD_IMAGE_INVALID	Ảnh hỏng hoặc không đầy đủ. Hãy thay hình nền.
+SETTINGS_TEST_AGING_SD_IMAGE_UNSUPPORTED	Định dạng hoặc kích thước không hỗ trợ. Hãy thay hình nền.
+SETTINGS_TEST_AGING_SD_DECODE	Không giải mã được hình nền. Thay ảnh rồi thử lại.
+SETTINGS_TEST_AGING_SD_MEMORY	Không đủ bộ nhớ để giải mã. Đang thử lại.
+SETTINGS_TEST_AGING_SD_TASK	Không chạy được tác vụ đọc hình nền. Đang thử lại.
+SETTINGS_TEST_AGING_RESTART_COUNT_FMT	Số lần khởi động lại: %d
+SETTINGS_TEST_AGING_SAVE_FAILED	Không lưu được trạng thái lão hoá. Đang thử lại.
+SETTINGS_TEST_AGING_RUNNING	Đang kiểm tra lão hoá
+SETTINGS_TEST_AGING_TICK_FMT	Đã chạy %u giây  rung=%d
+STANDBY	Chờ
+CONNECTING	Đang kết nối...
+LISTENING	Đang nghe...
+SPEAKING	Đang nói...
+PLEASE_WAIT	Vui lòng chờ...
+LOADING_PROTOCOL	Đang đăng nhập...
+VOICE_STARTING_NET	Đang kết nối; sẽ tự bắt đầu
+SERVER_NOT_CONNECTED	Không kết nối được dịch vụ
+WIFI_CONFIG_MODE	Cài đặt Wi-Fi
+NEED_WIFI_CFG	Hãy cài đặt Wi-Fi trước
+VERSION	Phiên bản 
+FOUND_NEW_ASSETS	Có tài nguyên mới: %s
+LOADING_ASSETS	Đang tải tài nguyên...
+ERROR	Lỗi
+DOWNLOAD_ASSETS_FAILED	Tải tài nguyên thất bại
+CHECKING_NEW_VERSION	Đang kiểm tra phiên bản mới...
+CHECK_NEW_VERSION_FAILED	Kiểm tra phiên bản thất bại, thử lại sau %d giây: %s
+ACTIVATION	Kích hoạt
+ACTIVATION_CODE_FMT	Mã:%s
+OTA_UPGRADE	Nâng cấp OTA
+UPGRADING	Hệ thống đang nâng cấp...
+UPGRADE_FAILED	Nâng cấp thất bại
+OTA_SUCCESS_REBOOT	Nâng cấp xong, đang khởi động lại
+OTA_MANUAL	Nâng cấp thủ công
+RTC_MODE_OFF	Tắt AEC
+RTC_MODE_ON	Bật AEC
+SERVER_ERROR	Lỗi máy chủ
+SERVER_TIMEOUT	Máy chủ quá thời gian
+OTA_TITLE	Nâng cấp hệ thống
+OTA_CUR_VER_FMT	Hiện tại: %s
+OTA_NEW_VER_FMT	Mới: %s
+OTA_HINT	Không tắt nguồn khi đang nâng cấp
+OTA_CONFIRM_FMT	Phiên bản mới %s\nNâng cấp?
+OTA_SD_CONFIRM_FMT	Firmware trên thẻ SD\nHiện tại %s\nNâng cấp?
+OTA_UPGRADE_NOW	Nâng cấp ngay
+OTA_IGNORE_VERSION	Bỏ qua bản này
+OTA_REMIND_LATER	Nhắc sau
+COMMON_CANCEL	Huỷ
+COMMON_REMOVE	Xoá
+COMMON_SELECT_ALL	Chọn tất cả
+TASK_API_ERROR	Lỗi API
+TASK_BATCH_COMPLETING	Đang hoàn thành hàng loạt...
+TASK_BATCH_FAIL	Thao tác hàng loạt thất bại
+TASK_BATCH_REMOVING	Đang xoá hàng loạt...
+TASK_BATCH_RESULT_FMT	%d thành công, %d thất bại
+TASK_BATCH_START_FAIL	Không bắt đầu thao tác hàng loạt được
+TASK_CHOOSE_ACTION	Chọn thao tác
+TASK_COMPLETE	Xong
+TASK_COMPLETED	Đã hoàn thành
+TASK_COMPLETED_N_FMT	Đã hoàn thành %d
+TASK_COMPLETE_FAIL	Hoàn thành thất bại
+TASK_COMPLETE_START_FAIL	Không bắt đầu hoàn thành được
+TASK_COMPLETE_TODO	Hoàn thành
+TASK_COMPLETING	Đang hoàn thành...
+TASK_CONNECTING_NET	Đang kết nối…
+TASK_CONN_FAIL	Kết nối thất bại
+TASK_DATA_FORMAT_ERR	Sai định dạng dữ liệu
+TASK_DELETED	Đã xoá
+TASK_DELETE_FAIL	Xoá thất bại
+TASK_DELETE_START_FAIL	Không bắt đầu xoá được
+TASK_DELETE_TODO	Xoá
+TASK_DELETING	Đang xoá...
+TASK_DONE_OK	Đã hoàn thành việc
+TASK_EMPTY_DONE	Chưa có việc đã hoàn thành
+TASK_EMPTY_TODO	Không có việc cần làm
+TASK_INVALID	Việc không hợp lệ
+TASK_LOAD_FAIL	Tải thất bại
+TASK_NEED_WIFI_CFG	Hãy cài đặt Wi-Fi trước
+TASK_NET_NOT_READY	Mạng chưa sẵn sàng
+TASK_NO_COMPLETABLE	Không có việc để hoàn thành
+TASK_NO_NETWORK	Không có mạng
+TASK_PARSE_FAIL	Không đọc được phản hồi
+TASK_PLEASE_WAIT	Vui lòng chờ...
+TASK_REFRESH	Làm mới
+TASK_REFRESHED	Đã làm mới
+TASK_REFRESHING	Đang làm mới...
+TASK_REFRESH_START_FAIL	Không bắt đầu làm mới được
+TASK_REMOVED_N_FMT	Đã xoá %d
+TASK_REQUEST_FAIL	Yêu cầu thất bại
+TASK_SELECTED_FMT	Đã chọn %d
+TASK_SELECT_FIRST	Hãy chọn mục trước
+TASK_TAB_DONE	Đã xong
+TASK_TAB_TODO	Cần làm
+TASK_TITLE_DONE	Đã xong
+TASK_TITLE_TODO	Lịch trình
+CONNECT_TO	Kết nối 
+CONNECTED_TO	Đã kết nối 
+SETTINGS_NET_WIFI_CFG_TITLE	Mạng Wi-Fi
+SETTINGS_NET_WIFI_CFG_HINT	Quét Wi-Fi gần đây và nhập mật khẩu
+SETTINGS_NET_ENTER_CFG	Cài đặt Wi-Fi
+SETTINGS_NET_REBOOT_COUNT_FMT	%s\nKhởi động lại sau %d giây…
+SETTINGS_NET_REBOOTING	Đang khởi động lại…
+NETWORK_TITLE	Cài đặt Wi-Fi
+NETWORK_TAB_NEARBY	Gần đây
+NETWORK_TAB_SAVED	Đã lưu
+NETWORK_SCAN	Làm mới
+NETWORK_SCANNING	Đang quét Wi-Fi gần đây…
+NETWORK_WIFI_INIT	Đang khởi tạo Wi-Fi…
+NETWORK_WIFI_INIT_FAIL	Khởi tạo Wi-Fi thất bại
+NETWORK_SCAN_FAIL	Không bắt đầu quét được
+NETWORK_SCAN_TIMEOUT	Quét quá thời gian
+NETWORK_SCAN_DONE_FMT	Quét xong, %d mạng
+NETWORK_SCAN_TASK_FAIL	Không chạy được tác vụ quét
+NETWORK_BUSY_CONNECT	Đang kết nối; lát nữa hãy quét
+NETWORK_NEARBY_EMPTY	Không có mạng. Chạm Làm mới để thử lại
+NETWORK_SAVED_EMPTY	Chưa lưu Wi-Fi nào
+NETWORK_AUTH_OPEN	[Mở]
+NETWORK_AUTH_SECURE	[Bảo mật]
+NETWORK_CONNECT_TO_FMT	Kết nối tới: %s
+NETWORK_PWD_HINT	Nhập mật khẩu Wi-Fi (8–63 ký tự)
+NETWORK_PWD_PLACEHOLDER	Mật khẩu Wi-Fi
+NETWORK_SHOW_PWD	Hiện mật khẩu
+NETWORK_CANCEL	Huỷ
+NETWORK_CONNECT	Kết nối
+NETWORK_CONNECTING_FMT	Đang kết nối tới %s …
+NETWORK_CONNECTED_FMT	Đã kết nối tới %s
+NETWORK_CONNECT_FAIL	Kết nối thất bại
+NETWORK_CONNECT_FAIL_REFRESH	Hãy làm mới danh sách Wi-Fi
+NETWORK_CONNECT_TIMEOUT	Kết nối quá thời gian
+NETWORK_CONNECT_TIMEOUT_HINT	Không kết nối được trong 15 giây; thử lại
+NETWORK_CONNECT_TASK_FAIL	Không chạy được tác vụ kết nối
+NETWORK_SSID_INVALID	SSID không hợp lệ
+NETWORK_PWD_TOO_LONG	Mật khẩu quá dài
+NETWORK_ERR_BAD_PASSWORD	Sai mật khẩu; thử lại
+NETWORK_ERR_AP_GONE	Không thấy Wi-Fi (mất sóng)
+NETWORK_ERR_ASSOC	Liên kết thất bại; điểm phát từ chối
+NETWORK_ERR_WEAK	Sóng quá yếu; quá thời gian
+NETWORK_ERR_REASON_FMT	Bị từ chối (reason=%u)
+NETWORK_DEFAULT_FMT	%s (mặc định)
+NETWORK_SET_DEFAULT	Mặc định
+NETWORK_DELETE	Xoá
+NETWORK_CLEAR_ALL	Xoá hết
+NETWORK_SET_DEFAULT_OK	Đã đặt làm mạng mặc định
+NETWORK_DELETED_OK	Đã xoá mạng
+NETWORK_CLEARED_OK	Đã xoá các mạng đã lưu
+SCANNING	Đang quét...
+SCANNING_WIFI	Đang quét Wi-Fi...
+WIFI_STATUS_SCANNING	Đang quét WiFi
+WIFI_STATUS_CONNECTING	Đang kết nối WiFi
+VOLUME	Âm lượng 
+MAX_VOLUME	Âm lượng tối đa
+MUTED	Tắt tiếng
+BOOK_ANTIALIAS	Khử răng cưa
+BOOK_BAD_ARG	Tham số không hợp lệ
+BOOK_BLANK	(Trống)
+BOOK_BODY	Nội dung
+BOOK_CANCELLED	Đã huỷ
+BOOK_CHAPTER_FMT	Ch.%d
+BOOK_CHAPTER_NO_TEXT	(Chương không có chữ)
+BOOK_CHAPTER_PROGRESS	Thông tin chân trang
+BOOK_CHECKSUM_FAIL	Kiểm tra checksum thất bại
+BOOK_CONN_FAIL	Kết nối thất bại
+BOOK_CONTINUE	Đọc tiếp
+BOOK_COUNT_FMT	%d
+BOOK_COVER_TOO_LARGE	Ảnh bìa quá lớn
+BOOK_DELETE_FAILED	Xoá thất bại
+BOOK_DETAIL	Chi tiết
+BOOK_DOWNLOAD_FAIL	Tải xuống thất bại
+BOOK_EMPTY_COVER	Bìa trống
+BOOK_EMPTY_FILE	Tệp rỗng
+BOOK_EMPTY_HOME_FMT	Chưa có sách\nHãy chép .epub / .txt / .ebook\nvào %s
+BOOK_EMPTY_SHELF_FMT	Giá sách trống\nHãy chép .epub / .txt / .ebook\nvào %s
+BOOK_FILE_TOO_LARGE	Tệp quá lớn
+BOOK_FINISHED	Đã đọc xong
+BOOK_FONT_EMPTY	Chưa có font
+BOOK_FONT_NAME_INVALID	Tên tệp không hợp lệ
+BOOK_FONT_TITLE	Font
+BOOK_FOOTER_BATTERY	Pin
+BOOK_FOOTER_PROGRESS	Tiến độ
+BOOK_FOOTER_TIME	Giờ
+BOOK_FOOTER_TITLE	Chương
+BOOK_IMAGE_PLACEHOLDER	[Ảnh]
+BOOK_LAYOUT_BUSY	Đang dựng
+BOOK_LAYOUT_DONE	Xong
+BOOK_LINE_GAP	Giãn dòng
+BOOK_MARGIN_TOP	Trên
+BOOK_MARGIN_BOTTOM	Dưới
+BOOK_MARGIN_LEFT	Trái
+BOOK_MARGIN_RIGHT	Phải
+BOOK_MARGIN	Lề
+BOOK_MARGIN_NARROW	Hẹp
+BOOK_MARGIN_STANDARD	Chuẩn
+BOOK_MARGIN_VERY_WIDE	Rất rộng
+BOOK_MARGIN_WIDE	Rộng
+BOOK_NET_NOT_READY	Mạng chưa sẵn sàng
+BOOK_NO_CONTINUE	Không có sách để đọc tiếp
+BOOK_NO_COVER_URL	Không có URL ảnh bìa
+BOOK_NO_DOWNLOAD_URL	Thiếu URL tải xuống
+BOOK_NO_LOCAL_FILE	Không có tệp trên máy
+BOOK_NO_NETWORK	Không có mạng
+BOOK_NO_RECENT	Chưa có sách đọc gần đây
+BOOK_NO_SD	Không có thẻ SD\nHãy lắp thẻ rồi thử lại
+BOOK_NO_SD_SHORT	Không có thẻ SD
+BOOK_OPEN_FAILED	Mở thất bại
+BOOK_OPEN_FAILED_IO	Mở thất bại\nThiếu tệp hoặc đọc thẻ SD lỗi
+BOOK_OPEN_FAILED_DATA	Mở thất bại\nSách hỏng hoặc nội dung không hợp lệ
+BOOK_OPEN_FAILED_MEMORY	Mở thất bại\nKhông đủ bộ nhớ
+BOOK_OPEN_FAILED_CACHE	Mở thất bại\nKhông tạo hoặc đọc được bộ đệm. Kiểm tra thẻ SD và dung lượng trống
+BOOK_OPEN_FAILED_UNSUPPORTED	Mở thất bại\nĐịnh dạng sách hoặc thông số tệp không được hỗ trợ
+BOOK_OPEN_CANCELLED	Đã huỷ mở sách
+BOOK_OPEN_FAILED_TASK	Mở thất bại\nKhông chạy được tác vụ phân tích
+BOOK_OPENING	Đang mở
+DIRECTORY_READ_FAILED	Không đọc được thư mục. Hãy mở lại.
+BOOK_FOLDER	Thư mục
+BOOK_LOADING	Đang tải...
+BOOK_ORIENT	Hướng màn hình
+BOOK_ORIENT_LAND_LEFT	Trái
+BOOK_ORIENT_LAND_RIGHT	Phải
+BOOK_ORIENT_PORTRAIT	Dọc
+BOOK_OUT_OF_MEMORY	Hết bộ nhớ
+BOOK_PAGE_LOAD_FAILED	Không tải được trang
+BOOK_PATH_INVALID	Đường dẫn không hợp lệ
+BOOK_READ_DURATION	Tổng thời gian
+BOOK_READ_FAIL	Đọc thất bại
+BOOK_READ_FILE_FAIL	(Đọc thất bại)
+BOOK_READ_PCT_FMT	Đã đọc %d.%d%%
+BOOK_RECENT	Gần đây
+BOOK_SAVE_FAIL	Lưu thất bại
+BOOK_SELECTED_FMT	Đã chọn %d
+BOOK_DELETING	Đang xoá. Vui lòng chờ thao tác hoàn tất...
+BOOK_DELETE_STOPPING	Đang dừng. Vui lòng chờ dọn xong tệp hiện tại...
+BOOK_SHELF_TITLE	Giá sách của tôi
+BOOK_SPACING_COMPACT	Sát
+BOOK_SPACING_RELAXED	Thoáng
+BOOK_SPACING_STANDARD	Chuẩn
+BOOK_SPACING_VERY_RELAXED	Rất thoáng
+BOOK_START	Bắt đầu đọc
+BOOK_STORAGE_UNAVAIL	Bộ nhớ không dùng được
+BOOK_SYNC_EMPTY_BODY	Nội dung yêu cầu rỗng
+BOOK_TAP_ZONE_BACK	Quay lại
+BOOK_TAP_ZONE_FULL_REFRESH	Làm mới toàn màn
+BOOK_TAP_ZONE_MENU	Menu
+BOOK_TAP_ZONE_NEXT	Sau
+BOOK_TAP_ZONE_NONE	Không
+BOOK_TAP_ZONE_PREV	Trước
+BOOK_TAP_ZONES	Vùng chạm
+BOOK_TAP_ZONES_PICK	Chọn thao tác
+BOOK_TAP_ZONES_RESET	Đặt lại
+BOOK_TAP_ZONES_TITLE	Vùng chạm
+BOOK_TOC	Mục lục
+BOOK_TOC_BUILDING	Đang tìm mục lục...
+BOOK_TOC_HOME	Đầu sách
+BOOK_TOC_EMPTY	Không có mục lục
+BOOK_TOC_PAGE_FMT	Mục lục %d/%d
+BOOK_TODAY_DURATION	Hôm nay
+BOOK_UNDERLINE	Gạch chân
+BOOK_UNDERLINE_DASHED	Nét đứt
+BOOK_UNDERLINE_SOLID	Nét liền
+BOOK_WRITE_FAIL	Ghi thất bại
+CLOUD_API_ERROR	Lỗi API
+CLOUD_CANCELLED	Đã huỷ
+CLOUD_CANCELLING	Đang huỷ…
+CLOUD_CONN_FAIL	Kết nối thất bại
+CLOUD_CONNECT_NET	Đang kết nối…
+CLOUD_CONNECTING_NET	Đang kết nối…
+CLOUD_COVER_FAIL	Tải ảnh bìa thất bại
+CLOUD_DATA_FORMAT_ERR	Sai định dạng dữ liệu
+CLOUD_DECODE_FAIL	Giải mã thất bại
+CLOUD_DELETE_FAIL	Xoá thất bại
+CLOUD_DOWNLOAD_FAIL	Tải xuống thất bại
+CLOUD_DOWNLOADING	Đang tải xuống
+CLOUD_EMPTY_ALL	Không có gì để truyền
+CLOUD_EMPTY_BOOK	Không có sách
+CLOUD_EMPTY_FONT	Không có font
+CLOUD_EMPTY_WALLPAPER	Không có hình nền
+CLOUD_FETCHING_LIST	Đang tải danh sách…
+CLOUD_FILE_INVALID	Tệp không hợp lệ
+CLOUD_IN_QUEUE	Đã có trong hàng chờ
+CLOUD_JSON_CREATE_FAIL	Tạo JSON thất bại
+CLOUD_JSON_PARSE_FAIL	Đọc JSON thất bại
+CLOUD_JSON_SERIALIZE_FAIL	Ghi JSON thất bại
+CLOUD_LIST_TOO_LARGE	Danh sách quá lớn
+CLOUD_LOAD_COVER	Đang tải ảnh bìa…
+CLOUD_LOAD_FAIL	Tải thất bại
+CLOUD_LOADING	Đang tải…
+CLOUD_MISSING_TASK_ID	Thiếu taskId
+CLOUD_NEED_WIFI_CFG	Hãy cài đặt Wi-Fi trước
+CLOUD_NET_NOT_READY	Mạng chưa sẵn sàng
+CLOUD_NO_COVER	Không có ảnh bìa
+CLOUD_NO_DOWNLOAD_URL	Thiếu URL tải xuống
+CLOUD_NO_LOCAL_FILE	Không có tệp trên máy
+CLOUD_NO_NETWORK	Không có mạng
+CLOUD_NO_SD	Không có thẻ SD
+CLOUD_PATH_INVALID	Đường dẫn không hợp lệ
+CLOUD_PENDING	Đang đến
+CLOUD_PLEASE_WAIT	Vui lòng chờ
+CLOUD_PREVIEW_FAIL	Không xem trước được
+CLOUD_PREVIEW_START_FAIL	Không bắt đầu xem trước được
+CLOUD_PREVIEW_URL_LONG	URL xem trước quá dài
+CLOUD_READ_TIMEOUT	Đọc quá thời gian hoặc bị gián đoạn
+CLOUD_REFRESH	Làm mới
+CLOUD_REFRESHED	Đã làm mới
+CLOUD_REFRESHING	Đang làm mới…
+CLOUD_REQUEST_FAIL	Yêu cầu thất bại
+CLOUD_FETCH_FAIL	Không tải được nội dung gửi đến. Kiểm tra mạng rồi thử lại.
+CLOUD_SAVE	Lưu
+CLOUD_FILE_EXISTS	Đã có tệp cùng tên
+CLOUD_CONFLICT_FMT	Tệp đã tồn tại\n%s\nChọn cách lưu
+CLOUD_KEEP_BOTH	Giữ cả hai
+CLOUD_SKIP_FILE	Bỏ qua tệp
+CLOUD_REPLACE_FILE	Thay tệp
+CLOUD_SAVE_FAIL	Lưu thất bại
+CLOUD_SAVE_LOCAL	Lưu vào máy
+CLOUD_SAVED_0_1	Đã lưu 0 / 1
+CLOUD_SAVED_FMT	Đã lưu %d / %d
+CLOUD_SAVED_SYNC_FAIL	Đã lưu (đồng bộ thất bại)
+CLOUD_SAVING	Đang lưu
+CLOUD_SAVING_NAME_FMT	Đang lưu\n%s
+CLOUD_SELECT_FIRST	Hãy chọn mục trước
+CLOUD_SELECTED_FMT	Đã chọn %d
+CLOUD_STORAGE_UNAVAIL	Bộ nhớ không dùng được
+CLOUD_SYNC_FAIL	Đồng bộ thất bại
+CLOUD_TAB_ALL	Tất cả
+CLOUD_TAB_APP	Gửi từ app
+CLOUD_TAB_AP	Điểm phát
+CLOUD_TAB_USB	USB
+CLOUD_AP_STEP1	Bước 1
+CLOUD_AP_JOIN	Kết nối điểm phát, hoặc quét mã
+CLOUD_AP_SSID_FMT	Wi-Fi: %s
+CLOUD_AP_STEP2	Bước 2
+CLOUD_AP_OPEN	Mở địa chỉ này bằng trình duyệt:
+CLOUD_AP_HINT	Hoặc quét mã bên dưới
+CLOUD_AP_OPENING	Đang bật điểm phát...
+CLOUD_AP_FAIL	Không bật được điểm phát
+CLOUD_AP_FAIL_INIT	Khởi tạo Wi-Fi thất bại
+CLOUD_AP_FAIL_START	Không bật được điểm phát
+CLOUD_AP_FAIL_HTTP	Không chạy được trang web
+CLOUD_WIFI_FAIL	Kết nối Wi-Fi thất bại
+CLOUD_CELLULAR_NEED_WIFI	Đang dùng 4G. Chuyển sang Wi-Fi rồi thử lại.
+CLOUD_USB_WAY	Cách làm
+CLOUD_TAB_BOOK	Sách
+CLOUD_TAB_FONT	Font
+CLOUD_TAB_WALLPAPER	Hình nền
+CLOUD_TASK_FAIL	Tác vụ thất bại
+CLOUD_TYPE_BOOK	Sách
+CLOUD_TYPE_FONT	Font
+CLOUD_TYPE_WALLPAPER	Hình nền
+CLOUD_UNKNOWN_TYPE	Loại không rõ
+CLOUD_WAIT_DOWNLOAD	Chờ tải xuống xong
+COMMON_DELETE	Xoá
+COMMON_EMPTY	Trống
+COMMON_OFF	Tắt
+COMMON_ON	Bật
+STANDBY_CONN_FAIL	Kết nối thất bại
+STANDBY_DATE_FMT	%02d/%02d
+STANDBY_DATE_PLACEHOLDER	--/--
+STANDBY_DECODE_FAIL	Giải mã thất bại
+STANDBY_EMPTY_TODO	Không có việc cần làm
+STANDBY_NO_DATA	Không có dữ liệu
+STANDBY_NO_NETWORK	Không có mạng
+STANDBY_NO_TODO_CACHE	Không có bộ đệm việc
+STANDBY_NO_WEATHER	Không có thời tiết
+STANDBY_PARSE_FAIL	Đọc dữ liệu thất bại
+STANDBY_REQUEST_FAIL	Yêu cầu thất bại
+STANDBY_WEATHER_FAIL	Lấy thời tiết thất bại
+STANDBY_WP_NOT_FOUND	Không thấy hình nền chờ
+WALLPAPER_ADJUST	Chỉnh
+WALLPAPER_CHIP_SHUTDOWN	Tắt máy
+WALLPAPER_CHIP_STANDBY	Chờ
+WALLPAPER_DECODE_FAIL	Giải mã thất bại
+WALLPAPER_DELETE_BTN	Xoá hình nền
+WALLPAPER_DELETE_FAIL	Xoá thất bại
+WALLPAPER_DELETE_START_FAIL	Không bắt đầu xoá được
+WALLPAPER_DELETING	Đang xoá…
+WALLPAPER_EMPTY_FMT	Chưa có hình nền\nHãy chép vào %s
+WALLPAPER_ENABLE_FAIL	Bật thất bại
+WALLPAPER_FILE_INVALID	Tệp không hợp lệ
+WALLPAPER_FILE_MISSING	Không thấy tệp
+WALLPAPER_LOADING	Đang tải…
+WALLPAPER_ENTER_LOADING	Đang tải hình nền...
+WALLPAPER_MIRROR_H	Lật gương
+WALLPAPER_NAME_INVALID	Tên tệp không hợp lệ
+WALLPAPER_NO_SD	Không có thẻ SD
+WALLPAPER_OVERWRITE	Ghi đè
+WALLPAPER_PATH_INVALID	Đường dẫn không hợp lệ
+WALLPAPER_PREVIEW_OOM	Hết bộ nhớ, không xem trước được
+WALLPAPER_ROTATE_LEFT	Trái
+WALLPAPER_ROTATE_RIGHT	Phải
+WALLPAPER_SAVE	Lưu
+WALLPAPER_SAVE_AS	Lưu thành
+WALLPAPER_SAVE_FAIL	Lưu thất bại
+WALLPAPER_SAVING	Đang lưu…
+WALLPAPER_SELECTED_FMT	Đã chọn %d
+WALLPAPER_SET_SHUTDOWN	Đặt làm hình tắt máy
+WALLPAPER_SET_STANDBY	Đặt làm hình chờ
+WALLPAPER_SET_READING	Đặt làm nền đọc sách
+WALLPAPER_READING_ON	Đã chọn nền đọc sách
+WALLPAPER_DISPLAY_MODE	Chế độ hiển thị
+WALLPAPER_DECODE_FAIL_CODE	Giải mã thất bại (%u)
+WALLPAPER_MODE_FULLSCREEN	Hình nền toàn màn
+WALLPAPER_MODE_OVERLAY	Hình nền trong suốt
+WALLPAPER_CLEAR_SELECTION	Bỏ chọn
+WALLPAPER_SHUTDOWN_ON	Đã chọn hình tắt máy
+WALLPAPER_STANDBY_ON	Đã chọn hình chờ

@@ -682,6 +682,8 @@
     X(SETTINGS_LANG_EN_US, "English", "English")                                                               \
     X(SETTINGS_LANG_CURRENT_ZH, "当前：简体中文", "Current: 简体中文")                                         \
     X(SETTINGS_LANG_CURRENT_EN, "当前：English", "Current: English")                                           \
+    X(SETTINGS_LANG_VI_VN, "Tiếng Việt", "Tiếng Việt") \
+    X(SETTINGS_LANG_CURRENT_VI, "当前：越南语", "Current: Vietnamese") \
     X(SETTINGS_HAPTIC_TITLE, "按键震动", "Button haptic")                                                      \
     X(SETTINGS_HAPTIC_HINT, "界面按钮短震反馈", "UI buttons and cover keys")                                   \
     X(SETTINGS_HAPTIC_ON, "开启", "On")                                                                        \
@@ -1378,12 +1380,35 @@ static const char* NormalizeCode(const char* code) {
     if (code != nullptr && std::strcmp(code, "zh-CN") == 0) {
         return "zh-CN";
     }
+    if (code != nullptr && std::strcmp(code, "vi-VN") == 0) {
+        return "vi-VN";
+    }
     return "en-US";
+}
+
+// Vietnamese: start from English and override the entries listed in lang_vi.inc,
+// so any string without a translation still shows in English.
+static const char* const* VietnameseLiterals() {
+    static const char* table[kStringCount] = {};
+    static bool built = false;
+    if (!built) {
+        for (size_t i = 0; i < kStringCount; ++i) {
+            table[i] = kEn[i];
+        }
+#define LANG_VI(name, vi) table[static_cast<size_t>(LangStringId::name)] = vi;
+#include "assets/lang_vi.inc"
+#undef LANG_VI
+        built = true;
+    }
+    return table;
 }
 
 static const char* const* LiteralsFor(const char* code) {
     if (code != nullptr && std::strcmp(code, "zh-CN") == 0) {
         return kZh;
+    }
+    if (code != nullptr && std::strcmp(code, "vi-VN") == 0) {
+        return VietnameseLiterals();
     }
     return kEn;
 }

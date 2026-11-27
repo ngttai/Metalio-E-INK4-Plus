@@ -19,9 +19,14 @@ static const char* TitleEn() {
     return Lang::Strings::SETTINGS_LANG_EN_US;
 }
 
+static const char* TitleVi() {
+    return Lang::Strings::SETTINGS_LANG_VI_VN;
+}
+
 static constexpr SettingsLangOption kLangOptions[] = {
     {"zh-CN", TitleZh},
     {"en-US", TitleEn},
+    {"vi-VN", TitleVi},
 };
 static constexpr int kLangOptionCount = sizeof(kLangOptions) / sizeof(kLangOptions[0]);
 
@@ -35,6 +40,9 @@ static SettingsLangUi s_ui;
 static const char* CurrentLabelText() {
     if (std::strcmp(Lang::CODE, "zh-CN") == 0) {
         return Lang::Strings::SETTINGS_LANG_CURRENT_ZH;
+    }
+    if (std::strcmp(Lang::CODE, "vi-VN") == 0) {
+        return Lang::Strings::SETTINGS_LANG_CURRENT_VI;
     }
     return Lang::Strings::SETTINGS_LANG_CURRENT_EN;
 }

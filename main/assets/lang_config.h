@@ -10,7 +10,7 @@ extern const char* CODE;
 
 /**
  * @brief Switch the UI language and rebind the Strings pointer
- * @param code "zh-CN" or "en-US"; other values fall back to en-US
+ * @param code "zh-CN", "en-US" or "vi-VN"; other values fall back to en-US
  * @param persist when true, asynchronously write NVS ui/language
  * @return true if the language actually changed
  */
@@ -228,6 +228,8 @@ extern const char* SETTINGS_LANG_ZH_CN;
 extern const char* SETTINGS_LANG_EN_US;
 extern const char* SETTINGS_LANG_CURRENT_ZH;
 extern const char* SETTINGS_LANG_CURRENT_EN;
+extern const char* SETTINGS_LANG_VI_VN;
+extern const char* SETTINGS_LANG_CURRENT_VI;
 extern const char* SETTINGS_HAPTIC_TITLE;
 extern const char* SETTINGS_HAPTIC_HINT;
 extern const char* SETTINGS_HAPTIC_ON;

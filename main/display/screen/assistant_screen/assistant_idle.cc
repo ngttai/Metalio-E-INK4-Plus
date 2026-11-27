@@ -15,7 +15,8 @@ constexpr int kTalkRightMargin = 16;
 constexpr int kRuleWidth = 2;
 
 bool IsEnglish() {
-    return Lang::CODE && std::strcmp(Lang::CODE, "en-US") == 0;
+    // Any non-Chinese UI language (en-US, vi-VN) uses the English feature text.
+    return Lang::CODE && std::strcmp(Lang::CODE, "zh-CN") != 0;
 }
 
 struct Feature {

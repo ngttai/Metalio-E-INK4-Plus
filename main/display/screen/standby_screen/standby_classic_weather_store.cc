@@ -127,6 +127,28 @@ const WeatherPhenom* StandbyClassic_FindPhenomByCode(const char* code) {
     return nullptr;
 }
 
+// Vietnamese names for the phenomenon codes (kept apart from kPhenoms so the table layout stays unchanged).
+static const char* PhenomTextVi(const char* code) {
+    static const struct { const char* code; const char* vi; } kVi[] = {
+        {"00", "Nắng"}, {"01", "Nhiều mây"}, {"02", "U ám"}, {"03", "Mưa rào"},
+        {"04", "Dông"}, {"05", "Dông kèm mưa đá"}, {"06", "Mưa tuyết"}, {"07", "Mưa nhỏ"},
+        {"08", "Mưa vừa"}, {"09", "Mưa to"}, {"10", "Mưa rất to"}, {"11", "Mưa lớn"},
+        {"12", "Mưa đặc biệt lớn"}, {"13", "Tuyết rơi nhẹ"}, {"14", "Tuyết nhẹ"}, {"15", "Tuyết vừa"},
+        {"16", "Tuyết dày"}, {"17", "Bão tuyết"}, {"18", "Sương mù"}, {"19", "Mưa băng"},
+        {"20", "Bão bụi"}, {"21", "Mưa nhỏ đến vừa"}, {"22", "Mưa vừa đến to"}, {"23", "Mưa to đến rất to"},
+        {"24", "Mưa rất to"}, {"25", "Mưa đặc biệt lớn"}, {"26", "Tuyết nhẹ đến vừa"}, {"27", "Tuyết vừa đến dày"},
+        {"28", "Tuyết dày, bão tuyết"}, {"29", "Bụi"}, {"30", "Cát bay"}, {"31", "Bão cát"},
+        {"32", "Sương mù dày"}, {"33", "Lốc xoáy"}, {"34", "Tuyết thổi"}, {"35", "Sương mù nhẹ"},
+        {"49", "Sương mù rất dày"}, {"53", "Khói mù"}, {"54", "Khói mù vừa"}, {"55", "Khói mù nặng"},
+        {"56", "Khói mù nguy hại"}, {"57", "Sương mù dày"}, {"58", "Sương mù cực dày"},
+        {"301", "Mưa"}, {"302", "Tuyết"},
+    };
+    for (const auto& e : kVi) {
+        if (std::strcmp(e.code, code) == 0) return e.vi;
+    }
+    return nullptr;
+}
+
 const char* StandbyClassic_LocalizedPhenomText(const WeatherSnap& snap) {
     const WeatherPhenom* p = StandbyClassic_FindPhenomByCode(snap.icon_code);
     if (p == nullptr && snap.text[0] != '\0') {
@@ -136,6 +158,9 @@ const char* StandbyClassic_LocalizedPhenomText(const WeatherSnap& snap) {
     }
     if (p == nullptr) {
         return snap.text;
+    }
+    if (std::strcmp(Lang::CODE, "vi-VN") == 0) {
+        if (const char* vi = PhenomTextVi(p->code)) return vi;
     }
     return (std::strcmp(Lang::CODE, "zh-CN") == 0) ? p->zh : p->en_day;
 }
